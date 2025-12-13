@@ -1,4 +1,4 @@
-package domain;
+package demo.demo.domain;
 
 import jakarta.persistence.*;
 import lombok.Getter;

@@ -1,4 +1,4 @@
-package domain;
+package demo.demo.domain;
 
 import jakarta.persistence.*;
 import lombok.Getter;
@@ -13,13 +13,13 @@ public class Service {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private int id;
+    private Long id;
     private String code;
     private String name;
     private int duration;
     double price;
 
-    public Service(int id, String code, String name, int duration, double price) {
+    public Service(Long id, String code, String name, int duration, double price) {
         this.id = id;
         this.code = code;
         this.name = name;

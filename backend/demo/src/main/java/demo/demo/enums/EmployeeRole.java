@@ -1,4 +1,4 @@
-package enums;
+package demo.demo.enums;
 
 public enum EmployeeRole {
     ADMIN,

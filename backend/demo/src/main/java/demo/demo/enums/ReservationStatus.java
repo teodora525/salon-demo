@@ -1,4 +1,4 @@
-package enums;
+package demo.demo.enums;
 
 public enum ReservationStatus {
     SCHEDULED,   // zakazan

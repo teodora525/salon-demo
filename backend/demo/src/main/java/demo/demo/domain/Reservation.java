@@ -1,16 +1,14 @@
-package domain;
+package demo.demo.domain;
 
-import enums.ReservationStatus;
+import demo.demo.enums.ReservationStatus;
 import jakarta.persistence.*;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.LocalDateTime;
 
 @Getter
 @Setter
-@NoArgsConstructor
 @Entity
 @Table(name = "reservations")
 public class Reservation {

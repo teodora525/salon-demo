@@ -1,4 +1,4 @@
-package domain;
+package demo.demo.domain;
 
 
 import jakarta.persistence.*;
@@ -13,13 +13,13 @@ public class Product {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private int id;
+    private Long id;
     private String code;
     private String name;
     private double price;
     private int quantity;
 
-    public Product(int id, String code, String name, double price, int quantity) {
+    public Product(Long id, String code, String name, double price, int quantity) {
         this.id = id;
         this.code = code;
         this.name = name;

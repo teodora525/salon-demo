@@ -1,6 +1,6 @@
-package domain;
+package demo.demo.domain;
 
-import enums.Gender;
+import demo.demo.enums.Gender;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;

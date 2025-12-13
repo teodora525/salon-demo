@@ -1,0 +1,63 @@
+<div class="container">
+  <div class="header">
+    <div>
+      <div class="title">{{ id ? 'Izmeni klijenta' : 'Novi klijent' }}</div>
+      <div class="subtitle">Unesi osnovne podatke o klijentu</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-body">
+
+      <form class="form" [formGroup]="form" (ngSubmit)="save()">
+
+        <div class="grid">
+          <div class="field">
+            <label>Ime</label>
+            <input class="input" formControlName="name" placeholder="npr. Teodora" />
+            <small class="hint">Obavezno</small>
+          </div>
+
+          <div class="field">
+            <label>Prezime</label>
+            <input class="input" formControlName="lastName" placeholder="npr. Nikolić" />
+            <small class="hint">Obavezno</small>
+          </div>
+
+          <div class="field">
+            <label>Pol</label>
+            <select class="input" formControlName="gender">
+              <option *ngFor="let g of genders" [value]="g">{{ g }}</option>
+            </select>
+            <small class="hint">MALE / FEMALE</small>
+          </div>
+
+          <div class="field">
+            <label>Telefon</label>
+            <input class="input" formControlName="phoneNumber" placeholder="npr. 06x/xxx-xxxx" />
+            <small class="hint">Preporuka: samo cifre</small>
+          </div>
+
+          <div class="field">
+            <label>Datum rođenja</label>
+            <input class="input" type="date" formControlName="birthDate" />
+            <small class="hint">Opcionalno</small>
+          </div>
+
+          <div class="field field-full">
+            <label>Napomena</label>
+            <textarea class="input" rows="3" formControlName="note" placeholder="npr. alergija, preferencije..."></textarea>
+            <small class="hint">Opcionalno</small>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button class="btn btn-primary" type="submit">Sačuvaj</button>
+          <button class="btn" type="button" (click)="cancel()">Otkaži</button>
+        </div>
+
+      </form>
+
+    </div>
+  </div>
+</div>

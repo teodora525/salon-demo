@@ -1,0 +1,51 @@
+<div class="container">
+  <div class="header">
+    <div>
+      <div class="title">Klijenti</div>
+      <div class="subtitle">Pregled svih klijenata</div>
+    </div>
+
+    <button class="btn btn-primary" (click)="add()">+ Dodaj klijenta</button>
+  </div>
+
+  <div class="card">
+    <div class="card-body">
+
+      <p class="muted" *ngIf="loading">Učitavanje...</p>
+
+      <table class="table" *ngIf="!loading && clients.length > 0">
+        <thead>
+        <tr>
+          <th>Ime</th>
+          <th>Prezime</th>
+          <th>Pol</th>
+          <th>Telefon</th>
+          <th>Datum rođenja</th>
+          <th>Napomena</th>
+          <th>Akcije</th>
+        </tr>
+        </thead>
+
+        <tbody>
+        <tr *ngFor="let c of clients">
+          <td><b>{{ c.name }}</b></td>
+          <td>{{ c.lastName }}</td>
+          <td><span class="badge">{{ c.gender }}</span></td>
+          <td>{{ c.phoneNumber }}</td>
+          <td>{{ c.birthDate || '-' }}</td>
+          <td class="muted">{{ c.note || '-' }}</td>
+          <td>
+            <div class="actions">
+              <button class="btn" (click)="edit(c.id)">Uredi</button>
+              <button class="btn btn-danger" (click)="remove(c.id)">Obriši</button>
+            </div>
+          </td>
+        </tr>
+        </tbody>
+      </table>
+
+      <p class="muted" *ngIf="!loading && clients.length === 0">Nema klijenata.</p>
+
+    </div>
+  </div>
+</div>
