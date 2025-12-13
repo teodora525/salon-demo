@@ -9,13 +9,17 @@ import {ClientListComponent} from './pages/clients/client-list/client-list';
 import {ClientFormComponent} from './pages/clients/client-form/client-form';
 import {CommonModule} from '@angular/common';
 import {Navbar} from './layout/navbar/navbar';
+import {EmployeeForm} from './pages/employees/employee-form/employee-form';
+import {EmployeeList} from './pages/employees/employee-list/employee-list';
 
 
 @NgModule({
   declarations: [
     AppComponent,
     ClientListComponent,
-    ClientFormComponent
+    ClientFormComponent,
+    EmployeeForm,
+    EmployeeList
   ],
   imports: [
     BrowserModule,

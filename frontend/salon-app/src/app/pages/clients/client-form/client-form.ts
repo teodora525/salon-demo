@@ -23,7 +23,6 @@ export class ClientFormComponent implements OnInit {
     private route: ActivatedRoute,
     private router: Router
   ) {
-    // ✅ form se inicijalizuje ovde → nema "fb used before init"
     this.form = this.fb.group({
       name: ['', Validators.required],
       lastName: ['', Validators.required],
