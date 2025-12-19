@@ -1,7 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { EmployeeService } from '../../../services/employee.service';
-import { Employee } from '../../../models/employee.model';
+import { Employee, EmployeeRole } from '../../../models/employee.model';
 
 @Component({
   selector: 'app-employee-list',
@@ -10,8 +10,15 @@ import { Employee } from '../../../models/employee.model';
   standalone: false
 })
 export class EmployeeList implements OnInit {
-  employees: Employee[] = [];
   loading = false;
+
+  employees: Employee[] = [];
+  filteredEmployees: Employee[] = [];
+
+  // UI state
+  q = ''; // search text
+  roleFilter: EmployeeRole | 'ALL' = 'ALL';
+  roles: EmployeeRole[] = [];
 
   constructor(
     private service: EmployeeService,
@@ -19,14 +26,22 @@ export class EmployeeList implements OnInit {
   ) {}
 
   ngOnInit(): void {
+    this.roles = this.service.getRoles();
     this.load();
   }
 
   load(): void {
     this.loading = true;
     this.service.getAll().subscribe({
-      next: (data) => { this.employees = data; this.loading = false; },
-      error: (err) => { console.error(err); this.loading = false; }
+      next: (data) => {
+        this.employees = data ?? [];
+        this.applyFilters();
+        this.loading = false;
+      },
+      error: (err) => {
+        console.error(err);
+        this.loading = false;
+      }
     });
   }
 
@@ -34,14 +49,12 @@ export class EmployeeList implements OnInit {
     this.router.navigate(['/employees/new']);
   }
 
-  edit(id?: number): void {
-    if (!id) return;
-    this.router.navigate(['/employees', id]);
+  edit(id: number): void {
+    this.router.navigate(['/employees', id, 'edit']);
   }
 
-  remove(id?: number): void {
-    if (!id) return;
-    if (!confirm('Da li ste sigurni da želite da obrišete zaposlenog?')) return;
+  remove(id: number): void {
+    if (!confirm('Da li si sigurna da želiš da obrišeš zaposlenog?')) return;
 
     this.service.delete(id).subscribe({
       next: () => this.load(),
@@ -49,16 +62,35 @@ export class EmployeeList implements OnInit {
     });
   }
 
-  roleLabel(role: string): string {
-    if (role === 'ADMIN') return 'Admin';
-    if (role === 'FRIZER') return 'Frizer';
-    if (role === 'POMOCNI_FRIZER') return 'Pomoćni frizer';
-    return role;
+  onSearchChange(value: string): void {
+    this.q = value;
+    this.applyFilters();
   }
 
-  badgeClass(role: string): string {
-    if (role === 'ADMIN') return 'badge badge-admin';
-    if (role === 'FRIZER') return 'badge badge-frizer';
-    return 'badge badge-helper';
+  onRoleChange(value: string): void {
+    this.roleFilter = (value as any) === 'ALL' ? 'ALL' : (value as EmployeeRole);
+    this.applyFilters();
+  }
+
+  clearFilters(): void {
+    this.q = '';
+    this.roleFilter = 'ALL';
+    this.applyFilters();
+  }
+
+  private applyFilters(): void {
+    const q = (this.q || '').trim().toLowerCase();
+
+    this.filteredEmployees = this.employees.filter((e) => {
+      const matchesRole =
+        this.roleFilter === 'ALL' ? true : e.role === this.roleFilter;
+
+      const hay =
+        `${e.name ?? ''} ${e.lastName ?? ''} ${e.phoneNumber ?? ''}`.toLowerCase();
+
+      const matchesSearch = q ? hay.includes(q) : true;
+
+      return matchesRole && matchesSearch;
+    });
   }
 }
