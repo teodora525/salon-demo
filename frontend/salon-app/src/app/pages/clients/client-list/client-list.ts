@@ -48,7 +48,7 @@ export class ClientListComponent implements OnInit {
 
   edit(id?: number) {
     if (!id) return;
-    this.router.navigate([`/clients/${id}/edit`]);
+    this.router.navigate(['/clients', id]);
   }
 
   remove(id?: number) {
