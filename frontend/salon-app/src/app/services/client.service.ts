@@ -1,7 +1,8 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { Client } from '../models/client.model';
+import {Client, Gender} from '../models/client.model';
+import {EmployeeRole} from '../models/employee.model';
 
 @Injectable({
   providedIn: 'root'
@@ -30,5 +31,12 @@ export class ClientsService {
 
   delete(id: number): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/${id}`);
+  }
+
+  getGender(): Gender[] {
+    return [
+      Gender.MUSKI,
+      Gender.ZENSKI,
+    ];
   }
 }

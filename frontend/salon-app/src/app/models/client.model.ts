@@ -1,5 +1,3 @@
-export type Gender = 'MUSKI' | 'ZENSKI';
-
 export interface Client {
   id?: number;
   name: string;
@@ -8,4 +6,9 @@ export interface Client {
   phoneNumber: string;
   birthDate?: string; // YYYY-MM-DD
   note?: string;
+}
+
+export enum Gender {
+  MUSKI = 'MUSKI',
+  ZENSKI = 'ZENSKI',
 }
