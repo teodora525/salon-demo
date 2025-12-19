@@ -11,6 +11,8 @@ import {CommonModule} from '@angular/common';
 import {Navbar} from './layout/navbar/navbar';
 import {EmployeeForm} from './pages/employees/employee-form/employee-form';
 import {EmployeeList} from './pages/employees/employee-list/employee-list';
+import { ServicesListComponent } from './pages/services/service-list/service-list';
+import { ServiceForm } from './pages/services/service-form/service-form';
 
 
 @NgModule({
@@ -19,7 +21,10 @@ import {EmployeeList} from './pages/employees/employee-list/employee-list';
     ClientListComponent,
     ClientFormComponent,
     EmployeeForm,
-    EmployeeList
+    EmployeeList,
+    ServicesListComponent,
+    ServiceForm
+
   ],
   imports: [
     BrowserModule,

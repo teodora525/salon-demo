@@ -1,0 +1,55 @@
+<div class="page">
+  <div class="header">
+    <h2>{{ id ? 'Izmeni uslugu' : 'Dodaj uslugu' }}</h2>
+    <p class="sub">Popuni podatke o usluzi i sačuvaj.</p>
+  </div>
+
+  <form class="card" [formGroup]="form" (ngSubmit)="save()">
+
+    <div class="grid">
+      <!-- CODE -->
+      <div class="field">
+        <label>Šifra *</label>
+        <input type="text" formControlName="code" placeholder="npr. SVC-001" />
+        <small class="err" *ngIf="f['code'].touched && f['code'].invalid">
+          Šifra je obavezna (max 30).
+        </small>
+      </div>
+
+      <!-- DURATION -->
+      <div class="field">
+        <label>Trajanje (min) *</label>
+        <input type="number" formControlName="duration" min="1" max="600" />
+        <small class="err" *ngIf="f['duration'].touched && f['duration'].invalid">
+          Trajanje mora biti između 1 i 600.
+        </small>
+      </div>
+
+      <!-- NAME -->
+      <div class="field full">
+        <label>Naziv *</label>
+        <input type="text" formControlName="name" placeholder="npr. Šišanje + feniranje" />
+        <small class="err" *ngIf="f['name'].touched && f['name'].invalid">
+          Naziv je obavezan (min 2).
+        </small>
+      </div>
+
+      <!-- PRICE -->
+      <div class="field">
+        <label>Cena *</label>
+        <input type="number" formControlName="price" min="0" step="0.01" />
+        <small class="err" *ngIf="f['price'].touched && f['price'].invalid">
+          Cena mora biti 0 ili više.
+        </small>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="btn" (click)="cancel()">Otkaži</button>
+      <button type="submit" class="btn primary" [disabled]="form.invalid">
+        Sačuvaj
+      </button>
+    </div>
+
+  </form>
+</div>

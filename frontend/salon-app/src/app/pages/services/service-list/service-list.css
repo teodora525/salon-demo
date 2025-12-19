@@ -1,0 +1,233 @@
+/* Paleta + pozadina stranice */
+:host{
+  --c1: #424B54; /* tamno sivo-plava */
+  --c2: #93A8AC; /* sivo-zelena */
+  --c3: #FFFFFF; /* bela */
+  --c4: #E2B4BD; /* roze */
+  --c5: #9B6A6C; /* tamna roze/bordo */
+
+  display: block;
+  min-height: calc(100vh - 40px);
+  padding: 28px 16px;
+
+  background:
+    radial-gradient(1200px 700px at 10% 0%, rgba(226,180,189,.55), transparent 55%),
+    radial-gradient(900px 600px at 90% 10%, rgba(147,168,172,.55), transparent 55%),
+    linear-gradient(180deg, #3b444c, #424B54);
+}
+
+/* Layout wrapper (ako imaš .page) */
+.page{
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+/* Topbar (naslov levo, akcije desno) */
+.topbar{
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+/* Naslov */
+h2{
+  margin: 0 0 6px;
+  font-size: 28px;
+  font-weight: 900;
+  color: var(--c3);
+  letter-spacing: .2px;
+  text-shadow: 0 6px 18px rgba(0,0,0,.25);
+}
+
+/* “Učitavanje…” i ostali tekstovi */
+p, .muted{
+  margin: 12px 0 0;
+  color: rgba(255,255,255,.85);
+}
+
+/* Akcije: pretraga + dugme */
+.actions{
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+/* Input pretrage */
+.input{
+  width: 420px;
+  max-width: 55vw;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(255,255,255,.35);
+  background: rgba(255,255,255,.14);
+  color: var(--c3);
+  outline: none;
+  font-size: 14px;
+  transition: transform .15s ease, background .15s ease, border-color .15s ease;
+}
+
+.input::placeholder{
+  color: rgba(255,255,255,.75);
+}
+
+.input:focus{
+  background: rgba(255,255,255,.20);
+  border-color: rgba(226,180,189,.75);
+  box-shadow: 0 0 0 4px rgba(226,180,189,.18);
+}
+
+/* Dugmad generalno */
+.btn{
+  appearance: none;
+  border: 1px solid rgba(255,255,255,.35);
+  background: rgba(255,255,255,.14);
+  color: var(--c3);
+  padding: 10px 14px;
+  border-radius: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform .15s ease, background .15s ease, border-color .15s ease;
+}
+
+.btn:hover{
+  transform: translateY(-1px);
+  background: rgba(255,255,255,.22);
+  border-color: rgba(226,180,189,.75);
+}
+.btn:active{ transform: translateY(0); }
+
+/* Primary dugme (+ Dodaj uslugu) */
+.btn.primary{
+  background: rgba(124,58,237,.95);
+  border-color: rgba(124,58,237,.95);
+  color: #fff;
+}
+
+.btn.primary:hover{
+  background: rgba(109,40,217,.95);
+  border-color: rgba(109,40,217,.95);
+}
+
+/* Danger dugme (Obriši) */
+.btn.danger{
+  background: rgba(155,106,108,.16);
+  border-color: rgba(155,106,108,.30);
+  color: #fff;
+}
+
+.btn.danger:hover{
+  background: rgba(155,106,108,.24);
+  border-color: rgba(155,106,108,.55);
+}
+
+/* Tabela kao “card” */
+.tbl{
+  width: 100%;
+  margin-top: 16px;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: rgba(255,255,255,.92);
+  border: 1px solid rgba(255,255,255,.55);
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 18px 45px rgba(0,0,0,.25);
+}
+
+/* Header */
+.tbl thead th{
+  text-align: left;
+  padding: 14px 14px;
+  font-size: 12px;
+  letter-spacing: .45px;
+  text-transform: uppercase;
+  color: var(--c1);
+  background: linear-gradient(180deg, rgba(147,168,172,.35), rgba(147,168,172,.18));
+  border-bottom: 1px solid rgba(66,75,84,.18);
+}
+
+/* Cells */
+.tbl tbody td{
+  padding: 14px 14px;
+  color: #2e343a;
+  border-bottom: 1px solid rgba(66,75,84,.10);
+  vertical-align: middle;
+}
+
+/* Hover red */
+.tbl tbody tr:hover td{
+  background: rgba(226,180,189,.16);
+}
+
+/* Akcije kolona poravnanje */
+.right{
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* Dugmad u tabeli (da budu malo manja, kao kod klijenata) */
+.tbl tbody td .btn{
+  padding: 8px 12px;
+  border-radius: 12px;
+  font-weight: 900;
+  border: 1px solid rgba(66,75,84,.18);
+  background: rgba(226,180,189,.22);
+  color: #2f363d;
+}
+
+.tbl tbody td .btn:hover{
+  border-color: rgba(155,106,108,.45);
+  background: rgba(226,180,189,.35);
+  transform: translateY(-1px);
+}
+
+.tbl tbody td .btn:active{
+  transform: translateY(0);
+}
+
+/* Uredi (default) */
+.tbl tbody td .btn:not(.danger){
+  background: rgba(226,180,189,.22);
+  color: #2f363d;
+}
+
+/* Obriši u tabeli */
+.tbl tbody td .btn.danger{
+  background: rgba(155,106,108,.16);
+  border-color: rgba(155,106,108,.30);
+  color: #2f363d;
+}
+
+.tbl tbody td .btn.danger:hover{
+  background: rgba(155,106,108,.24);
+  border-color: rgba(155,106,108,.55);
+}
+
+/* Responsive */
+@media (max-width: 900px){
+  .topbar{
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .actions{
+    width: 100%;
+    align-items: flex-start;
+  }
+
+  .input{
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .tbl{
+    display: block;
+    overflow-x: auto;
+  }
+
+  .tbl thead th,
+  .tbl tbody td{
+    white-space: nowrap;
+  }
+}
