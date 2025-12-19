@@ -12,7 +12,7 @@ const routes: Routes = [
   { path: 'clients/:id/edit', component: ClientListComponent },
   { path: 'employees', component: EmployeeList },
   { path: 'employees/new', component: EmployeeForm },
-  { path: 'employees/:id', component: EmployeeForm },
+  { path: 'employees/:id/edit', component: EmployeeForm },
 ];
 
 @NgModule({
