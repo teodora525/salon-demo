@@ -1,7 +1,7 @@
-import { Component, OnInit } from '@angular/core';
-import {FormBuilder, FormGroup, ReactiveFormsModule, Validators} from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
-import { Gender } from '../../../models/client.model';
+import {Component, OnInit} from '@angular/core';
+import {FormBuilder, FormGroup, Validators} from '@angular/forms';
+import {ActivatedRoute, Router} from '@angular/router';
+import {Gender} from '../../../models/client.model';
 import {ClientsService} from '../../../services/client.service';
 
 @Component({
@@ -15,7 +15,7 @@ export class ClientFormComponent implements OnInit {
 
   id?: number;
   form!: FormGroup;
-  genders: Gender[] = ['MUSKI', 'ZENSKI'];
+  genders: Gender[] = [Gender.MUSKI, Gender.ZENSKI];
 
   constructor(
     private fb: FormBuilder,

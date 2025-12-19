@@ -8,12 +8,48 @@
     <button class="btn btn-primary" (click)="add()">+ Dodaj klijenta</button>
   </div>
 
+  <!-- FILTERI -->
+  <div class="card" style="margin-bottom: 12px;">
+    <div class="card-body">
+      <div class="filters" style="display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
+
+        <input
+          class="input"
+          type="text"
+          placeholder="Pretraga: ime, prezime, telefon..."
+          [value]="q"
+          (input)="onSearchChange(($any($event.target)).value)"
+        />
+
+        <select
+          class="input"
+          [value]="genderFilter"
+          (change)="onGenderChange(($any($event.target)).value)"
+          style="min-width: 160px;"
+        >
+          <option value="ALL">Svi</option>
+
+          <!-- genders dolazi iz TS: this.genders = this.service.getGender(); -->
+          <option *ngFor="let g of genders" [value]="g">
+            {{ g }}
+          </option>
+        </select>
+
+        <button class="btn" type="button" (click)="clearFilters()">
+          Očisti
+        </button>
+
+      </div>
+    </div>
+  </div>
+
   <div class="card">
     <div class="card-body">
 
       <p class="muted" *ngIf="loading">Učitavanje...</p>
 
-      <table class="table" *ngIf="!loading && clients.length > 0">
+      <!-- bitno: filteredClients umesto clients -->
+      <table class="table" *ngIf="!loading && filteredClients.length > 0">
         <thead>
         <tr>
           <th>Ime</th>
@@ -27,13 +63,18 @@
         </thead>
 
         <tbody>
-        <tr *ngFor="let c of clients">
+        <tr *ngFor="let c of filteredClients">
           <td><b>{{ c.name }}</b></td>
           <td>{{ c.lastName }}</td>
-          <td><span class="badge">{{ c.gender }}</span></td>
+
+          <td>
+            <span class="badge">{{ c.gender }}</span>
+          </td>
+
           <td>{{ c.phoneNumber }}</td>
           <td>{{ c.birthDate || '-' }}</td>
           <td class="muted">{{ c.note || '-' }}</td>
+
           <td>
             <div class="actions">
               <button class="btn" (click)="edit(c.id)">Uredi</button>
@@ -44,7 +85,12 @@
         </tbody>
       </table>
 
+      <!-- poruke kad nema rezultata -->
       <p class="muted" *ngIf="!loading && clients.length === 0">Nema klijenata.</p>
+
+      <p class="muted" *ngIf="!loading && clients.length > 0 && filteredClients.length === 0">
+        Nema klijenata za zadate filtere.
+      </p>
 
     </div>
   </div>

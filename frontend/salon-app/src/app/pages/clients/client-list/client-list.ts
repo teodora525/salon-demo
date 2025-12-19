@@ -1,7 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
-import { Client } from '../../../models/client.model';
-import {ClientsService} from '../../../services/client.service';
+import { Client, Gender } from '../../../models/client.model';
+import { ClientsService } from '../../../services/client.service';
 
 @Component({
   selector: 'app-client-list',
@@ -12,19 +12,33 @@ import {ClientsService} from '../../../services/client.service';
 export class ClientListComponent implements OnInit {
 
   clients: Client[] = [];
+  filteredClients: Client[] = [];
   loading = false;
+
+  // UI state
+  q = '';
+  genderFilter: Gender | 'ALL' = 'ALL';
+  genders: Gender[] = [];
 
   constructor(private service: ClientsService, private router: Router) {}
 
   ngOnInit(): void {
+    this.genders = this.service.getGender();
     this.load();
   }
 
   load() {
     this.loading = true;
     this.service.getAll().subscribe({
-      next: data => { this.clients = data; this.loading = false; },
-      error: () => { alert('Greška pri učitavanju klijenata'); this.loading = false; }
+      next: data => {
+        this.clients = data ?? [];
+        this.applyFilters();
+        this.loading = false;
+      },
+      error: () => {
+        alert('Greška pri učitavanju klijenata');
+        this.loading = false;
+      }
     });
   }
 
@@ -34,7 +48,7 @@ export class ClientListComponent implements OnInit {
 
   edit(id?: number) {
     if (!id) return;
-    this.router.navigate([`/clients/${id}/edit`]);
+    this.router.navigate(['/clients', id]);
   }
 
   remove(id?: number) {
@@ -44,6 +58,38 @@ export class ClientListComponent implements OnInit {
     this.service.delete(id).subscribe({
       next: () => this.load(),
       error: () => alert('Ne mogu da obrišem klijenta')
+    });
+  }
+
+  onSearchChange(value: string) {
+    this.q = value;
+    this.applyFilters();
+  }
+
+  onGenderChange(value: string) {
+    this.genderFilter = (value as any) === 'ALL' ? 'ALL' : (value as Gender);
+    this.applyFilters();
+  }
+
+  clearFilters() {
+    this.q = '';
+    this.genderFilter = 'ALL';
+    this.applyFilters();
+  }
+
+  private applyFilters() {
+    const q = (this.q || '').trim().toLowerCase();
+
+    this.filteredClients = this.clients.filter((c) => {
+      const matchesGender =
+        this.genderFilter === 'ALL' ? true : c.gender === this.genderFilter;
+
+      const hay =
+        `${c.name ?? ''} ${c.lastName ?? ''} ${c.phoneNumber ?? ''}`.toLowerCase();
+
+      const matchesSearch = q ? hay.includes(q) : true;
+
+      return matchesGender && matchesSearch;
     });
   }
 }

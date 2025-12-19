@@ -9,7 +9,7 @@ const routes: Routes = [
   { path: '', redirectTo: 'clients', pathMatch: 'full' },
   { path: 'clients', component: ClientListComponent },
   { path: 'clients/new', component: ClientFormComponent },
-  { path: 'clients/:id/edit', component: ClientListComponent },
+  { path: 'clients/:id', component: ClientFormComponent },
   { path: 'employees', component: EmployeeList },
   { path: 'employees/new', component: EmployeeForm },
   { path: 'employees/:id/edit', component: EmployeeForm },
