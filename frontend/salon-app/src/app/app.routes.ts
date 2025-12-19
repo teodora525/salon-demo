@@ -6,6 +6,8 @@ import {EmployeeList} from './pages/employees/employee-list/employee-list';
 import {EmployeeForm} from './pages/employees/employee-form/employee-form';
 import {ServicesListComponent} from './pages/services/service-list/service-list';
 import {ServiceForm} from './pages/services/service-form/service-form';
+import {ProductList} from './pages/products/product-list/product-list';
+import {ProductForm} from './pages/products/product-form/product-form';
 
 const routes: Routes = [
   { path: '', redirectTo: 'clients', pathMatch: 'full' },
@@ -17,7 +19,14 @@ const routes: Routes = [
   { path: 'employees/:id/edit', component: EmployeeForm },
   { path: 'services', component: ServicesListComponent },
   { path: 'services/new', component: ServiceForm },
-  { path: 'services/:id', component: ServiceForm }
+  { path: 'services/:id', component: ServiceForm },
+  { path: 'products', component: ProductList },
+  { path: 'products/new', component: ProductForm },
+  { path: 'products/:id', component: ProductForm },
+
+
+
+
 
 
 
