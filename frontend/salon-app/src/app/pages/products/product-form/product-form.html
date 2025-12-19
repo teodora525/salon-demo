@@ -1,0 +1,36 @@
+<div class="page">
+  <h2>{{ id ? 'Izmeni proizvod' : 'Dodaj proizvod' }}</h2>
+
+  <form class="card" [formGroup]="form" (ngSubmit)="save()">
+
+    <div class="grid">
+      <div class="field">
+        <label>Šifra *</label>
+        <input type="text" formControlName="code" />
+      </div>
+
+      <div class="field">
+        <label>Cena *</label>
+        <input type="number" formControlName="price" min="0" />
+      </div>
+
+      <div class="field full">
+        <label>Naziv *</label>
+        <input type="text" formControlName="name" />
+      </div>
+
+      <div class="field">
+        <label>Količina *</label>
+        <input type="number" formControlName="quantity" min="0" />
+      </div>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="btn" (click)="cancel()">Otkaži</button>
+      <button type="submit" class="btn primary" [disabled]="form.invalid">
+        Sačuvaj
+      </button>
+    </div>
+
+  </form>
+</div>

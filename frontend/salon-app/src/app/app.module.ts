@@ -13,6 +13,8 @@ import {EmployeeForm} from './pages/employees/employee-form/employee-form';
 import {EmployeeList} from './pages/employees/employee-list/employee-list';
 import { ServicesListComponent } from './pages/services/service-list/service-list';
 import { ServiceForm } from './pages/services/service-form/service-form';
+import {ProductList} from './pages/products/product-list/product-list';
+import {ProductForm} from './pages/products/product-form/product-form';
 
 
 @NgModule({
@@ -23,7 +25,9 @@ import { ServiceForm } from './pages/services/service-form/service-form';
     EmployeeForm,
     EmployeeList,
     ServicesListComponent,
-    ServiceForm
+    ServiceForm,
+    ProductList,
+    ProductForm,
 
   ],
   imports: [
