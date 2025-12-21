@@ -1,0 +1,107 @@
+<div class="wrap">
+  <div class="header">
+    <div>
+      <h2>Kalendar smena</h2>
+      <p>Izaberi radnika, pa klikni na dane da ih selektuješ. SHIFT+klik selektuje opseg. Dupli klik otvara detalje dana.</p>
+    </div>
+
+    <div class="controls">
+      <select class="select" [value]="employeeId" (change)="onEmployeeChange(($any($event.target)).value)">
+        <option *ngFor="let e of employees" [value]="e.id">
+          {{ e.name }} {{ e.lastName }}
+        </option>
+      </select>
+
+      <button class="btn" (click)="prevMonth()">◀</button>
+      <div class="month">{{ monthLabel() }}</div>
+      <button class="btn" (click)="nextMonth()" [disabled]="!canGoNext()">▶</button>
+    </div>
+  </div>
+
+  <!-- BULK toolbar -->
+  <div class="bulk" *ngIf="selected.size > 0">
+    <div class="bulk-left">
+      Izabrano dana: <b>{{ selected.size }}</b>
+    </div>
+
+    <div class="bulk-right">
+      <select class="select" [(ngModel)]="bulkShift">
+        <option *ngFor="let opt of shiftOptions" [value]="opt.value">
+          {{ opt.label }}
+        </option>
+      </select>
+
+      <button class="btn primary" (click)="applyBulk()" [disabled]="saving">
+        Primeni
+      </button>
+
+      <button class="btn" (click)="resetBulk()" [disabled]="saving">
+        Reset (vrati na šablon)
+      </button>
+
+      <button class="btn" (click)="clearSelection()">
+        Očisti selekciju
+      </button>
+    </div>
+  </div>
+
+  <div *ngIf="loading" class="loading">Učitavanje…</div>
+
+  <div class="cal" *ngIf="!loading">
+    <div class="dow">PON</div><div class="dow">UTO</div><div class="dow">SRE</div>
+    <div class="dow">ČET</div><div class="dow">PET</div><div class="dow">SUB</div><div class="dow">NED</div>
+
+    <ng-container *ngFor="let row of weeks">
+      <div
+        *ngFor="let c of row"
+        class="cell"
+        [class.muted]="!c.inMonth"
+        [class.selected]="isSelected(c.iso)"
+        (click)="toggleSelect(c, $event)"
+        (dblclick)="openDay(c)"
+      >
+        <div class="day">{{ dayNumber(c.iso) }}</div>
+
+        <div class="pill"
+             [class.p1]="overrides[c.iso] === 'FIRST'"
+             [class.p2]="overrides[c.iso] === 'SECOND'"
+             [class.poff]="overrides[c.iso] === 'OFF'">
+          {{
+            overrides[c.iso]
+              ? (overrides[c.iso] === 'FIRST'
+                ? 'Prva'
+                : overrides[c.iso] === 'SECOND'
+                  ? 'Druga'
+                  : 'Ne radi')
+              : ''
+          }}
+        </div>
+
+        <div class="hint" *ngIf="!overrides[c.iso]">po šablonu</div>
+      </div>
+    </ng-container>
+  </div>
+
+  <!-- Picker modal (single day) -->
+  <div class="overlay" *ngIf="pickerOpen">
+    <div class="modal">
+      <h3>{{ pickedDateIso }}</h3>
+      <p>
+        Šablon:
+        <b>
+          {{ pickedBaseShift === 'FIRST' ? 'Prva' : pickedBaseShift === 'SECOND' ? 'Druga' : 'Ne radi' }}
+        </b>
+      </p>
+
+      <select class="select" [(ngModel)]="pickedShift">
+        <option *ngFor="let opt of shiftOptions" [value]="opt.value">{{ opt.label }}</option>
+      </select>
+
+      <div class="m-actions">
+        <button class="btn" (click)="closePicker()">Otkaži</button>
+        <button class="btn" (click)="resetPicker()" [disabled]="saving">Reset</button>
+        <button class="btn primary" (click)="savePicker()" [disabled]="saving">Sačuvaj</button>
+      </div>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,50 @@
+<div class="wrap">
+  <div class="header">
+    <div>
+      <h2>Smene (nedeljni raspored)</h2>
+      <p>Ovde vlasnik podešava ko radi prvu/drugu smenu po danima. (slotovi su 15min, salon 08–20)</p>
+    </div>
+
+    <div class="meta">
+      <span *ngIf="saving" class="badge">Čuvam…</span>
+      <button class="btn" (click)="load()">Osveži</button>
+    </div>
+  </div>
+
+  <div *ngIf="loading" class="loading">Učitavanje…</div>
+
+  <div class="table-wrap" *ngIf="!loading">
+    <table class="tbl">
+      <thead>
+      <tr>
+        <th>Zaposleni</th>
+        <th *ngFor="let d of days">{{ d.label }}</th>
+      </tr>
+      </thead>
+
+      <tbody>
+      <tr *ngFor="let e of employees">
+        <td class="emp">
+          {{ e.name }} {{ e.lastName }}
+        </td>
+
+        <td *ngFor="let d of days">
+          <select
+            class="select"
+            [value]="getShift(e.id!, d.key)"
+            (change)="onChange(e.id!, d.key, ($any($event.target)).value)"
+          >
+            <option *ngFor="let opt of shiftOptions" [value]="opt.value">
+              {{ opt.label }}
+            </option>
+          </select>
+        </td>
+      </tr>
+
+      <tr *ngIf="employees.length === 0">
+        <td [attr.colspan]="days.length + 1">Nema zaposlenih.</td>
+      </tr>
+      </tbody>
+    </table>
+  </div>
+</div>

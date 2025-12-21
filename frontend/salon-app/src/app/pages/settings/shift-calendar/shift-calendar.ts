@@ -1,0 +1,350 @@
+import { Component, OnInit } from '@angular/core';
+import { EmployeeService } from '../../../services/employee.service';
+import { Employee } from '../../../models/employee.model';
+import { ShiftOverridesApiService } from '../../../services/shift-overrides.service';
+import { ShiftType, ShiftOverrideDto } from '../../../models/shift-override.model';
+import { ShiftsApiService } from '../../../services/shifts.service';
+import { DayOfWeek } from '../../../models/shift.model';
+
+type Cell = {
+  date: Date;
+  inMonth: boolean;
+  iso: string; // YYYY-MM-DD
+
+};
+
+@Component({
+  selector: 'app-shift-calendar',
+  templateUrl: './shift-calendar.html',
+  styleUrls: ['./shift-calendar.css'],
+  standalone: false
+})
+export class ShiftCalendar implements OnInit {
+  employees: Employee[] = [];
+  employeeId?: number;
+
+  // prikaz meseca
+  view = new Date(); // today
+  weeks: Cell[][] = [];
+
+  loading = false;
+  saving = false;
+
+  // override map: 'YYYY-MM-DD' -> shift
+  overrides: Record<string, ShiftType> = {};
+
+  // modal za jedan dan
+  pickerOpen = false;
+  pickedDateIso = '';
+  pickedShift: ShiftType = 'OFF';
+  pickedBaseShift: ShiftType = 'OFF'; // šta bi bilo po nedeljnom šablonu
+
+  shiftOptions: { value: ShiftType; label: string }[] = [
+    { value: 'FIRST', label: 'Prva (08-14)' },
+    { value: 'SECOND', label: 'Druga (14-20)' },
+    { value: 'OFF', label: 'Ne radi' },
+  ];
+
+  selected = new Set<string>();   // set ISO datuma
+  lastClickedIso = '';            // za SHIFT range
+  bulkShift: ShiftType = 'FIRST'; // šta primenjujemo
+
+  constructor(
+    private employeeService: EmployeeService,
+    private overridesApi: ShiftOverridesApiService,
+    private templateApi: ShiftsApiService
+  ) {}
+
+  ngOnInit(): void {
+    this.employeeService.getAll().subscribe({
+      next: (emps) => {
+        this.employees = emps ?? [];
+        if (this.employees.length && this.employees[0].id) {
+          this.employeeId = this.employees[0].id!;
+          this.buildCalendar();
+          this.loadOverrides();
+        } else {
+          this.buildCalendar();
+        }
+      }
+    });
+  }
+
+  onEmployeeChange(val: string) {
+    this.employeeId = Number(val);
+    this.overrides = {};
+    this.loadOverrides();
+  }
+
+  // limit: 3 meseca unapred
+  canGoPrev(): boolean {
+    return true; // može u prošlost
+  }
+  canGoNext(): boolean {
+    const now = new Date();
+    const max = new Date(now.getFullYear(), now.getMonth() + 3, 1);
+    const next = new Date(this.view.getFullYear(), this.view.getMonth() + 1, 1);
+    return next <= max;
+  }
+
+  prevMonth() {
+    this.view = new Date(this.view.getFullYear(), this.view.getMonth() - 1, 1);
+    this.buildCalendar();
+    this.loadOverrides();
+  }
+
+  nextMonth() {
+    if (!this.canGoNext()) return;
+    this.view = new Date(this.view.getFullYear(), this.view.getMonth() + 1, 1);
+    this.buildCalendar();
+    this.loadOverrides();
+  }
+
+  monthLabel(): string {
+    return this.view.toLocaleDateString('sr-RS', { month: 'long', year: 'numeric' });
+  }
+
+  private buildCalendar() {
+    const year = this.view.getFullYear();
+    const month = this.view.getMonth();
+
+    const first = new Date(year, month, 1);
+    const start = this.startOfWeekMonday(first);
+
+    const weeks: Cell[][] = [];
+    let cur = new Date(start);
+
+    for (let w = 0; w < 6; w++) {
+      const row: Cell[] = [];
+      for (let d = 0; d < 7; d++) {
+        const iso = this.toIsoDate(cur);
+        row.push({
+          date: new Date(cur),
+          inMonth: cur.getMonth() === month,
+          iso
+        });
+        cur.setDate(cur.getDate() + 1);
+      }
+      weeks.push(row);
+    }
+
+    this.weeks = weeks;
+  }
+
+  private startOfWeekMonday(date: Date): Date {
+    const d = new Date(date);
+    const day = d.getDay(); // 0 Sun .. 6 Sat
+    const diff = (day === 0 ? -6 : 1 - day); // pomeri na ponedeljak
+    d.setDate(d.getDate() + diff);
+    d.setHours(0, 0, 0, 0);
+    return d;
+  }
+
+  private toIsoDate(d: Date): string {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  private monthRange() {
+    const y = this.view.getFullYear();
+    const m = this.view.getMonth();
+    const from = new Date(y, m, 1);
+    const to = new Date(y, m + 1, 0); // poslednji dan meseca
+    return { from: this.toIsoDate(from), to: this.toIsoDate(to) };
+  }
+
+  loadOverrides() {
+    if (!this.employeeId) return;
+    this.loading = true;
+    const { from, to } = this.monthRange();
+
+    this.overridesApi.list(this.employeeId, from, to).subscribe({
+      next: (list) => {
+        this.overrides = {};
+        (list ?? []).forEach(o => this.overrides[o.date] = o.shift);
+        this.loading = false;
+      },
+      error: () => (this.loading = false)
+    });
+  }
+
+  // prikaz: override ako postoji, inače base iz šablona (računamo kad kliknemo dan)
+  chip(iso: string): { label: string; kind: 'FIRST' | 'SECOND' | 'OFF' } {
+    const s = this.overrides[iso] ?? null;
+    const shift = (s ?? 'OFF') as ShiftType; // bez override-a ne znamo base ovde, pa neutral
+    return { label: this.labelFor(shift), kind: shift };
+  }
+
+  private labelFor(s: ShiftType): string {
+    if (s === 'FIRST') return 'Prva';
+    if (s === 'SECOND') return 'Druga';
+    return 'Ne radi';
+  }
+
+  openDay(cell: Cell) {
+    if (!this.employeeId) return;
+    this.pickedDateIso = cell.iso;
+
+    // inicijalno uzmi override ako postoji, inače ćemo dohvatiti base
+    const current = this.overrides[cell.iso];
+    this.pickedShift = current ?? 'OFF';
+
+    // Izračunaj base shift iz template-a (po dayOfWeek)
+    const dayOfWeek = this.isoToDayOfWeek(cell.iso);
+    this.templateApi.getForDay(dayOfWeek).subscribe({
+      next: (list) => {
+        const found = (list ?? []).find(x => x.employeeId === this.employeeId);
+        this.pickedBaseShift = (found?.shift ?? 'OFF') as ShiftType;
+
+        // Ako nema override-a, prikazuj base u select-u da bude logično
+        if (!current) this.pickedShift = this.pickedBaseShift;
+
+        this.pickerOpen = true;
+      },
+      error: () => {
+        this.pickedBaseShift = 'OFF';
+        this.pickerOpen = true;
+      }
+    });
+  }
+
+  closePicker() {
+    this.pickerOpen = false;
+  }
+
+  savePicker() {
+    if (!this.employeeId) return;
+    this.saving = true;
+
+    // ako je izabrana vrednost ista kao base -> reset (delete override)
+    if (this.pickedShift === this.pickedBaseShift) {
+      this.overridesApi.delete(this.employeeId, this.pickedDateIso).subscribe({
+        next: () => {
+          delete this.overrides[this.pickedDateIso];
+          this.saving = false;
+          this.pickerOpen = false;
+        },
+        error: () => (this.saving = false)
+      });
+      return;
+    }
+
+    // inače set override
+    this.overridesApi.set(this.employeeId, this.pickedDateIso, this.pickedShift).subscribe({
+      next: () => {
+        this.overrides[this.pickedDateIso] = this.pickedShift;
+        this.saving = false;
+        this.pickerOpen = false;
+      },
+      error: () => (this.saving = false)
+    });
+  }
+
+  resetPicker() {
+    if (!this.employeeId) return;
+    this.saving = true;
+    this.overridesApi.delete(this.employeeId, this.pickedDateIso).subscribe({
+      next: () => {
+        delete this.overrides[this.pickedDateIso];
+        this.pickedShift = this.pickedBaseShift;
+        this.saving = false;
+      },
+      error: () => (this.saving = false)
+    });
+  }
+
+  private isoToDayOfWeek(iso: string): DayOfWeek {
+    const d = new Date(iso + 'T00:00:00');
+    const js = d.getDay(); // 0 Sun .. 6 Sat
+    const map: DayOfWeek[] = ['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'];
+    return map[js];
+  }
+
+  dayNumber(iso: string): string {
+    return String(Number(iso.slice(8, 10)));
+  }
+
+
+  isSelected(iso: string): boolean {
+    return this.selected.has(iso);
+  }
+
+  toggleSelect(cell: { iso: string; inMonth: boolean }, ev: MouseEvent) {
+    // (opciono) ako nećeš da se selektuju dani van meseca:
+    // if (!cell.inMonth) return;
+
+    const iso = cell.iso;
+
+    // SHIFT range select
+    if (ev.shiftKey && this.lastClickedIso) {
+      this.selectRange(this.lastClickedIso, iso);
+    } else {
+      if (this.selected.has(iso)) this.selected.delete(iso);
+      else this.selected.add(iso);
+      this.lastClickedIso = iso;
+    }
+  }
+
+  private selectRange(a: string, b: string) {
+    const start = new Date((a < b ? a : b) + 'T00:00:00');
+    const end = new Date((a < b ? b : a) + 'T00:00:00');
+
+    const cur = new Date(start);
+    while (cur <= end) {
+      const iso = this.toIsoDate(cur);
+      this.selected.add(iso);
+      cur.setDate(cur.getDate() + 1);
+    }
+  }
+  clearSelection() {
+    this.selected.clear();
+    this.lastClickedIso = '';
+  }
+
+  applyBulk() {
+    if (!this.employeeId || this.selected.size === 0) return;
+
+    this.saving = true;
+    const empId = this.employeeId;
+    const dates = Array.from(this.selected);
+
+    // 1) napravimo niz requestova
+    const reqs = dates.map(d => this.overridesApi.set(empId, d, this.bulkShift));
+
+    // 2) forkJoin da sačekamo sve
+    import('rxjs').then(rx => {
+      rx.forkJoin(reqs).subscribe({
+        next: () => {
+          dates.forEach(d => (this.overrides[d] = this.bulkShift));
+          this.saving = false;
+          this.clearSelection();
+        },
+        error: () => (this.saving = false)
+      });
+    });
+  }
+
+  resetBulk() {
+    if (!this.employeeId || this.selected.size === 0) return;
+
+    this.saving = true;
+    const empId = this.employeeId;
+    const dates = Array.from(this.selected);
+
+    const reqs = dates.map(d => this.overridesApi.delete(empId, d));
+
+    import('rxjs').then(rx => {
+      rx.forkJoin(reqs).subscribe({
+        next: () => {
+          dates.forEach(d => delete this.overrides[d]);
+          this.saving = false;
+          this.clearSelection();
+        },
+        error: () => (this.saving = false)
+      });
+    });
+  }
+
+}
