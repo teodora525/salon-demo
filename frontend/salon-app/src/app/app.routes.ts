@@ -8,6 +8,8 @@ import {ServicesListComponent} from './pages/services/service-list/service-list'
 import {ServiceForm} from './pages/services/service-form/service-form';
 import {ProductList} from './pages/products/product-list/product-list';
 import {ProductForm} from './pages/products/product-form/product-form';
+import {ReservationBoard} from './pages/reservations/reservation-board/reservation-board';
+import {Settings} from './pages/settings/settings';
 
 const routes: Routes = [
   { path: '', redirectTo: 'clients', pathMatch: 'full' },
@@ -23,6 +25,9 @@ const routes: Routes = [
   { path: 'products', component: ProductList },
   { path: 'products/new', component: ProductForm },
   { path: 'products/:id', component: ProductForm },
+  { path: 'reservations', component: ReservationBoard },
+  { path: 'settings', component: Settings }
+
 
 
 

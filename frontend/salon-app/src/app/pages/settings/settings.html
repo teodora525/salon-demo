@@ -1,0 +1,40 @@
+<div class="settings-page">
+
+  <!-- LOCK MODAL -->
+  <div class="overlay" *ngIf="!unlocked">
+    <div class="modal">
+      <h2>Vlasnička podešavanja</h2>
+      <p>Unesite šifru vlasnika salona</p>
+
+      <input
+        type="password"
+        [(ngModel)]="password"
+        (keyup.enter)="unlock()"
+        placeholder="Šifra"
+      />
+
+      <button type="button" (click)="unlock()">Otključaj</button>
+
+      <div class="error" *ngIf="error">{{ error }}</div>
+    </div>
+  </div>
+
+  <!-- SETTINGS CONTENT -->
+  <div *ngIf="unlocked" class="settings-content">
+
+    <h1>Podešavanja</h1>
+
+    <div class="tabs">
+      <button class="active">Smene</button>
+      <button disabled>Radno vreme</button>
+      <button disabled>SMS</button>
+    </div>
+
+    <!-- SMENE (tu nastavljamo sledeće) -->
+    <div class="tab-content">
+      <app-shift-calendar></app-shift-calendar>
+    </div>
+
+  </div>
+
+</div>

@@ -1,0 +1,83 @@
+.settings-page {
+  padding: 24px;
+}
+
+/* overlay */
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+/* modal */
+.modal {
+  background: #fff;
+  padding: 28px;
+  border-radius: 16px;
+  width: 360px;
+  text-align: center;
+  box-shadow: 0 20px 40px rgba(0,0,0,.25);
+}
+
+.modal h2 {
+  margin: 0 0 6px;
+}
+
+.modal p {
+  margin: 0 0 16px;
+  color: #555;
+}
+
+.modal input {
+  width: 100%;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  border-radius: 10px;
+  border: 1px solid #ccc;
+}
+
+.modal button {
+  width: 100%;
+  padding: 10px;
+  border-radius: 10px;
+  background: #424B54;
+  color: #fff;
+  border: none;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.error {
+  margin-top: 10px;
+  color: #b00020;
+}
+
+/* tabs */
+.tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.tabs button {
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid #ccc;
+  background: #f6f6f6;
+  cursor: pointer;
+}
+
+.tabs button.active {
+  background: #424B54;
+  color: white;
+  border-color: #424B54;
+}
+
+.tabs button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}

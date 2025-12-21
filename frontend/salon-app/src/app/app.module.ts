@@ -15,6 +15,10 @@ import { ServicesListComponent } from './pages/services/service-list/service-lis
 import { ServiceForm } from './pages/services/service-form/service-form';
 import {ProductList} from './pages/products/product-list/product-list';
 import {ProductForm} from './pages/products/product-form/product-form';
+import {ReservationBoard} from './pages/reservations/reservation-board/reservation-board';
+import {Settings} from './pages/settings/settings';
+import {ShiftSettings} from './pages/settings/shift-settings/shift-settings';
+import {ShiftCalendar} from './pages/settings/shift-calendar/shift-calendar';
 
 
 @NgModule({
@@ -28,6 +32,10 @@ import {ProductForm} from './pages/products/product-form/product-form';
     ServiceForm,
     ProductList,
     ProductForm,
+    ReservationBoard,
+    Settings,
+    ShiftSettings,
+    ShiftCalendar
 
   ],
   imports: [
@@ -36,7 +44,8 @@ import {ProductForm} from './pages/products/product-form/product-form';
     HttpClientModule,
     ReactiveFormsModule,
     AppRoutingModule,
-    Navbar
+    Navbar,
+    FormsModule
   ],
   bootstrap: [AppComponent]
 })

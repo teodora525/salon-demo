@@ -1,0 +1,115 @@
+<div class="page">
+  <div class="topbar">
+    <div>
+      <h2>Rezervacije</h2>
+      <p class="sub" *ngIf="hours?.override">Specijalno radno vreme: {{ hours?.note || 'override' }}</p>
+      <p class="sub" *ngIf="hours && !hours.open">Salon je zatvoren za izabrani datum.</p>
+    </div>
+
+    <div class="actions">
+      <input class="input" type="date" [value]="date" (input)="onDateChange(($any($event.target)).value)" />
+    </div>
+  </div>
+
+  <p *ngIf="loading">Učitavanje...</p>
+
+  <!-- Inline forma (bez modala) -->
+  <div class="panel" *ngIf="formOpen">
+    <div class="panel-title">
+      <div>
+        <b>{{ editId ? 'Izmena termina' : 'Novi termin' }}</b>
+        <span class="muted"> | {{ startIso }} → {{ endIso }}</span>
+      </div>
+      <button class="btn" type="button" (click)="closeForm()">X</button>
+    </div>
+
+    <div class="panel-grid">
+      <div class="field">
+        <label>Radnik</label>
+        <select class="select" [(ngModel)]="employeeId">
+          <option [ngValue]="undefined">Izaberi...</option>
+          <option *ngFor="let e of employees" [ngValue]="e.id">{{ e.name }} {{ e.lastName }}</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Klijent</label>
+        <select class="select" [(ngModel)]="clientId">
+          <option [ngValue]="undefined">Izaberi...</option>
+          <option *ngFor="let c of clients" [ngValue]="c.id">
+            {{ c.name }} {{ c.lastName }} ({{ c.phoneNumber }})
+          </option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Usluga</label>
+        <select class="select" [value]="serviceId" (change)="onServiceChange(($any($event.target)).value)">
+          <option value="">Izaberi...</option>
+          <option *ngFor="let s of services" [value]="s.id">{{ s.name }} ({{ s.duration }} min)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Trajanje</label>
+        <div class="row">
+          <button class="btn" type="button" (click)="decDuration()">-15</button>
+          <div class="pill">{{ durationMin }} min</div>
+          <button class="btn" type="button" (click)="incDuration()">+15</button>
+        </div>
+      </div>
+
+      <div class="field full">
+        <label>Napomena</label>
+        <input class="select" [(ngModel)]="note" placeholder="npr. farbanje, šišanje + fen..." />
+      </div>
+    </div>
+
+    <div class="panel-actions">
+      <button class="btn danger" *ngIf="editId" type="button" (click)="remove()">Obriši</button>
+      <div class="spacer"></div>
+      <button class="btn" type="button" (click)="closeForm()">Otkaži</button>
+      <button class="btn primary" type="button" (click)="save()">Sačuvaj</button>
+    </div>
+  </div>
+
+  <!-- BOARD -->
+  <div class="board-wrap" *ngIf="!loading && hours?.open">
+    <!-- Header -->
+    <div class="grid header" [style.grid-template-columns]="'90px repeat(' + employees.length + ', minmax(180px, 1fr))'">
+      <div class="cell head">Vreme</div>
+      <div class="cell head" *ngFor="let e of employees">{{ e.name }} {{ e.lastName }}</div>
+    </div>
+
+    <!-- Body -->
+    <div class="grid body" [style.grid-template-columns]="'90px repeat(' + employees.length + ', minmax(180px, 1fr))'"
+         [style.grid-template-rows]="'repeat(' + slots.length + ', 44px)'">
+
+      <!-- time column -->
+      <div class="time" *ngFor="let t of slots; let i = index"
+           [style.grid-column]="'1'"
+           [style.grid-row]="(i + 1)">
+        {{ t }}
+      </div>
+
+      <!-- click cells (only background grid) -->
+      <ng-container *ngFor="let e of employees; let c = index">
+        <div class="slot"
+             *ngFor="let t of slots; let r = index"
+             [style.grid-column]="(c + 2)"
+             [style.grid-row]="(r + 1)"
+             (click)="openCreate(e, t)">
+        </div>
+      </ng-container>
+
+      <!-- reservation blocks -->
+      <div class="block"
+           *ngFor="let b of blocks"
+           [ngStyle]="blockStyle(b)"
+           (click)="$event.stopPropagation(); openEdit(b)">
+        <div class="b-title">{{ b.labelTop }}</div>
+        <div class="b-sub">{{ b.labelBottom }}</div>
+      </div>
+    </div>
+  </div>
+</div>
