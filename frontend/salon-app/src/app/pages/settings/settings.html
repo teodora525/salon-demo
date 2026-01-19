@@ -1,40 +1,39 @@
-<div class="settings-page">
+<div class="tabs">
+  <button
+    [class.active]="activeTab === 'SMENE'"
+    (click)="activeTab = 'SMENE'">
+    Smene
+  </button>
 
-  <!-- LOCK MODAL -->
-  <div class="overlay" *ngIf="!unlocked">
-    <div class="modal">
-      <h2>Vlasnička podešavanja</h2>
-      <p>Unesite šifru vlasnika salona</p>
+  <button
+    [class.active]="activeTab === 'RADNO_VREME'"
+    (click)="activeTab = 'RADNO_VREME'">
+    Radno vreme
+  </button>
 
-      <input
-        type="password"
-        [(ngModel)]="password"
-        (keyup.enter)="unlock()"
-        placeholder="Šifra"
-      />
+  <button
+    [class.active]="activeTab === 'SMS'"
+    (click)="activeTab = 'SMS'">
+    SMS
+  </button>
+</div>
 
-      <button type="button" (click)="unlock()">Otključaj</button>
+<!-- TAB CONTENT -->
+<div class="tab-content">
 
-      <div class="error" *ngIf="error">{{ error }}</div>
-    </div>
+  <!-- SMENE -->
+  <div *ngIf="activeTab === 'SMENE'">
+    <app-shift-calendar></app-shift-calendar>
   </div>
 
-  <!-- SETTINGS CONTENT -->
-  <div *ngIf="unlocked" class="settings-content">
+  <!-- RADNO VREME -->
+  <div *ngIf="activeTab === 'RADNO_VREME'">
+    <app-salon-working-time></app-salon-working-time>
+  </div>
 
-    <h1>Podešavanja</h1>
-
-    <div class="tabs">
-      <button class="active">Smene</button>
-      <button disabled>Radno vreme</button>
-      <button disabled>SMS</button>
-    </div>
-
-    <!-- SMENE (tu nastavljamo sledeće) -->
-    <div class="tab-content">
-      <app-shift-calendar></app-shift-calendar>
-    </div>
-
+  <!-- SMS -->
+  <div *ngIf="activeTab === 'SMS'">
+    <p class="muted">SMS podešavanja (uskoro)</p>
   </div>
 
 </div>

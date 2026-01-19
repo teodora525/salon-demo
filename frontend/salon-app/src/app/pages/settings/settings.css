@@ -81,3 +81,25 @@
   opacity: .5;
   cursor: not-allowed;
 }
+.tabs {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.tabs button {
+  padding: 8px 14px;
+  border-radius: 20px;
+  border: none;
+  background: #e0e0e0;
+  cursor: pointer;
+}
+
+.tabs button.active {
+  background: #2f3a40;
+  color: white;
+}
+
+.muted {
+  opacity: 0.6;
+}
