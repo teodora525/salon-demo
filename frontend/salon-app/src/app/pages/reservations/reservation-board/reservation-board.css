@@ -68,6 +68,13 @@ h2{ margin:0 0 6px; font-size:28px; font-weight:900; color:var(--c3); text-shado
   position: relative;
 }
 
+/* sticky header (opciono) */
+.grid.header{
+  position: sticky;
+  top: 0;
+  z-index: 6;
+}
+
 .header .cell.head{
   padding: 12px 12px;
   font-size: 12px;
@@ -79,15 +86,16 @@ h2{ margin:0 0 6px; font-size:28px; font-weight:900; color:var(--c3); text-shado
   border-bottom: 1px solid rgba(66,75,84,.18);
 }
 
-/* body: svaki red = 15 min (22px), a “major” linija je na 30min (svaki 2. red) */
-.body{
+/* ✅ BITNO: body mora biti relative da now-line koristi top u odnosu na grid */
+.grid.body{
+  position: relative;
   background: rgba(255,255,255,.92);
 }
 
+/* svaki red = 15min = 22px */
 .time{
-  padding: 2px 10px;            /* 22px red -> manji padding */
   height: 22px;
-  line-height: 18px;
+  padding: 0 10px;
   border-bottom: 1px solid rgba(66,75,84,.10);
   color:#2e343a;
   font-weight: 900;
@@ -97,50 +105,52 @@ h2{ margin:0 0 6px; font-size:28px; font-weight:900; color:var(--c3); text-shado
   align-items:center;
 }
 
+/* “major” linija na 30min (svaki 2. red) */
 .time.major{
   border-bottom: 2px solid rgba(66,75,84,.18);
 }
 
 .slot{
+  height: 22px;
   border-bottom: 1px solid rgba(66,75,84,.08);
   border-left: 1px solid rgba(66,75,84,.08);
   cursor: pointer;
   background: transparent;
 }
-
 .slot.major{
   border-bottom: 2px solid rgba(66,75,84,.14);
 }
-
 .slot:hover{ background: rgba(226,180,189,.16); }
 
-/* reservation blocks (sa left/width iz TS-a) */
+/* reservation blocks */
 .block{
   z-index: 3;
-  position: relative; /* bitno zbog left */
+  position: relative; /* left/width iz TS */
   margin: 2px;
   border-radius: 14px;
   padding: 8px 10px;
   border: 1px solid rgba(66,75,84,.22);
   background: rgba(226,180,189,.35);
   box-shadow: 0 10px 24px rgba(0,0,0,.15);
-  cursor: pointer;
+  cursor: grab;
   overflow: hidden;
 }
+.block:active{ cursor: grabbing; }
 
 .b-title{ font-weight: 900; color: #2e343a; }
 .b-sub{ font-size: 12px; font-weight: 800; opacity: .85; margin-top: 2px; }
 .b-time{ font-size: 12px; font-weight: 900; opacity: .8; margin-top: 6px; }
 
-/* NOW LINE */
+/* NOW LINE - mora biti ubačena kao child u .grid.body */
 .now-line{
   position: absolute;
-  left: 90px;                 /* širina time kolone */
+  left: 90px;     /* time kolona */
   right: 0;
   height: 2px;
   background: rgba(239, 68, 68, .95);
   z-index: 5;
   pointer-events: none;
+  transform: translateY(-1px);
 }
 .now-line::before{
   content:'';

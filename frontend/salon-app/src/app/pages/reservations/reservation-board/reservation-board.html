@@ -13,29 +13,20 @@
 
   <p *ngIf="loading">Učitavanje...</p>
 
-  <!-- ✅ MODAL (Popup) -->
+  <!-- MODAL -->
   <div class="modal-backdrop" *ngIf="formOpen" (click)="closeForm()">
     <div class="modal" (click)="$event.stopPropagation()">
       <div class="modal-title">
         <div>
           <b>{{ editId ? 'Izmena termina' : 'Novi termin' }}</b>
-          <span class="muted">
-            | {{ startIso.substring(11,16) }} → {{ endIso.substring(11,16) }}
-          </span>
+          <span class="muted" *ngIf="employeeId"> | {{ getSelectedEmployeeName() }}</span>
+          <span class="muted" *ngIf="startIso && endIso"> | {{ getTimeRangeLabel() }}</span>
+
         </div>
         <button class="btn icon" type="button" (click)="closeForm()">✕</button>
       </div>
 
       <div class="modal-grid">
-        <div class="field">
-          <label>Radnik</label>
-          <select class="select" [(ngModel)]="employeeId">
-            <option [ngValue]="undefined">Izaberi...</option>
-            <option *ngFor="let e of employees" [ngValue]="e.id">{{ e.name }} {{ e.lastName }}</option>
-          </select>
-        </div>
-
-        <!-- ✅ KLIJENT: postojeći / novi -->
         <div class="field full">
           <label>Klijent</label>
 
@@ -52,7 +43,6 @@
             </button>
           </div>
 
-          <!-- Postojeći -->
           <select class="select" *ngIf="clientMode==='EXISTING'" [(ngModel)]="clientId">
             <option [ngValue]="undefined">Izaberi...</option>
             <option *ngFor="let c of clients" [ngValue]="c.id">
@@ -60,7 +50,6 @@
             </option>
           </select>
 
-          <!-- Novi -->
           <div class="new-client" *ngIf="clientMode==='NEW'">
             <input class="select" [(ngModel)]="newClient.name" placeholder="Ime" />
             <input class="select" [(ngModel)]="newClient.lastName" placeholder="Prezime" />
@@ -82,7 +71,6 @@
           </select>
         </div>
 
-        <!-- ✅ Trajanje: +/-15 + slider -->
         <div class="field">
           <label>Trajanje</label>
           <div class="row">
@@ -117,23 +105,21 @@
 
   <!-- BOARD -->
   <div class="board-wrap" *ngIf="!loading && hours?.open">
-    <!-- Header -->
     <div class="grid header"
          [style.grid-template-columns]="'90px repeat(' + employees.length + ', minmax(180px, 1fr))'">
       <div class="cell head">Vreme</div>
       <div class="cell head" *ngFor="let e of employees">{{ e.name }} {{ e.lastName }}</div>
     </div>
 
-    <!-- Body -->
     <div class="grid body"
          [style.grid-template-columns]="'90px repeat(' + employees.length + ', minmax(180px, 1fr))'"
          [style.grid-template-rows]="'repeat(' + slots.length + ', 22px)'">
 
-      <!-- ✅ NOW LINE -->
+      <!-- NOW LINE -->
       <div class="now-line" *ngIf="nowLineTopPx !== null"
            [style.top.px]="nowLineTopPx"></div>
 
-      <!-- time column: prikaz samo na 30min -->
+      <!-- time column: piši na 30min -->
       <div class="time"
            *ngFor="let t of slots; let i = index"
            [class.major]="i % 2 === 0"
@@ -142,26 +128,38 @@
         {{ i % 2 === 0 ? t : '' }}
       </div>
 
-      <!-- click cells -->
+      <!-- click cells + drop -->
       <ng-container *ngFor="let e of employees; let c = index">
         <div class="slot"
              *ngFor="let t of slots; let r = index"
              [class.major]="r % 2 === 0"
              [style.grid-column]="(c + 2)"
              [style.grid-row]="(r + 1)"
-             (click)="openCreate(e, t)">
+             (click)="openCreate(e, t)"
+             (dragover)="allowDrop($event)"
+             (drop)="onDropToSlot(e, t, $event)">
         </div>
       </ng-container>
 
-      <!-- reservation blocks -->
+      <!-- blocks -->
       <div class="block"
            *ngFor="let b of blocks"
            [ngStyle]="blockStyle(b)"
+           draggable="true"
+           (dragstart)="onDragStart(b, $event)"
+           (dragend)="onDragEnd()"
            (click)="$event.stopPropagation(); openEdit(b)">
+
         <div class="b-title">{{ b.labelTop }}</div>
         <div class="b-sub">{{ b.labelBottom }}</div>
         <div class="b-time">{{ b.reservation.startTime.substring(11,16) }}–{{ b.reservation.endTime.substring(11,16) }}</div>
+
+        <!-- ✅ RESIZE HANDLE (povučeš donju liniju) -->
+        <div class="resize-handle"
+             (mousedown)="startResize(b, $event)"
+             (click)="$event.stopPropagation()"></div>
       </div>
+
     </div>
   </div>
 </div>
