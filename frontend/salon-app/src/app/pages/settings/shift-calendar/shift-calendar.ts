@@ -2,15 +2,17 @@ import { Component, OnInit } from '@angular/core';
 import { EmployeeService } from '../../../services/employee.service';
 import { Employee } from '../../../models/employee.model';
 import { ShiftOverridesApiService } from '../../../services/shift-overrides.service';
-import { ShiftType, ShiftOverrideDto } from '../../../models/shift-override.model';
+import { ShiftType } from '../../../models/shift-override.model';
 import { ShiftsApiService } from '../../../services/shifts.service';
 import { DayOfWeek } from '../../../models/shift.model';
+
+import { SalonSettingsService } from '../../../services/salon-settings.service';
+import { SalonSettingsDto } from '../../../models/salon-settings.model';
 
 type Cell = {
   date: Date;
   inMonth: boolean;
   iso: string; // YYYY-MM-DD
-
 };
 
 @Component({
@@ -39,6 +41,15 @@ export class ShiftCalendar implements OnInit {
   pickedShift: ShiftType = 'OFF';
   pickedBaseShift: ShiftType = 'OFF'; // šta bi bilo po nedeljnom šablonu
 
+  // SETTINGS
+  worksSunday = false;
+  shiftTimes = {
+    firstStart: '08:00',
+    firstEnd: '14:00',
+    secondStart: '14:00',
+    secondEnd: '20:00'
+  };
+
   shiftOptions: { value: ShiftType; label: string }[] = [
     { value: 'FIRST', label: 'Prva (08-14)' },
     { value: 'SECOND', label: 'Druga (14-20)' },
@@ -52,10 +63,31 @@ export class ShiftCalendar implements OnInit {
   constructor(
     private employeeService: EmployeeService,
     private overridesApi: ShiftOverridesApiService,
-    private templateApi: ShiftsApiService
+    private templateApi: ShiftsApiService,
+    private salonSettings: SalonSettingsService
   ) {}
 
   ngOnInit(): void {
+    // 1) učitaj salon settings (radno vreme + nedelja)
+    this.salonSettings.get().subscribe({
+      next: (s: SalonSettingsDto) => {
+        this.worksSunday = s.worksSunday;
+        this.shiftTimes = {
+          firstStart: s.firstShiftStart,
+          firstEnd: s.firstShiftEnd,
+          secondStart: s.secondShiftStart,
+          secondEnd: s.secondShiftEnd
+        };
+
+        this.shiftOptions = [
+          { value: 'FIRST', label: `Prva (${s.firstShiftStart}-${s.firstShiftEnd})` },
+          { value: 'SECOND', label: `Druga (${s.secondShiftStart}-${s.secondShiftEnd})` },
+          { value: 'OFF', label: 'Ne radi' },
+        ];
+      }
+    });
+
+    // 2) učitaj zaposlene + kalendar
     this.employeeService.getAll().subscribe({
       next: (emps) => {
         this.employees = emps ?? [];
@@ -170,21 +202,20 @@ export class ShiftCalendar implements OnInit {
     });
   }
 
-  // prikaz: override ako postoji, inače base iz šablona (računamo kad kliknemo dan)
-  chip(iso: string): { label: string; kind: 'FIRST' | 'SECOND' | 'OFF' } {
-    const s = this.overrides[iso] ?? null;
-    const shift = (s ?? 'OFF') as ShiftType; // bez override-a ne znamo base ovde, pa neutral
-    return { label: this.labelFor(shift), kind: shift };
+  // ======= NERADNI DANI (po settings) =======
+  private isSundayIso(iso: string): boolean {
+    const d = new Date(iso + 'T00:00:00');
+    return d.getDay() === 0;
   }
 
-  private labelFor(s: ShiftType): string {
-    if (s === 'FIRST') return 'Prva';
-    if (s === 'SECOND') return 'Druga';
-    return 'Ne radi';
+  isClosedBySalon(iso: string): boolean {
+    return this.isSundayIso(iso) && !this.worksSunday;
   }
 
   openDay(cell: Cell) {
+    if (this.isClosedBySalon(cell.iso)) return;
     if (!this.employeeId) return;
+
     this.pickedDateIso = cell.iso;
 
     // inicijalno uzmi override ako postoji, inače ćemo dohvatiti base
@@ -266,14 +297,12 @@ export class ShiftCalendar implements OnInit {
     return String(Number(iso.slice(8, 10)));
   }
 
-
   isSelected(iso: string): boolean {
     return this.selected.has(iso);
   }
 
   toggleSelect(cell: { iso: string; inMonth: boolean }, ev: MouseEvent) {
-    // (opciono) ako nećeš da se selektuju dani van meseca:
-    // if (!cell.inMonth) return;
+    if (this.isClosedBySalon(cell.iso)) return;
 
     const iso = cell.iso;
 
@@ -294,10 +323,13 @@ export class ShiftCalendar implements OnInit {
     const cur = new Date(start);
     while (cur <= end) {
       const iso = this.toIsoDate(cur);
-      this.selected.add(iso);
+      if (!this.isClosedBySalon(iso)) {
+        this.selected.add(iso);
+      }
       cur.setDate(cur.getDate() + 1);
     }
   }
+
   clearSelection() {
     this.selected.clear();
     this.lastClickedIso = '';
@@ -310,10 +342,8 @@ export class ShiftCalendar implements OnInit {
     const empId = this.employeeId;
     const dates = Array.from(this.selected);
 
-    // 1) napravimo niz requestova
     const reqs = dates.map(d => this.overridesApi.set(empId, d, this.bulkShift));
 
-    // 2) forkJoin da sačekamo sve
     import('rxjs').then(rx => {
       rx.forkJoin(reqs).subscribe({
         next: () => {
@@ -346,5 +376,4 @@ export class ShiftCalendar implements OnInit {
       });
     });
   }
-
 }

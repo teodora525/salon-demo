@@ -6,7 +6,6 @@ import { ClientsService } from '../../../services/client.service';
 @Component({
   selector: 'app-client-list',
   templateUrl: './client-list.html',
-  styleUrls: ['./client-list.css'],
   standalone: false
 })
 export class ClientListComponent implements OnInit {

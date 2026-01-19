@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, OnDestroy } from '@angular/core';
 import { ReservationApiService } from '../../../services/reservation.service';
 import { SalonHoursApiService } from '../../../services/salon-hours.service';
 import { EmployeeService } from '../../../services/employee.service';
@@ -8,17 +8,20 @@ import { ReservationDto } from '../../../models/reservation.model';
 import { SalonHoursDto } from '../../../models/salon-hours.model';
 import { Employee } from '../../../models/employee.model';
 import { SalonService } from '../../../models/service.model';
-import { Client } from '../../../models/client.model';
-import {ClientsService} from '../../../services/client.service';
+import { Client, Gender } from '../../../models/client.model';
+import { ClientsService } from '../../../services/client.service';
 
 type Block = {
   reservation: ReservationDto;
   employeeId: number;
-  colIndex: number;      // 0..employees-1
-  rowStart: number;      // 1-based grid row (posle headera)
-  rowSpan: number;       // koliko slotova zauzima
+  colIndex: number;
+  rowStart: number;
+  rowSpan: number;
   labelTop: string;
   labelBottom: string;
+
+  laneIndex: number;
+  laneCount: number;
 };
 
 @Component({
@@ -27,23 +30,24 @@ type Block = {
   styleUrls: ['./reservation-board.css'],
   standalone: false
 })
-export class ReservationBoard implements OnInit {
+export class ReservationBoard implements OnInit, OnDestroy {
   loading = false;
 
   date = this.today();
   hours?: SalonHoursDto;
 
+  // grid na 15min
   slotMinutes = 15;
-  slots: string[] = [];          // 'HH:mm'
+  slots: string[] = [];
+
   employees: Employee[] = [];
   reservations: ReservationDto[] = [];
   blocks: Block[] = [];
 
-  // data za formu
   clients: Client[] = [];
   services: SalonService[] = [];
 
-  // inline panel state
+  // modal state
   formOpen = false;
   editId?: number;
 
@@ -56,15 +60,22 @@ export class ReservationBoard implements OnInit {
   durationMin = 15;
   note = '';
 
-  // novi klijent
+  // klient: existing/new
   clientMode: 'EXISTING' | 'NEW' = 'EXISTING';
 
+  // ✅ gender je obavezan u Client modelu -> moramo ga imati
   newClient: Partial<Client> = {
     name: '',
     lastName: '',
-    phoneNumber: ''
+    phoneNumber: '',
+    gender: Gender.ZENSKI
   };
 
+  genders = Object.values(Gender); // za dropdown u HTML-u (MUSKI/ZENSKI)
+
+  // now line
+  nowLineTopPx: number | null = null;
+  private nowTimer?: any;
 
   constructor(
     private reservationApi: ReservationApiService,
@@ -76,6 +87,13 @@ export class ReservationBoard implements OnInit {
 
   ngOnInit(): void {
     this.loadAll();
+
+    this.updateNowLine();
+    this.nowTimer = setInterval(() => this.updateNowLine(), 30_000);
+  }
+
+  ngOnDestroy(): void {
+    if (this.nowTimer) clearInterval(this.nowTimer);
   }
 
   onDateChange(value: string) {
@@ -92,6 +110,7 @@ export class ReservationBoard implements OnInit {
         this.hours = h;
         this.slots = h.open ? this.buildSlots(h.startTime, h.endTime, this.slotMinutes) : [];
         this.loadDeps();
+        this.updateNowLine();
       },
       error: () => (this.loading = false)
     });
@@ -115,6 +134,7 @@ export class ReservationBoard implements OnInit {
                     this.reservations = res ?? [];
                     this.blocks = this.computeBlocks();
                     this.loading = false;
+                    this.updateNowLine();
                   },
                   error: () => (this.loading = false)
                 });
@@ -129,7 +149,7 @@ export class ReservationBoard implements OnInit {
     });
   }
 
-  // ====== UI akcije ======
+  // ===== UI =====
 
   openCreate(emp: Employee, slotHHmm: string) {
     if (!this.hours?.open) return;
@@ -146,9 +166,9 @@ export class ReservationBoard implements OnInit {
 
     this.startIso = `${this.date}T${slotHHmm}:00`;
     this.endIso = this.addMinutes(this.startIso, this.durationMin);
-    this.clientMode = 'EXISTING';
-    this.newClient = { name: '', lastName: '', phoneNumber: '' };
 
+    this.clientMode = 'EXISTING';
+    this.newClient = { name: '', lastName: '', phoneNumber: '', gender: Gender.ZENSKI };
   }
 
   openEdit(block: Block) {
@@ -166,10 +186,9 @@ export class ReservationBoard implements OnInit {
     this.startIso = r.startTime;
     this.endIso = r.endTime;
 
-    this.durationMin = this.diffMinutes(this.startIso, this.endIso);
-    this.clientMode = 'EXISTING'; // edit pretpostavljam uvek postojeći
-    this.newClient = { name: '', lastName: '', phoneNumber: '' };
-
+    this.durationMin = Math.max(15, this.diffMinutes(this.startIso, this.endIso));
+    this.clientMode = 'EXISTING';
+    this.newClient = { name: '', lastName: '', phoneNumber: '', gender: Gender.ZENSKI };
   }
 
   closeForm() {
@@ -184,6 +203,18 @@ export class ReservationBoard implements OnInit {
     this.endIso = '';
     this.durationMin = 15;
     this.note = '';
+
+    this.clientMode = 'EXISTING';
+    this.newClient = { name: '', lastName: '', phoneNumber: '', gender: Gender.ZENSKI };
+  }
+
+  setClientMode(mode: 'EXISTING' | 'NEW') {
+    this.clientMode = mode;
+    if (mode === 'EXISTING') {
+      this.newClient = { name: '', lastName: '', phoneNumber: '', gender: Gender.ZENSKI };
+    } else {
+      this.clientId = undefined;
+    }
   }
 
   onServiceChange(value: string) {
@@ -191,9 +222,11 @@ export class ReservationBoard implements OnInit {
     this.serviceId = isNaN(id) ? undefined : id;
 
     const svc = this.services.find(s => s.id === this.serviceId);
-    const dur = svc?.duration ?? 15;
+    const durRaw = svc?.duration ?? 15;
 
+    const dur = this.snapToStep(durRaw, 15);
     this.durationMin = dur;
+
     if (this.startIso) this.endIso = this.addMinutes(this.startIso, dur);
   }
 
@@ -211,29 +244,90 @@ export class ReservationBoard implements OnInit {
     this.endIso = this.addMinutes(this.startIso, next);
   }
 
+  onDurationSlider(value: string) {
+    if (!this.startIso) return;
+    const v = Number(value);
+    if (isNaN(v) || v < 15) return;
+
+    const snapped = this.snapToStep(v, 15);
+    this.durationMin = snapped;
+    this.endIso = this.addMinutes(this.startIso, snapped);
+  }
+
   save() {
-    if (!this.employeeId || !this.clientId || !this.serviceId || !this.startIso || !this.endIso) {
-      alert('Popuni radnika, klijenta, uslugu i vreme.');
+    if (!this.employeeId || !this.serviceId || !this.startIso) {
+      alert('Popuni radnika, uslugu i vreme.');
       return;
     }
 
-    const dto: ReservationDto = {
-      employeeId: this.employeeId,
-      clientId: this.clientId,
-      serviceId: this.serviceId,
-      startTime: this.startIso,
-      endTime: this.endIso,
-      status: 'SCHEDULED',
-      note: this.note?.trim() ? this.note.trim() : undefined
+    this.durationMin = this.snapToStep(this.durationMin || 15, 15);
+    this.endIso = this.addMinutes(this.startIso, this.durationMin);
+
+    const doSaveWithClient = (finalClientId: number) => {
+      const dto: ReservationDto = {
+        employeeId: this.employeeId!,
+        clientId: finalClientId,
+        serviceId: this.serviceId!,
+        startTime: this.startIso,
+        endTime: this.endIso,
+        status: 'SCHEDULED',
+        note: this.note?.trim() ? this.note.trim() : undefined
+      };
+
+      const req = this.editId
+        ? this.reservationApi.update(this.editId, dto)
+        : this.reservationApi.create(dto);
+
+      req.subscribe({
+        next: () => this.reloadDay(),
+        error: (err) => alert(err?.error?.message ?? 'Greška pri čuvanju termina')
+      });
     };
 
-    const req = this.editId
-      ? this.reservationApi.update(this.editId, dto)
-      : this.reservationApi.create(dto);
+    if (this.clientMode === 'EXISTING') {
+      if (!this.clientId) {
+        alert('Izaberi klijenta ili pređi na "Novi".');
+        return;
+      }
+      doSaveWithClient(this.clientId);
+      return;
+    }
 
-    req.subscribe({
-      next: () => this.reloadDay(),
-      error: (err) => alert(err?.error?.message ?? 'Greška pri čuvanju termina')
+    // NEW client
+    const name = (this.newClient.name || '').trim();
+    const lastName = (this.newClient.lastName || '').trim();
+    const phone = (this.newClient.phoneNumber || '').trim();
+    const gender = this.newClient.gender as Gender | undefined;
+
+    if (!name || !lastName || !phone || !gender) {
+      alert('Popuni ime, prezime, telefon i pol za novog klijenta.');
+      return;
+    }
+
+    // ⚠️ ClientsService.create mora da postoji
+    this.clientService.create({
+      name,
+      lastName,
+      phoneNumber: phone,
+      gender
+    }).subscribe({
+      next: (created: any) => {
+        const newId = created?.id;
+        if (!newId) {
+          alert('Klijent je kreiran, ali nije vraćen id.');
+          return;
+        }
+
+        // osveži listu klijenata da se pojavi u dropdown-u
+        this.clientService.getAll().subscribe({
+          next: (cls) => (this.clients = cls ?? [])
+        });
+
+        this.clientMode = 'EXISTING';
+        this.clientId = newId;
+        doSaveWithClient(newId);
+      },
+      error: (err) => alert(err?.error?.message ?? 'Greška pri kreiranju klijenta')
     });
   }
 
@@ -254,46 +348,147 @@ export class ReservationBoard implements OnInit {
       next: (res) => {
         this.reservations = res ?? [];
         this.blocks = this.computeBlocks();
+        this.updateNowLine();
       }
     });
   }
 
-  // ====== grid helpers ======
+  // ===== Blocks with overlap lanes =====
 
-  // grid position (kolone radnici, redovi slotovi)
   private computeBlocks(): Block[] {
     const empIndex = new Map<number, number>();
     this.employees.forEach((e, idx) => empIndex.set(e.id!, idx));
 
-    const result: Block[] = [];
-
+    const byEmp = new Map<number, ReservationDto[]>();
     for (const r of this.reservations) {
-      const col = empIndex.get(r.employeeId);
-      if (col === undefined) continue;
-
-      const startHHmm = r.startTime.substring(11, 16);
-      const endHHmm = r.endTime.substring(11, 16);
-
-      const rowStart0 = this.slots.indexOf(startHHmm);
-      if (rowStart0 < 0) continue;
-
-      const span = Math.max(1, this.diffMinutes(r.startTime, r.endTime) / this.slotMinutes);
-
-      result.push({
-        reservation: r,
-        employeeId: r.employeeId,
-        colIndex: col,
-        rowStart: rowStart0 + 1, // jer grid redovi slotova kreću od 1
-        rowSpan: span,
-        labelTop: r.clientName ?? `Klijent #${r.clientId}`,
-        labelBottom: r.serviceName ?? `Usluga #${r.serviceId}`
-      });
+      if (!byEmp.has(r.employeeId)) byEmp.set(r.employeeId, []);
+      byEmp.get(r.employeeId)!.push(r);
     }
 
-    return result;
+    const allBlocks: Block[] = [];
+
+    for (const [employeeId, list] of byEmp.entries()) {
+      const col = empIndex.get(employeeId);
+      if (col === undefined) continue;
+
+      const sorted = [...list].sort((a, b) => a.startTime.localeCompare(b.startTime));
+
+      type Lane = { endIso: string };
+      const lanes: Lane[] = [];
+
+      let groupBlocks: Block[] = [];
+      let groupMaxEnd = '';
+
+      const flushGroup = () => {
+        if (groupBlocks.length === 0) return;
+        const laneCount = Math.max(...groupBlocks.map(b => b.laneIndex)) + 1;
+        for (const b of groupBlocks) b.laneCount = laneCount;
+        allBlocks.push(...groupBlocks);
+        groupBlocks = [];
+        groupMaxEnd = '';
+      };
+
+      for (const r of sorted) {
+        const start = r.startTime;
+        const end = r.endTime;
+
+        const startHHmm = start.substring(11, 16);
+        const rowStart0 = this.slots.indexOf(startHHmm);
+        if (rowStart0 < 0) continue;
+
+        const span = Math.max(1, Math.round(this.diffMinutes(start, end) / this.slotMinutes));
+
+        let laneIndex = -1;
+        for (let i = 0; i < lanes.length; i++) {
+          if (start >= lanes[i].endIso) { laneIndex = i; break; }
+        }
+        if (laneIndex === -1) {
+          lanes.push({ endIso: end });
+          laneIndex = lanes.length - 1;
+        } else {
+          lanes[laneIndex].endIso = end;
+        }
+
+        const b: Block = {
+          reservation: r,
+          employeeId,
+          colIndex: col,
+          rowStart: rowStart0 + 1,
+          rowSpan: span,
+          labelTop: r.clientName ?? `Klijent #${r.clientId}`,
+          labelBottom: r.serviceName ?? `Usluga #${r.serviceId}`,
+          laneIndex,
+          laneCount: 1
+        };
+
+        if (!groupMaxEnd) {
+          groupMaxEnd = end;
+          groupBlocks.push(b);
+        } else {
+          if (start >= groupMaxEnd) {
+            flushGroup();
+            groupMaxEnd = end;
+            groupBlocks.push(b);
+          } else {
+            groupBlocks.push(b);
+            if (end > groupMaxEnd) groupMaxEnd = end;
+          }
+        }
+      }
+
+      flushGroup();
+    }
+
+    return allBlocks;
   }
 
-  // ====== time helpers ======
+  blockStyle(b: Block) {
+    const baseCol = b.colIndex + 2;
+
+    const gapPx = 6;
+    const laneCount = b.laneCount || 1;
+    const widthPct = 100 / laneCount;
+    const leftPct = b.laneIndex * widthPct;
+
+    return {
+      'grid-column': String(baseCol),
+      'grid-row': `${b.rowStart} / span ${b.rowSpan}`,
+      'width': `calc(${widthPct}% - ${gapPx}px)`,
+      'left': `calc(${leftPct}% + ${gapPx / 2}px)`
+    };
+  }
+
+  // ===== Now line =====
+
+  private updateNowLine() {
+    if (!this.hours?.open || !this.hours.startTime || !this.hours.endTime) {
+      this.nowLineTopPx = null;
+      return;
+    }
+
+    if (this.date !== this.today()) {
+      this.nowLineTopPx = null;
+      return;
+    }
+
+    const startM = this.timeToMinutes(this.hours.startTime);
+    const endM = this.timeToMinutes(this.hours.endTime);
+
+    const now = new Date();
+    const nowM = now.getHours() * 60 + now.getMinutes();
+
+    if (nowM < startM || nowM > endM) {
+      this.nowLineTopPx = null;
+      return;
+    }
+
+    // 1 row = 22px (15min)
+    const minutesFromStart = nowM - startM;
+    const pxPerMinute = 22 / this.slotMinutes;
+    this.nowLineTopPx = minutesFromStart * pxPerMinute;
+  }
+
+  // ===== Time helpers =====
 
   private buildSlots(start: string, end: string, stepMin: number): string[] {
     const s = this.timeToMinutes(start);
@@ -326,6 +521,12 @@ export class ReservationBoard implements OnInit {
     return Math.round((b - a) / 60000);
   }
 
+  private snapToStep(minutes: number, step: number): number {
+    if (minutes <= 0) return step;
+    const snapped = Math.round(minutes / step) * step;
+    return Math.max(step, snapped);
+  }
+
   private toLocalIso(d: Date): string {
     const yyyy = d.getFullYear();
     const MM = String(d.getMonth() + 1).padStart(2, '0');
@@ -342,22 +543,4 @@ export class ReservationBoard implements OnInit {
     const dd = String(d.getDate()).padStart(2, '0');
     return `${yyyy}-${mm}-${dd}`;
   }
-
-  // CSS helper
-  blockStyle(b: Block) {
-    return {
-      'grid-column': String(b.colIndex + 2), // +1 jer prva kolona je vreme, +1 jer grid start at 1
-      'grid-row': `${b.rowStart} / span ${b.rowSpan}`
-    };
-  }
-
-  setClientMode(mode: 'EXISTING' | 'NEW') {
-    this.clientMode = mode;
-    if (mode === 'EXISTING') {
-      this.newClient = { name: '', lastName: '', phoneNumber: '' };
-    } else {
-      this.clientId = undefined; // brišemo izbor postojećeg
-    }
-  }
-
 }

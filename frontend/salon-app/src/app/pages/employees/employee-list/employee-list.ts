@@ -6,7 +6,6 @@ import { Employee, EmployeeRole } from '../../../models/employee.model';
 @Component({
   selector: 'app-employee-list',
   templateUrl: './employee-list.html',
-  styleUrls: ['./employee-list.css'],
   standalone: false
 })
 export class EmployeeList implements OnInit {

@@ -7,7 +7,6 @@ import {ClientsService} from '../../../services/client.service';
 @Component({
   selector: 'app-client-form',
   templateUrl: './client-form.html',
-  styleUrls: ['./client-form.css'],
   standalone: false
 
 })
