@@ -19,6 +19,7 @@ import {ReservationBoard} from './pages/reservations/reservation-board/reservati
 import {Settings} from './pages/settings/settings';
 import {ShiftSettings} from './pages/settings/shift-settings/shift-settings';
 import {ShiftCalendar} from './pages/settings/shift-calendar/shift-calendar';
+import {SalonWorkingTimeComponent} from './pages/settings/salon-working-time/salon-working-time';
 
 
 @NgModule({
@@ -35,7 +36,8 @@ import {ShiftCalendar} from './pages/settings/shift-calendar/shift-calendar';
     ReservationBoard,
     Settings,
     ShiftSettings,
-    ShiftCalendar
+    ShiftCalendar,
+    SalonWorkingTimeComponent
 
   ],
   imports: [
@@ -45,7 +47,7 @@ import {ShiftCalendar} from './pages/settings/shift-calendar/shift-calendar';
     ReactiveFormsModule,
     AppRoutingModule,
     Navbar,
-    FormsModule
+    FormsModule,
   ],
   bootstrap: [AppComponent]
 })

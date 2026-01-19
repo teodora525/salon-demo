@@ -15,11 +15,14 @@ public class SalonHoursService {
 
     private final SalonSpecialDayRepository specialDayRepo;
     private final SalonWorkingHoursRepository workingHoursRepo;
+    private final SalonSettingsService salonSettingsService; // ✅ novo
 
     public SalonHoursService(SalonSpecialDayRepository specialDayRepo,
-                             SalonWorkingHoursRepository workingHoursRepo) {
+                             SalonWorkingHoursRepository workingHoursRepo,
+                             SalonSettingsService salonSettingsService) { // ✅ novo
         this.specialDayRepo = specialDayRepo;
         this.workingHoursRepo = workingHoursRepo;
+        this.salonSettingsService = salonSettingsService;
     }
 
     public SalonHoursDto getHoursForDate(LocalDate date) {
@@ -38,18 +41,37 @@ public class SalonHoursService {
             );
         }
 
-        // 2) default po danu u nedelji
+        // ✅ 2) ako nema override-a, koristi SETTINGS kao glavni izvor
+        var settings = salonSettingsService.getOrCreate();
+
         DayOfWeek dow = date.getDayOfWeek();
-        SalonWorkingHours wh = workingHoursRepo.findByDayOfWeek(dow)
-                .orElseThrow(() -> new IllegalStateException("SalonWorkingHours not configured for " + dow));
+
+        // nedelja neradna iz settings
+        if (dow == DayOfWeek.SUNDAY && !settings.isWorksSunday()) {
+            return new SalonHoursDto(
+                    date,
+                    false,
+                    null,
+                    null,
+                    false,
+                    "Salon ne radi nedeljom."
+            );
+        }
+
+        // start = pocetak prve smene, end = kraj druge smene
+        String note = "Smena 1: " + settings.getFirstShiftStart() + "-" + settings.getFirstShiftEnd()
+                + " | Smena 2: " + settings.getSecondShiftStart() + "-" + settings.getSecondShiftEnd();
 
         return new SalonHoursDto(
                 date,
-                wh.isOpen(),
-                wh.getStartTime(),
-                wh.getEndTime(),
+                true,
+                settings.getFirstShiftStart(),
+                settings.getSecondShiftEnd(),
                 false,
-                null
+                note
         );
+
+        // (OPCIONO) ako želiš da i dalje poštuješ SalonWorkingHours (za ostale dane),
+        // možemo ubaciti fallback ili kombinaciju — ali po tvom zahtevu settings je centar.
     }
 }

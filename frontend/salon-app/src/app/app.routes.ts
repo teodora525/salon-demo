@@ -10,6 +10,7 @@ import {ProductList} from './pages/products/product-list/product-list';
 import {ProductForm} from './pages/products/product-form/product-form';
 import {ReservationBoard} from './pages/reservations/reservation-board/reservation-board';
 import {Settings} from './pages/settings/settings';
+import {SalonWorkingTimeComponent} from './pages/settings/salon-working-time/salon-working-time';
 
 const routes: Routes = [
   { path: '', redirectTo: 'clients', pathMatch: 'full' },
@@ -26,7 +27,8 @@ const routes: Routes = [
   { path: 'products/new', component: ProductForm },
   { path: 'products/:id', component: ProductForm },
   { path: 'reservations', component: ReservationBoard },
-  { path: 'settings', component: Settings }
+  { path: 'settings', component: Settings },
+  { path: 'settings/working-time', component: SalonWorkingTimeComponent}
 
 
 
