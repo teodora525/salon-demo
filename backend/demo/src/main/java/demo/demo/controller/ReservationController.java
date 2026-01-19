@@ -1,6 +1,8 @@
 package demo.demo.controller;
 
 import demo.demo.dto.ReservationDto;
+import demo.demo.dto.ShiftRangeDto;
+import demo.demo.dto.TimeSlotDto;
 import demo.demo.service.ReservationService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
@@ -48,5 +50,24 @@ public class ReservationController {
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         service.delete(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/employee-range")
+    public ShiftRangeDto employeeRange(
+            @RequestParam("employeeId") Long employeeId,
+            @RequestParam("date") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date
+    ) {
+        return service.getEmployeeWorkingRange(employeeId, date);
+    }
+
+    // GET /api/reservations/slots?employeeId=1&serviceId=2&date=2025-12-21&step=30
+    @GetMapping("/slots")
+    public List<TimeSlotDto> slots(
+            @RequestParam("employeeId") Long employeeId,
+            @RequestParam("serviceId") Long serviceId,
+            @RequestParam("date") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(value = "step", defaultValue = "30") int step
+    ) {
+        return service.getEmployeeSlots(employeeId, serviceId, date, step);
     }
 }

@@ -40,4 +40,13 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
         where r.startTime >= :dayStart and r.startTime < :dayEnd
     """)
     List<Reservation> findForDay(LocalDateTime dayStart, LocalDateTime dayEnd);
+
+    @Query("""
+    select r from Reservation r
+    where r.employee.id = :employeeId
+      and r.startTime >= :dayStart and r.startTime < :dayEnd
+      and r.status <> :cancelled
+""")
+    List<Reservation> findForEmployeeDay(Long employeeId, LocalDateTime dayStart, LocalDateTime dayEnd, ReservationStatus cancelled);
+
 }

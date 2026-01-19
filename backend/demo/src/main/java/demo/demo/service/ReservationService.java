@@ -4,18 +4,16 @@ import demo.demo.domain.Client;
 import demo.demo.domain.Employee;
 import demo.demo.domain.Reservation;
 import demo.demo.domain.Service;
-import demo.demo.domain.WorkingHours;
 import demo.demo.dto.ReservationDto;
-import demo.demo.dto.SalonHoursDto;
+import demo.demo.dto.ShiftRangeDto;
+import demo.demo.dto.TimeSlotDto;
 import demo.demo.enums.ReservationStatus;
 import demo.demo.enums.ShiftType;
 import demo.demo.repository.ClientRepository;
 import demo.demo.repository.EmployeeRepository;
 import demo.demo.repository.ReservationRepository;
 import demo.demo.repository.ServiceRepository;
-import demo.demo.repository.WorkingHoursRepository;
 
-import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -28,23 +26,27 @@ public class ReservationService {
     private final ClientRepository clientRepo;
     private final EmployeeRepository employeeRepo;
     private final ServiceRepository serviceRepo;
-    private final SalonHoursService salonHoursService;
+
     private final ShiftOverrideService shiftOverrideService;
+
+    // (SALON HOURS) Ako koristiš salon hours, ostavi ova 2 reda:
+    private final SalonHoursService salonHoursService;
 
     public ReservationService(ReservationRepository reservationRepo,
                               ClientRepository clientRepo,
                               EmployeeRepository employeeRepo,
                               ServiceRepository serviceRepo,
-                              SalonHoursService salonHoursService, ShiftOverrideService shiftOverrideService) {
+                              SalonHoursService salonHoursService, // (SALON HOURS)
+                              ShiftOverrideService shiftOverrideService) {
         this.reservationRepo = reservationRepo;
         this.clientRepo = clientRepo;
         this.employeeRepo = employeeRepo;
         this.serviceRepo = serviceRepo;
-        this.salonHoursService = salonHoursService;
+        this.salonHoursService = salonHoursService; // (SALON HOURS)
         this.shiftOverrideService = shiftOverrideService;
     }
 
-    // ======== DTO API (Controller koristi ove metode) ========
+    // ======== DTO API ========
 
     public List<ReservationDto> findForDay(LocalDate date) {
         LocalDateTime dayStart = date.atStartOfDay();
@@ -91,13 +93,17 @@ public class ReservationService {
         }
 
         // status default
-        ReservationStatus status = dto.getStatus() != null ? dto.getStatus() : ReservationStatus.SCHEDULED;
+        ReservationStatus status = (dto.getStatus() != null) ? dto.getStatus() : ReservationStatus.SCHEDULED;
         r.setStatus(status);
 
         r.setNote(dto.getNote());
         r.setSmsReminderSent(false);
 
-        validateReservation(r, null); // null = create
+        // VALIDACIJE (bez overlap provere)
+        validateBasics(r.getStartTime(), r.getEndTime());
+        // (SALON HOURS)
+        ensureWithinSalonHours(r.getStartTime(), r.getEndTime());
+        ensureWithinEmployeeShift(employee, r.getStartTime(), r.getEndTime());
 
         Reservation saved = reservationRepo.save(r);
         return toDto(saved);
@@ -139,8 +145,16 @@ public class ReservationService {
         if (dto.getStatus() != null) existing.setStatus(dto.getStatus());
         existing.setNote(dto.getNote());
 
-        // ako je cancelovan, ne mora overlap/hours (opciono), ali ja bih i dalje držao ispravna vremena
-        validateReservation(existing, existing.getId());
+        // Ako je otkazan, i dalje držimo normalna vremena (ali možeš preskočiti salon/shift ako želiš)
+        if (existing.getStatus() != ReservationStatus.CANCELED) {
+            validateBasics(existing.getStartTime(), existing.getEndTime());
+            // (SALON HOURS)
+            ensureWithinSalonHours(existing.getStartTime(), existing.getEndTime());
+            ensureWithinEmployeeShift(existing.getEmployee(), existing.getStartTime(), existing.getEndTime());
+        } else {
+            // bar osnovna provera vremena
+            validateBasics(existing.getStartTime(), existing.getEndTime());
+        }
 
         Reservation saved = reservationRepo.save(existing);
         return toDto(saved);
@@ -150,60 +164,25 @@ public class ReservationService {
         reservationRepo.deleteById(id);
     }
 
+    // ======== VALIDACIJE ========
 
-    private void validateReservation(Reservation r, Long excludeId) {
-        if (r.getClient() == null) throw new RuntimeException("Client is required");
-        if (r.getEmployee() == null) throw new RuntimeException("Employee is required");
-        if (r.getService() == null) throw new RuntimeException("Service is required");
-        if (r.getStartTime() == null) throw new RuntimeException("StartTime is required");
-        if (r.getEndTime() == null) throw new RuntimeException("EndTime is required");
+    private void validateBasics(LocalDateTime start, LocalDateTime end) {
+        if (start == null) throw new RuntimeException("StartTime is required");
+        if (end == null) throw new RuntimeException("EndTime is required");
 
-        if (!r.getEndTime().isAfter(r.getStartTime())) {
+        if (!end.isAfter(start)) {
             throw new RuntimeException("EndTime must be after StartTime");
         }
 
-        // isti dan (board je dnevni)
-        if (!r.getStartTime().toLocalDate().equals(r.getEndTime().toLocalDate())) {
+        if (!start.toLocalDate().equals(end.toLocalDate())) {
             throw new RuntimeException("Reservation must be within the same day.");
-        }
-
-        // ako je CANCELLED, možeš preskočiti overlap validaciju (praktično)
-        if (r.getStatus() == ReservationStatus.CANCELED) { // ili CANCELLED (uskladi sa enumom)
-            return;
-        }
-
-        ensureWithinSalonHours(r.getStartTime(), r.getEndTime());
-        ensureWithinEmployeeShift(r.getEmployee(), r.getStartTime(), r.getEndTime());
-
-
-        // overlap
-        boolean overlap;
-        if (excludeId == null) {
-            overlap = reservationRepo.existsOverlapping(
-                    r.getEmployee(),
-                    r.getStartTime(),
-                    r.getEndTime(),
-                    ReservationStatus.CANCELED
-            );
-        } else {
-            overlap = reservationRepo.existsOverlappingExcludingId(
-                    r.getEmployee(),
-                    excludeId,
-                    r.getStartTime(),
-                    r.getEndTime(),
-                    ReservationStatus.CANCELED
-            );
-        }
-
-        if (overlap) {
-            throw new RuntimeException("Employee already has reservation in that time slot.");
         }
     }
 
-
+    // (SALON HOURS) - izbriši ceo metod ako ne koristiš salonHoursService
     private void ensureWithinSalonHours(LocalDateTime start, LocalDateTime end) {
         LocalDate date = start.toLocalDate();
-        SalonHoursDto hours = salonHoursService.getHoursForDate(date);
+        var hours = salonHoursService.getHoursForDate(date);
 
         if (!hours.isOpen()) {
             throw new RuntimeException("Salon is closed for selected date.");
@@ -220,6 +199,29 @@ public class ReservationService {
             throw new RuntimeException("Reservation is outside salon working hours.");
         }
     }
+
+    private void ensureWithinEmployeeShift(Employee employee, LocalDateTime start, LocalDateTime end) {
+        LocalDate date = start.toLocalDate();
+
+        // override > weekly template
+        ShiftType shift = shiftOverrideService.getEffectiveShift(employee.getId(), date);
+
+        if (shift == ShiftType.OFF) {
+            throw new RuntimeException("Employee does not work on selected date.");
+        }
+
+        LocalTime shiftStart = (shift == ShiftType.FIRST) ? LocalTime.of(8, 0) : LocalTime.of(14, 0);
+        LocalTime shiftEnd   = (shift == ShiftType.FIRST) ? LocalTime.of(14, 0) : LocalTime.of(20, 0);
+
+        LocalTime st = start.toLocalTime();
+        LocalTime en = end.toLocalTime();
+
+        if (st.isBefore(shiftStart) || en.isAfter(shiftEnd)) {
+            throw new RuntimeException("Reservation is outside employee shift.");
+        }
+    }
+
+    // ======== TO DTO ========
 
     private ReservationDto toDto(Reservation r) {
         ReservationDto dto = new ReservationDto();
@@ -244,26 +246,98 @@ public class ReservationService {
 
         return dto;
     }
-    private void ensureWithinEmployeeShift(Employee employee, LocalDateTime start, LocalDateTime end) {
-        LocalDate date = start.toLocalDate();
 
-        // override > weekly template
-        ShiftType shift = shiftOverrideService.getEffectiveShift(employee.getId(), date);
+
+    // ovo su heleperi za time slot
+    public List<TimeSlotDto> getEmployeeSlots(Long employeeId, Long serviceId, LocalDate date, int stepMinutes) {
+        if (employeeId == null) throw new RuntimeException("employeeId is required");
+        if (serviceId == null) throw new RuntimeException("serviceId is required");
+        if (date == null) throw new RuntimeException("date is required");
+        if (stepMinutes <= 0) stepMinutes = 30;
+
+        Employee employee = employeeRepo.findById(employeeId)
+                .orElseThrow(() -> new RuntimeException("Employee not found"));
+        Service service = serviceRepo.findById(serviceId)
+                .orElseThrow(() -> new RuntimeException("Service not found"));
+
+        // 1) shift range
+        ShiftRange range = getEmployeeShiftRange(employeeId, date); // baca ako OFF
+        LocalDateTime shiftStart = LocalDateTime.of(date, range.start);
+        LocalDateTime shiftEnd = LocalDateTime.of(date, range.end);
+
+        // 2) učitaj sve rezervacije tog radnika za dan (jedan upit)
+        LocalDateTime dayStart = date.atStartOfDay();
+        LocalDateTime dayEnd = date.plusDays(1).atStartOfDay();
+        List<Reservation> reservations = reservationRepo.findForEmployeeDay(
+                employeeId, dayStart, dayEnd, ReservationStatus.CANCELED
+        );
+
+        // 3) generiši slotove (start ide u koracima stepMinutes)
+        int duration = service.getDuration();
+        List<TimeSlotDto> slots = new java.util.ArrayList<>();
+
+        LocalDateTime cursor = shiftStart;
+        while (!cursor.plusMinutes(duration).isAfter(shiftEnd)) {
+            LocalDateTime slotStart = cursor;
+            LocalDateTime slotEnd = cursor.plusMinutes(duration);
+
+            ensureWithinSalonHours(slotStart, slotEnd); // ako želiš striktno
+
+            // koliko se preklapa sa postojećim rezervacijama
+            int overlapCount = countOverlap(reservations, slotStart, slotEnd);
+
+            slots.add(new TimeSlotDto(slotStart, slotEnd, overlapCount));
+
+            cursor = cursor.plusMinutes(stepMinutes);
+        }
+
+        return slots;
+    }
+
+    public ShiftRangeDto getEmployeeWorkingRange(Long employeeId, LocalDate date) {
+        if (employeeId == null) throw new RuntimeException("employeeId is required");
+        if (date == null) throw new RuntimeException("date is required");
+
+        ShiftRange range = getEmployeeShiftRange(employeeId, date);
+        ShiftRangeDto dto = new ShiftRangeDto();
+        dto.setDate(date);
+        dto.setStart(range.start);
+        dto.setEnd(range.end);
+        return dto;
+    }
+
+// ===== helperi =====
+
+    private int countOverlap(List<Reservation> reservations, LocalDateTime start, LocalDateTime end) {
+        int cnt = 0;
+        for (Reservation r : reservations) {
+            // overlap: start < r.end && end > r.start
+            if (start.isBefore(r.getEndTime()) && end.isAfter(r.getStartTime())) {
+                cnt++;
+            }
+        }
+        return cnt;
+    }
+
+    private ShiftRange getEmployeeShiftRange(Long employeeId, LocalDate date) {
+        ShiftType shift = shiftOverrideService.getEffectiveShift(employeeId, date);
 
         if (shift == ShiftType.OFF) {
             throw new RuntimeException("Employee does not work on selected date.");
         }
 
-        LocalTime shiftStart = (shift == ShiftType.FIRST) ? LocalTime.of(8, 0) : LocalTime.of(14, 0);
-        LocalTime shiftEnd   = (shift == ShiftType.FIRST) ? LocalTime.of(14, 0) : LocalTime.of(20, 0);
+        LocalTime start = (shift == ShiftType.FIRST) ? LocalTime.of(8, 0) : LocalTime.of(14, 0);
+        LocalTime end   = (shift == ShiftType.FIRST) ? LocalTime.of(14, 0) : LocalTime.of(20, 0);
 
-        LocalTime st = start.toLocalTime();
-        LocalTime en = end.toLocalTime();
-
-        if (st.isBefore(shiftStart) || en.isAfter(shiftEnd)) {
-            throw new RuntimeException("Reservation is outside employee shift.");
-        }
+        return new ShiftRange(start, end);
     }
 
-
+    private static class ShiftRange {
+        final LocalTime start;
+        final LocalTime end;
+        ShiftRange(LocalTime start, LocalTime end) {
+            this.start = start;
+            this.end = end;
+        }
+    }
 }
