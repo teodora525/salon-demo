@@ -76,4 +76,11 @@ public class ShiftAssignmentService {
         dto.setShift(sa.getShift());
         return dto;
     }
+
+    public ShiftType getShiftOrDefault(Long employeeId, DayOfWeek day, ShiftType def) {
+        return repo.findByEmployeeIdAndDayOfWeek(employeeId, day)
+                .map(x -> x.getShift())
+                .orElse(def);
+    }
+
 }

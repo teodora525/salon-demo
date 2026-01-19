@@ -69,7 +69,7 @@ public class ShiftOverrideService {
     public ShiftType getEffectiveShift(Long employeeId, LocalDate date) {
         return repo.findByEmployeeIdAndDate(employeeId, date)
                 .map(ShiftOverride::getShift)
-                .orElseGet(() -> shiftAssignmentService.getShiftOrThrow(employeeId, date.getDayOfWeek()));
+                .orElseGet(() -> shiftAssignmentService.getShiftOrDefault(employeeId, date.getDayOfWeek(), ShiftType.OFF));
     }
 
 }
