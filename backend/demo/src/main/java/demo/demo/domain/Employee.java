@@ -24,6 +24,9 @@ public class Employee {
     private EmployeeRole role;
     private LocalDate slava;
     private LocalDate vacation;  // datum kada kreće na godišnji (za sad 1 dan)
+    @Column(nullable = false)
+    private boolean active = true;
+
 
     public Employee(Long id, String name, String lastName, String phoneNumber, EmployeeRole role, LocalDate slava, LocalDate vacation) {
         this.id = id;

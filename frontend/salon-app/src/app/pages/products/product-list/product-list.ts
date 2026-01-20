@@ -59,8 +59,14 @@ export class ProductList implements OnInit {
 
   remove(p: Product): void {
     if (!p.id) return;
-    if (!confirm(`Obrisati proizvod "${p.name}"?`)) return;
+    if (!confirm(`Deaktivirati proizvod "${p.name}"?`)) return;
 
-    this.service.delete(p.id).subscribe(() => this.load());
+    this.service.delete(p.id).subscribe({
+      next: () => {
+        this.products = this.products.filter(x => x.id !== p.id);
+      },
+      error: () => alert('Ne mogu da deaktiviram proizvod')
+    });
   }
+
 }

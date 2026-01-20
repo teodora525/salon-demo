@@ -6,6 +6,7 @@ export interface Client {
   phoneNumber: string;
   birthDate?: string; // YYYY-MM-DD
   note?: string;
+  active?: boolean;
 }
 
 export enum Gender {

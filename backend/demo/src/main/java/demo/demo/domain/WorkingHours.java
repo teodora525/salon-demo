@@ -1,5 +1,6 @@
 package demo.demo.domain;
 
+import demo.demo.enums.ShiftType;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -17,22 +18,42 @@ public class WorkingHours {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // ZAPOSLENI NA KOG SE ODNOSI OVO RADNO VREME
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "employee_id", nullable = false)
     private Employee employee;
 
-    // DAN U NEDELJI (PON, UTO, ...)
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private DayOfWeek dayOfWeek;
 
-    // POČETAK SMENE
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private ShiftType shift = ShiftType.FIRST;
+
     @Column(nullable = false)
     private LocalTime startTime;
 
-    // KRAJ SMENE
     @Column(nullable = false)
     private LocalTime endTime;
 
+    @PrePersist
+    @PreUpdate
+    private void applyShiftTimes() {
+        if (shift == null) return;
+
+        switch (shift) {
+            case FIRST -> { // 08-14
+                startTime = LocalTime.of(8, 0);
+                endTime = LocalTime.of(14, 0);
+            }
+            case SECOND -> { // 14-20
+                startTime = LocalTime.of(14, 0);
+                endTime = LocalTime.of(20, 0);
+            }
+            case OFF -> { // formalno, ne koristimo, ali mora nešto u DB
+                startTime = LocalTime.of(0, 0);
+                endTime = LocalTime.of(0, 0);
+            }
+        }
+    }
 }

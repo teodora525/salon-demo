@@ -1,10 +1,12 @@
 package demo.demo.controller;
 
-import demo.demo.domain.WorkingHours;
+import demo.demo.dto.WorkingHoursDto;
+import demo.demo.enums.ShiftType;
+import demo.demo.service.WorkingHoursService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import demo.demo.service.WorkingHoursService;
 
+import java.time.DayOfWeek;
 import java.util.List;
 
 @RestController
@@ -18,26 +20,17 @@ public class WorkingHoursController {
         this.service = service;
     }
 
-    @GetMapping
-    public List<WorkingHours> all() { return service.findAll(); }
-
-    @GetMapping("/{id}")
-    public WorkingHours one(@PathVariable Long id) { return service.findById(id); }
-
-    // employeeId ide kroz query param: /api/working-hours?employeeId=1
-    @PostMapping
-    public WorkingHours create(@RequestParam Long employeeId, @RequestBody WorkingHours wh) {
-        return service.create(employeeId, wh);
+    // npr: GET /api/working-hours/employee/5
+    @GetMapping("/employee/{employeeId}")
+    public List<WorkingHoursDto> forEmployee(@PathVariable Long employeeId) {
+        return service.getForEmployee(employeeId);
     }
 
-    @PutMapping("/{id}")
-    public WorkingHours update(@PathVariable Long id, @RequestBody WorkingHours wh) {
-        return service.update(id, wh);
-    }
-
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable Long id) {
-        service.delete(id);
-        return ResponseEntity.noContent().build();
+    // npr: PUT /api/working-hours/employee/5/day/MONDAY?shift=FIRST
+    @PutMapping("/employee/{employeeId}/day/{day}")
+    public ResponseEntity<WorkingHoursDto> setShift(@PathVariable Long employeeId,
+                                                    @PathVariable DayOfWeek day,
+                                                    @RequestParam ShiftType shift) {
+        return ResponseEntity.ok(service.setShift(employeeId, day, shift));
     }
 }

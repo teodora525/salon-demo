@@ -7,6 +7,7 @@ export interface Employee {
   role: EmployeeRole;
   slava?: string;     // YYYY-MM-DD
   vacation?: string;  // YYYY-MM-DD
+  active?: boolean;
 }
 
 export enum EmployeeRole {

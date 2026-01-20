@@ -16,11 +16,7 @@ public class EmployeeService {
     }
 
     public List<Employee> findAll() {
-        return repo.findAll();
-    }
-
-    public Employee findById(Long id) {
-        return repo.findById(id).orElseThrow(() -> new RuntimeException("Employee not found: " + id));
+        return repo.findAllByActiveTrue();
     }
 
     public Employee create(Employee e) {
@@ -39,6 +35,18 @@ public class EmployeeService {
     }
 
     public void delete(Long id) {
-        repo.deleteById(id);
+        Employee e = repo.findById(id)
+                .orElseThrow(() -> new RuntimeException("Employee not found: " + id));
+
+        e.setActive(false);
+        repo.save(e);
     }
+
+    public Employee findById(Long id) {
+        Employee e = repo.findById(id)
+                .orElseThrow(() -> new RuntimeException("Employee not found: " + id));
+        if (!e.isActive()) throw new RuntimeException("Employee is deactivated: " + id);
+        return e;
+    }
+
 }
