@@ -53,11 +53,17 @@ export class EmployeeList implements OnInit {
   }
 
   remove(id: number): void {
-    if (!confirm('Da li si sigurna da želiš da obrišeš zaposlenog?')) return;
+    if (!confirm('Deaktivirati zaposlenog?')) return;
 
     this.service.delete(id).subscribe({
-      next: () => this.load(),
-      error: (err) => console.error(err)
+      next: () => {
+        this.employees = this.employees.filter(e => e.id !== id);
+        this.applyFilters();
+      },
+      error: (err) => {
+        console.error(err);
+        alert('Ne mogu da deaktiviram zaposlenog');
+      }
     });
   }
 

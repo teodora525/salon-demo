@@ -55,13 +55,17 @@ export class ServicesListComponent implements OnInit {
   remove(item: SalonService) {
     if (!item.id) return;
 
-    const ok = confirm(`Da li sigurno želiš da obrišeš uslugu: "${item.name}"?`);
+    const ok = confirm(`Deaktivirati uslugu: "${item.name}"?`);
     if (!ok) return;
 
     this.api.delete(item.id).subscribe({
-      next: () => this.load()
+      next: () => {
+        this.services = this.services.filter(x => x.id !== item.id);
+      },
+      error: () => alert('Ne mogu da deaktiviram uslugu')
     });
   }
+
 
   onSearchChange(value: string): void {
     this.q = value;

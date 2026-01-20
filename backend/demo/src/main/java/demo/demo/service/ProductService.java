@@ -16,7 +16,14 @@ public class ProductService {
     }
 
     public List<Product> findAll() {
-        return repo.findAll();
+        return repo.findAllByActiveTrue();
+    }
+
+    public void delete(Long id) {
+        Product p = repo.findById(id)
+                .orElseThrow(() -> new RuntimeException("Product not found: " + id));
+        p.setActive(false);
+        repo.save(p);
     }
 
     public Product findById(Long id) {
@@ -35,8 +42,5 @@ public class ProductService {
         existing.setQuantity(updated.getQuantity());
         return repo.save(existing);
     }
-
-    public void delete(Long id) {
-        repo.deleteById(id);
-    }
+    
 }
