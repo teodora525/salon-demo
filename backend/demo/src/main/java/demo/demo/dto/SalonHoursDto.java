@@ -13,8 +13,14 @@ import java.time.LocalTime;
 public class SalonHoursDto {
     private LocalDate date;
     private boolean open;
-    private LocalTime startTime;
-    private LocalTime endTime;
-    private boolean override; // true ako je došlo iz special day
+
+    private LocalTime firstShiftStart;
+    private LocalTime firstShiftEnd;
+
+    private LocalTime secondShiftStart;
+    private LocalTime secondShiftEnd;
+
+    private boolean override;
     private String note;
 }
+

@@ -27,8 +27,9 @@ export class ShiftSettings implements OnInit {
   ];
 
   shiftOptions: { value: ShiftType; label: string }[] = [
-    { value: 'FIRST', label: 'Prva (08-14)' },
-    { value: 'SECOND', label: 'Druga (14-20)' },
+    { value: 'FIRST', label: 'Prva' },
+    { value: 'SECOND', label: 'Druga' },
+    { value: 'BOTH', label: 'Obe smene' },
     { value: 'OFF', label: 'Ne radi' },
   ];
 
@@ -89,14 +90,20 @@ export class ShiftSettings implements OnInit {
   }
 
   onChange(empId: number, day: DayOfWeek, value: string) {
+    const prev = this.getShift(empId, day);
     const shift = value as ShiftType;
+
     this.setLocal(empId, day, shift);
 
-    // odmah snimi (simple UX)
     this.saving = true;
     this.shiftsApi.setShift(empId, day, shift).subscribe({
       next: () => (this.saving = false),
-      error: () => (this.saving = false)
+      error: () => {
+        // vrati na staro ako backend nije sačuvao
+        this.setLocal(empId, day, prev);
+        this.saving = false;
+        alert('Greška pri čuvanju smene.');
+      }
     });
   }
 }

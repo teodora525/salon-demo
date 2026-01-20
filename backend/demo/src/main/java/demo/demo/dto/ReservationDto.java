@@ -27,4 +27,8 @@ public class ReservationDto {
 
     public ReservationStatus status;
     public String note;
+    public Double servicePrice;
+    public Boolean paid;
+
+
 }

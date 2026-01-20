@@ -34,12 +34,12 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
                                          LocalDateTime start, LocalDateTime end,
                                          ReservationStatus cancelled);
 
-    // za prikaz dnevnog rasporeda (sve rezervacije u tom danu)
     @Query("""
-        select r from Reservation r
-        where r.startTime >= :dayStart and r.startTime < :dayEnd
-    """)
-    List<Reservation> findForDay(LocalDateTime dayStart, LocalDateTime dayEnd);
+    select r from Reservation r
+    where r.startTime >= :dayStart and r.startTime < :dayEnd
+      and r.status <> :cancelled
+""")
+    List<Reservation> findForDay(LocalDateTime dayStart, LocalDateTime dayEnd, ReservationStatus cancelled);
 
     @Query("""
     select r from Reservation r

@@ -2,17 +2,19 @@
   <h3 class="title">Radno vreme salona</h3>
 
   <div *ngIf="loading" class="muted">Učitavanje…</div>
-
   <div *ngIf="error" class="alert alert-danger">{{ error }}</div>
   <div *ngIf="success" class="alert alert-success">{{ success }}</div>
 
   <form [formGroup]="form" (ngSubmit)="save()" *ngIf="!loading">
+
     <div class="row">
       <label class="switch">
         <input type="checkbox" formControlName="worksSunday" />
         <span>Salon radi nedeljom</span>
       </label>
-      <div class="hint">Ako isključiš, nedelja je neradna.</div>
+      <div class="hint">
+        Ako je isključeno – nedelja je neradna.
+      </div>
     </div>
 
     <div class="grid">
@@ -49,6 +51,7 @@
       <button class="btn btn-primary" type="submit" [disabled]="saving">
         {{ saving ? 'Čuvam…' : 'Sačuvaj' }}
       </button>
+
       <button class="btn btn-outline-secondary" type="button" (click)="load()" [disabled]="saving">
         Resetuj
       </button>

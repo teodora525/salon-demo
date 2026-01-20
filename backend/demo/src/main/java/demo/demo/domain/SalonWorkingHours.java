@@ -27,19 +27,37 @@ public class SalonWorkingHours {
     @Column(nullable = false)
     private boolean open = true;
 
-    @Column(name = "start_time")
-    private LocalTime startTime;
+    @Column(name = "first_shift_start")
+    private LocalTime firstShiftStart;
 
-    @Column(name = "end_time")
-    private LocalTime endTime;   // može biti null ako open=false
+    @Column(name = "first_shift_end")
+    private LocalTime firstShiftEnd;
+
+    @Column(name = "second_shift_start")
+    private LocalTime secondShiftStart;
+
+    @Column(name = "second_shift_end")
+    private LocalTime secondShiftEnd;
+
+    private String note;
 
     public SalonWorkingHours() {}
 
-    public SalonWorkingHours(Long id, DayOfWeek dayOfWeek, boolean open, LocalTime startTime, LocalTime endTime) {
+    public SalonWorkingHours(Long id,
+                             DayOfWeek dayOfWeek,
+                             boolean open,
+                             LocalTime firstShiftStart,
+                             LocalTime firstShiftEnd,
+                             LocalTime secondShiftStart,
+                             LocalTime secondShiftEnd,
+                             String note) {
         this.id = id;
         this.dayOfWeek = dayOfWeek;
         this.open = open;
-        this.startTime = startTime;
-        this.endTime = endTime;
+        this.firstShiftStart = firstShiftStart;
+        this.firstShiftEnd = firstShiftEnd;
+        this.secondShiftStart = secondShiftStart;
+        this.secondShiftEnd = secondShiftEnd;
+        this.note = note;
     }
 }

@@ -26,22 +26,37 @@ public class SalonSpecialDay {
     @Column(nullable = false)
     private boolean open = true;
 
-    @Column(name = "start_time")
-    private LocalTime startTime; // može biti null ako open=false
+    @Column(name = "first_shift_start")
+    private LocalTime firstShiftStart;
 
-    @Column(name = "end_time")
-    private LocalTime endTime;   // može biti null ako open=false
+    @Column(name = "first_shift_end")
+    private LocalTime firstShiftEnd;
+
+    @Column(name = "second_shift_start")
+    private LocalTime secondShiftStart;
+
+    @Column(name = "second_shift_end")
+    private LocalTime secondShiftEnd;
 
     private String note;
 
     public SalonSpecialDay() {}
 
-    public SalonSpecialDay(Long id, LocalDate date, boolean open, LocalTime startTime, LocalTime endTime, String note) {
+    public SalonSpecialDay(Long id,
+                           LocalDate date,
+                           boolean open,
+                           LocalTime firstShiftStart,
+                           LocalTime firstShiftEnd,
+                           LocalTime secondShiftStart,
+                           LocalTime secondShiftEnd,
+                           String note) {
         this.id = id;
         this.date = date;
         this.open = open;
-        this.startTime = startTime;
-        this.endTime = endTime;
+        this.firstShiftStart = firstShiftStart;
+        this.firstShiftEnd = firstShiftEnd;
+        this.secondShiftStart = secondShiftStart;
+        this.secondShiftEnd = secondShiftEnd;
         this.note = note;
     }
 }

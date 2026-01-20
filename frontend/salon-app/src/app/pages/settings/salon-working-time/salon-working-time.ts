@@ -1,5 +1,5 @@
 import { Component, OnInit } from '@angular/core';
-import { FormBuilder, Validators } from '@angular/forms';
+import { FormBuilder, Validators, FormGroup } from '@angular/forms';
 import { SalonSettingsService } from '../../../services/salon-settings.service';
 import { SalonSettingsDto } from '../../../models/salon-settings.model';
 
@@ -15,7 +15,7 @@ export class SalonWorkingTimeComponent implements OnInit {
   error: string | null = null;
   success: string | null = null;
 
-  form!: ReturnType<FormBuilder['group']>;
+  form!: FormGroup;
 
   constructor(
     private fb: FormBuilder,
@@ -36,55 +36,53 @@ export class SalonWorkingTimeComponent implements OnInit {
     this.load();
   }
 
-
   load(): void {
     this.loading = true;
     this.error = null;
     this.success = null;
 
     this.salonSettings.get().subscribe({
-      next: (dto) => {
+      next: (dto: SalonSettingsDto) => {
         this.form.patchValue(dto);
         this.loading = false;
       },
       error: () => {
-        this.error = 'Ne mogu da učitam podešavanja radnog vremena.';
+        this.error = 'Ne mogu da učitam podešavanja.';
         this.loading = false;
       }
     });
   }
 
   save(): void {
-    this.success = null;
     this.error = null;
+    this.success = null;
 
     if (this.form.invalid) {
-      this.error = 'Popuni sva polja za smene.';
-      this.form.markAllAsTouched();
+      this.error = 'Popuni sva polja.';
       return;
     }
 
     const v = this.form.value as SalonSettingsDto;
 
-    // Minimalna validacija vremena (da ne snimi gluposti)
-    if (!this.isTimeOrderValid(v.firstShiftStart, v.firstShiftEnd)) {
+    if (v.firstShiftStart >= v.firstShiftEnd) {
       this.error = 'Prva smena: početak mora biti pre kraja.';
       return;
     }
-    if (!this.isTimeOrderValid(v.secondShiftStart, v.secondShiftEnd)) {
+
+    if (v.secondShiftStart >= v.secondShiftEnd) {
       this.error = 'Druga smena: početak mora biti pre kraja.';
       return;
     }
-    // preporuka: da se smene ne preklapaju (možeš ukloniti ako želiš)
+
     if (v.firstShiftEnd > v.secondShiftStart) {
-      this.error = 'Smena 1 i Smena 2 se preklapaju. Proveri vremena.';
+      this.error = 'Smena 1 i Smena 2 se preklapaju.';
       return;
     }
 
     this.saving = true;
     this.salonSettings.update(v).subscribe({
-      next: (updated) => {
-        this.form.patchValue(updated);
+      next: (saved) => {
+        this.form.patchValue(saved);
         this.success = 'Sačuvano.';
         this.saving = false;
       },
@@ -93,9 +91,5 @@ export class SalonWorkingTimeComponent implements OnInit {
         this.saving = false;
       }
     });
-  }
-
-  private isTimeOrderValid(start: string, end: string): boolean {
-    return start < end; // radi jer je format "HH:mm"
   }
 }

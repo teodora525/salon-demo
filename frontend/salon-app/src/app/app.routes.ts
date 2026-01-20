@@ -13,7 +13,7 @@ import {Settings} from './pages/settings/settings';
 import {SalonWorkingTimeComponent} from './pages/settings/salon-working-time/salon-working-time';
 
 const routes: Routes = [
-  { path: '', redirectTo: 'clients', pathMatch: 'full' },
+  { path: '', redirectTo: 'reservations', pathMatch: 'full' },
   { path: 'clients', component: ClientListComponent },
   { path: 'clients/new', component: ClientFormComponent },
   { path: 'clients/:id', component: ClientFormComponent },

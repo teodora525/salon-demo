@@ -1,4 +1,4 @@
-export type ReservationStatus = 'SCHEDULED' | 'CANCELED' | 'DONE';
+export type ReservationStatus = 'SCHEDULED' | 'CANCELED' | 'COMPLETED';
 
 export interface ReservationDto {
   id?: number;
@@ -19,4 +19,8 @@ export interface ReservationDto {
 
   status?: ReservationStatus;
   note?: string;
+  servicePrice?: number;
+  paid?: boolean;
+
+
 }

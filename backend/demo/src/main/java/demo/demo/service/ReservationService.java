@@ -52,7 +52,7 @@ public class ReservationService {
         LocalDateTime dayStart = date.atStartOfDay();
         LocalDateTime dayEnd = date.plusDays(1).atStartOfDay();
 
-        return reservationRepo.findForDay(dayStart, dayEnd)
+        return reservationRepo.findForDay(dayStart, dayEnd, ReservationStatus.CANCELED)
                 .stream()
                 .map(this::toDto)
                 .toList();
@@ -161,9 +161,8 @@ public class ReservationService {
     }
 
     public void delete(Long id) {
-        reservationRepo.deleteById(id);
+        cancel(id);
     }
-
     // ======== VALIDACIJE ========
 
     private void validateBasics(LocalDateTime start, LocalDateTime end) {
@@ -182,36 +181,64 @@ public class ReservationService {
     // (SALON HOURS) - izbriši ceo metod ako ne koristiš salonHoursService
     private void ensureWithinSalonHours(LocalDateTime start, LocalDateTime end) {
         LocalDate date = start.toLocalDate();
-        var hours = salonHoursService.getHoursForDate(date);
+        var h = salonHoursService.getHoursForDate(date);
 
-        if (!hours.isOpen()) {
+        if (!h.isOpen()) {
             throw new RuntimeException("Salon is closed for selected date.");
         }
 
-        if (hours.getStartTime() == null || hours.getEndTime() == null) {
+        // ako je salon otvoren, moraju biti podešene obe smene
+        if (h.getFirstShiftStart() == null || h.getFirstShiftEnd() == null
+                || h.getSecondShiftStart() == null || h.getSecondShiftEnd() == null) {
             throw new RuntimeException("Salon working hours not configured for selected date.");
         }
 
         LocalTime st = start.toLocalTime();
         LocalTime en = end.toLocalTime();
 
-        if (st.isBefore(hours.getStartTime()) || en.isAfter(hours.getEndTime())) {
+        boolean inFirstShift =
+                !st.isBefore(h.getFirstShiftStart()) &&
+                        !en.isAfter(h.getFirstShiftEnd());
+
+        boolean inSecondShift =
+                !st.isBefore(h.getSecondShiftStart()) &&
+                        !en.isAfter(h.getSecondShiftEnd());
+
+        if (!(inFirstShift || inSecondShift)) {
             throw new RuntimeException("Reservation is outside salon working hours.");
         }
     }
 
+
     private void ensureWithinEmployeeShift(Employee employee, LocalDateTime start, LocalDateTime end) {
         LocalDate date = start.toLocalDate();
 
-        // override > weekly template
         ShiftType shift = shiftOverrideService.getEffectiveShift(employee.getId(), date);
 
         if (shift == ShiftType.OFF) {
             throw new RuntimeException("Employee does not work on selected date.");
         }
 
-        LocalTime shiftStart = (shift == ShiftType.FIRST) ? LocalTime.of(8, 0) : LocalTime.of(14, 0);
-        LocalTime shiftEnd   = (shift == ShiftType.FIRST) ? LocalTime.of(14, 0) : LocalTime.of(20, 0);
+        var h = salonHoursService.getHoursForDate(date);
+        if (!h.isOpen()) throw new RuntimeException("Salon is closed for selected date.");
+
+        LocalTime shiftStart;
+        LocalTime shiftEnd;
+
+        if (shift == ShiftType.FIRST) {
+            shiftStart = h.getFirstShiftStart();
+            shiftEnd   = h.getFirstShiftEnd();
+        } else if (shift == ShiftType.SECOND) {
+            shiftStart = h.getSecondShiftStart();
+            shiftEnd   = h.getSecondShiftEnd();
+        } else { // BOTH
+            shiftStart = h.getFirstShiftStart();
+            shiftEnd   = h.getSecondShiftEnd();
+        }
+
+        if (shiftStart == null || shiftEnd == null) {
+            throw new RuntimeException("Salon shift hours not configured for selected date.");
+        }
 
         LocalTime st = start.toLocalTime();
         LocalTime en = end.toLocalTime();
@@ -220,6 +247,7 @@ public class ReservationService {
             throw new RuntimeException("Reservation is outside employee shift.");
         }
     }
+
 
     // ======== TO DTO ========
 
@@ -243,6 +271,9 @@ public class ReservationService {
 
         dto.setStatus(r.getStatus());
         dto.setNote(r.getNote());
+        dto.setServicePrice(r.getService().getPrice());
+        dto.setPaid(r.isPaid());
+
 
         return dto;
     }
@@ -326,11 +357,23 @@ public class ReservationService {
             throw new RuntimeException("Employee does not work on selected date.");
         }
 
-        LocalTime start = (shift == ShiftType.FIRST) ? LocalTime.of(8, 0) : LocalTime.of(14, 0);
-        LocalTime end   = (shift == ShiftType.FIRST) ? LocalTime.of(14, 0) : LocalTime.of(20, 0);
+        var h = salonHoursService.getHoursForDate(date);
+        if (!h.isOpen()) throw new RuntimeException("Salon is closed for selected date.");
 
-        return new ShiftRange(start, end);
+        if (h.getFirstShiftStart() == null || h.getFirstShiftEnd() == null
+                || h.getSecondShiftStart() == null || h.getSecondShiftEnd() == null) {
+            throw new RuntimeException("Salon working hours not configured for selected date.");
+        }
+
+        if (shift == ShiftType.FIRST)  return new ShiftRange(h.getFirstShiftStart(),  h.getFirstShiftEnd());
+        if (shift == ShiftType.SECOND) return new ShiftRange(h.getSecondShiftStart(), h.getSecondShiftEnd());
+
+        // BOTH: prikaz od početka prve do kraja druge
+        return new ShiftRange(h.getFirstShiftStart(), h.getSecondShiftEnd());
     }
+
+
+
 
     private static class ShiftRange {
         final LocalTime start;
@@ -340,4 +383,57 @@ public class ReservationService {
             this.end = end;
         }
     }
+
+    public ReservationDto cancel(Long id) {
+        Reservation r = reservationRepo.findById(id)
+                .orElseThrow(() -> new RuntimeException("Reservation not found: " + id));
+
+        // ne može otkazati ako je već završen
+        if (r.getStatus() == ReservationStatus.COMPLETED) {
+            throw new RuntimeException("Ne može otkazivanje: termin je već završen.");
+        }
+
+        // ako je već otkazan, samo vrati
+        if (r.getStatus() == ReservationStatus.CANCELED) {
+            return toDto(r);
+        }
+
+        r.setStatus(ReservationStatus.CANCELED);
+        Reservation saved = reservationRepo.save(r);
+        return toDto(saved);
+    }
+
+    public ReservationDto complete(Long id) {
+        Reservation r = reservationRepo.findById(id)
+                .orElseThrow(() -> new RuntimeException("Reservation not found: " + id));
+
+        // ne može završiti ako je otkazan
+        if (r.getStatus() == ReservationStatus.CANCELED) {
+            throw new RuntimeException("Ne može završetak: termin je otkazan.");
+        }
+
+        // ako je već završen, samo vrati
+        if (r.getStatus() == ReservationStatus.COMPLETED) {
+            return toDto(r);
+        }
+
+        r.setStatus(ReservationStatus.COMPLETED);
+        Reservation saved = reservationRepo.save(r);
+        return toDto(saved);
+    }
+
+    public ReservationDto pay(Long id) {
+        Reservation r = reservationRepo.findById(id)
+                .orElseThrow(() -> new RuntimeException("Reservation not found: " + id));
+
+        if (r.getStatus() == ReservationStatus.CANCELED) {
+            throw new RuntimeException("Ne može naplata: termin je otkazan.");
+        }
+
+        r.setPaid(true);
+        r.setStatus(ReservationStatus.COMPLETED); // naplaćeno = završeno
+        Reservation saved = reservationRepo.save(r);
+        return toDto(saved);
+    }
+
 }

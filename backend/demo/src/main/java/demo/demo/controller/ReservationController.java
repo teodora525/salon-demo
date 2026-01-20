@@ -48,7 +48,7 @@ public class ReservationController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
-        service.delete(id);
+        service.cancel(id);   // umesto deleteById
         return ResponseEntity.noContent().build();
     }
 
@@ -70,4 +70,20 @@ public class ReservationController {
     ) {
         return service.getEmployeeSlots(employeeId, serviceId, date, step);
     }
+
+    @PatchMapping("/{id}/cancel")
+    public ReservationDto cancel(@PathVariable Long id) {
+        return service.cancel(id);
+    }
+
+    @PatchMapping("/{id}/complete")
+    public ReservationDto complete(@PathVariable Long id) {
+        return service.complete(id);
+    }
+
+    @PatchMapping("/{id}/pay")
+    public ReservationDto pay(@PathVariable Long id) {
+        return service.pay(id);
+    }
+
 }

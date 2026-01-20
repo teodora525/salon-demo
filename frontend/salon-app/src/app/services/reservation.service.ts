@@ -28,4 +28,20 @@ export class ReservationApiService {
   delete(id: number): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/${id}`);
   }
+
+  cancel(id: number) {
+    return this.http.patch<ReservationDto>(`${this.baseUrl}/${id}/cancel`, {});
+  }
+
+  complete(id: number) {
+    return this.http.patch<ReservationDto>(`${this.baseUrl}/${id}/complete`, {});
+  }
+
+  pay(id: number) {
+    return this.http.patch<ReservationDto>(`${this.baseUrl}/${id}/pay`, {});
+  }
+
+  getEmployeeRange(employeeId: number, date: string) {
+    return this.http.get<any>(`${this.baseUrl}/employee-range?employeeId=${employeeId}&date=${date}`);
+  }
 }

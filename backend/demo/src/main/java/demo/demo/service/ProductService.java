@@ -42,5 +42,5 @@ public class ProductService {
         existing.setQuantity(updated.getQuantity());
         return repo.save(existing);
     }
-    
+
 }

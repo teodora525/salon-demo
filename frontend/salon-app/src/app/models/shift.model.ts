@@ -2,7 +2,7 @@ export type DayOfWeek =
   | 'MONDAY' | 'TUESDAY' | 'WEDNESDAY'
   | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY';
 
-export type ShiftType = 'FIRST' | 'SECOND' | 'OFF';
+export type ShiftType = 'FIRST' | 'SECOND' | 'OFF' | 'BOTH';
 
 export interface ShiftAssignmentDto {
   id?: number;

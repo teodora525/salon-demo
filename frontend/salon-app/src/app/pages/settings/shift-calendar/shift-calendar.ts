@@ -54,6 +54,7 @@ export class ShiftCalendar implements OnInit {
     { value: 'FIRST', label: 'Prva (08-14)' },
     { value: 'SECOND', label: 'Druga (14-20)' },
     { value: 'OFF', label: 'Ne radi' },
+    { value: 'BOTH', label: 'Obe smene' },
   ];
 
   selected = new Set<string>();   // set ISO datuma
