@@ -1,0 +1,281 @@
+<div class="page">
+  <div class="topbar">
+    <div>
+      <h2>Rezervacije</h2>
+      <p class="sub" *ngIf="hours?.override">Specijalno radno vreme: {{ hours?.note || 'override' }}</p>
+      <p class="sub" *ngIf="hours && !hours.open">Salon je zatvoren za izabrani datum.</p>
+    </div>
+
+    <div class="actions date-nav">
+      <button class="btn icon" type="button" (click)="prevDay()" title="Prethodni dan">←</button>
+
+      <input
+        class="input"
+        type="date"
+        [value]="date"
+        (input)="onDateChange(($any($event.target)).value)"
+      />
+
+      <button class="btn icon" type="button" (click)="nextDay()" title="Sledeći dan">→</button>
+    </div>
+  </div>
+
+  <p *ngIf="loading">Učitavanje...</p>
+
+  <!-- MODAL: CREATE/EDIT -->
+  <div class="modal-backdrop" *ngIf="formOpen" (click)="closeForm()">
+    <div class="modal" (click)="$event.stopPropagation()">
+      <div class="modal-title">
+        <div>
+          <b>{{ editId ? 'Izmena termina' : 'Novi termin' }}</b>
+          <span class="muted" *ngIf="employeeId"> | {{ getSelectedEmployeeName() }}</span>
+          <span class="muted" *ngIf="startIso && endIso"> | {{ getTimeRangeLabel() }}</span>
+        </div>
+        <button class="btn icon" type="button" (click)="closeForm()">✕</button>
+      </div>
+
+      <div class="modal-grid">
+        <div class="field full">
+          <label>Klijent</label>
+
+          <div class="toggle">
+            <button class="chip" type="button"
+                    [class.active]="clientMode==='EXISTING'"
+                    (click)="setClientMode('EXISTING')">
+              Postojeći
+            </button>
+            <button class="chip" type="button"
+                    [class.active]="clientMode==='NEW'"
+                    (click)="setClientMode('NEW')">
+              Novi
+            </button>
+          </div>
+
+          <select class="select" *ngIf="clientMode==='EXISTING'" [(ngModel)]="clientId">
+            <option [ngValue]="undefined">Izaberi...</option>
+            <option *ngFor="let c of clients" [ngValue]="c.id">
+              {{ c.name }} {{ c.lastName }} ({{ c.phoneNumber }})
+            </option>
+          </select>
+
+          <div class="new-client" *ngIf="clientMode==='NEW'">
+            <input class="select" [(ngModel)]="newClient.name" placeholder="Ime" />
+            <input class="select" [(ngModel)]="newClient.lastName" placeholder="Prezime" />
+
+            <select class="select" [(ngModel)]="newClient.gender">
+              <option [ngValue]="undefined">Pol...</option>
+              <option *ngFor="let g of genders" [ngValue]="g">{{ g }}</option>
+            </select>
+
+            <input class="select" [(ngModel)]="newClient.phoneNumber" placeholder="Telefon" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Usluga</label>
+          <select class="select" [value]="serviceId" (change)="onServiceChange(($any($event.target)).value)">
+            <option value="">Izaberi...</option>
+            <option *ngFor="let s of services" [value]="s.id">{{ s.name }} ({{ s.duration }} min)</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>Trajanje</label>
+          <div class="row">
+            <button class="btn" type="button" (click)="decDuration()">-15</button>
+            <div class="pill">{{ durationMin }} min</div>
+            <button class="btn" type="button" (click)="incDuration()">+15</button>
+          </div>
+
+          <input class="range"
+                 type="range"
+                 min="15"
+                 max="240"
+                 step="15"
+                 [value]="durationMin"
+                 (input)="onDurationSlider(($any($event.target)).value)">
+        </div>
+
+        <div class="field full">
+          <label>Napomena</label>
+          <input class="select" [(ngModel)]="note" placeholder="npr. farbanje, šišanje + fen..." />
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn danger" *ngIf="editId" type="button"
+                [disabled]="currentReservation?.paid || currentReservation?.status==='COMPLETED'"
+                (click)="cancelReservation()">
+          Otkaži termin
+        </button>
+
+        <button class="btn" *ngIf="editId" type="button"
+                [disabled]="currentReservation?.paid || currentReservation?.status==='CANCELED'"
+                (click)="completeAndPay()">
+          Završi → Naplata
+        </button>
+
+        <div class="spacer"></div>
+
+        <button class="btn primary" type="button" (click)="save()">Sačuvaj</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAYMENT MODAL -->
+  <div class="modal-backdrop" *ngIf="paymentOpen" (click)="closePayment()">
+    <div class="modal" (click)="$event.stopPropagation()">
+      <div class="modal-title">
+        <div>
+          <b>Naplata</b>
+          <span class="muted" *ngIf="paymentReservation"> | {{ paymentReservation.clientName }}</span>
+        </div>
+        <button class="btn icon" type="button" (click)="closePayment()">✕</button>
+      </div>
+
+      <div class="modal-grid">
+        <div class="field full">
+          <label>Usluga</label>
+          <div class="pill">
+            {{ paymentReservation?.serviceName }} — <b>{{ serviceAmount() }}</b>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Plaćanje</label>
+          <select class="select" [(ngModel)]="payMethod">
+            <option value="CASH">Keš</option>
+            <option value="CARD">Kartica</option>
+          </select>
+        </div>
+
+        <div class="field full">
+          <label>Dodaj proizvod</label>
+          <div class="row">
+            <select class="select" [(ngModel)]="productPickId">
+              <option [ngValue]="undefined">Izaberi proizvod...</option>
+              <option *ngFor="let p of allProducts" [ngValue]="p.id" [disabled]="p.quantity<=0">
+                {{ p.name }} ({{ p.price }}) — stanje: {{ p.quantity }}
+              </option>
+            </select>
+            <button class="btn" type="button" (click)="addProductToCart()">Dodaj</button>
+          </div>
+        </div>
+
+        <div class="field full" *ngIf="cart.length">
+          <label>Proizvodi</label>
+
+          <div class="pill"
+               *ngFor="let line of cart; let i = index"
+               style="display:flex;align-items:center;gap:10px;justify-content:space-between;">
+            <div style="min-width:180px;">
+              <b>{{ line.name }}</b><br/>
+              <span class="muted">{{ line.unitPrice }} / kom</span>
+            </div>
+
+            <div class="row" style="gap:6px;">
+              <button class="btn" type="button" (click)="decQty(i)">-</button>
+              <div class="pill">{{ line.qty }}</div>
+              <button class="btn" type="button" (click)="incQty(i)">+</button>
+            </div>
+
+            <div style="min-width:120px;text-align:right;">
+              <b>{{ line.qty * line.unitPrice }}</b>
+            </div>
+
+            <button class="btn danger" type="button" (click)="removeLine(i)">✕</button>
+          </div>
+        </div>
+
+        <div class="field full">
+          <label>Ukupno</label>
+          <div class="pill big">
+            <b>{{ totalAmount() }}</b>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <div class="spacer"></div>
+        <button class="btn" type="button" (click)="closePayment()">Odustani</button>
+        <button class="btn primary" type="button"
+                [disabled]="paymentReservation?.paid"
+                (click)="confirmPayment()">
+          {{ paymentReservation?.paid ? 'Već naplaćeno' : 'Naplaćeno' }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOARD -->
+  <div class="board-wrap" *ngIf="!loading && hours?.open">
+    <div class="grid header"
+         [style.grid-template-columns]="'90px repeat(' + employees.length + ', minmax(180px, 1fr))'">
+      <div class="cell head">Vreme</div>
+
+      <!-- sivo samo ako je CE0 DAN OFF -->
+      <div class="cell head"
+           *ngFor="let e of employees"
+           [class.off]="isEmployeeOff(e)">
+        {{ e.name }} {{ e.lastName }}
+      </div>
+    </div>
+
+    <div #gridBody class="grid body"
+         [style.grid-template-columns]="'90px repeat(' + employees.length + ', minmax(180px, 1fr))'"
+         [style.grid-template-rows]="'repeat(' + slots.length + ', 22px)'">
+
+      <!-- NOW LINE -->
+      <div class="now-line" *ngIf="nowLineTopPx !== null"
+           [style.top.px]="nowLineTopPx"></div>
+
+      <!-- time column: piši na 30min -->
+      <div class="time"
+           *ngFor="let t of slots; let i = index"
+           [class.major]="i % 2 === 0"
+           [style.grid-column]="'1'"
+           [style.grid-row]="(i + 1)">
+        {{ i % 2 === 0 ? t : '' }}
+      </div>
+
+      <!-- slotovi -->
+      <ng-container *ngFor="let e of employees; let c = index">
+        <div class="slot"
+             *ngFor="let t of slots; let r = index"
+             [class.major]="r % 2 === 0"
+             [class.off]="isSlotDisabled(e, t)"
+             [style.grid-column]="(c + 2)"
+             [style.grid-row]="(r + 1)"
+             (click)="isSlotDisabled(e, t) ? null : openCreate(e, t)"
+             (dragover)="isSlotDisabled(e, t) ? null : allowDrop($event)"
+             (drop)="isSlotDisabled(e, t) ? null : onDropToSlot(e, t, $event)">
+        </div>
+      </ng-container>
+
+      <!-- blocks (ne prikazuj CANCELED) -->
+      <ng-container *ngFor="let b of blocks">
+        <div class="block"
+             *ngIf="b.reservation.status !== 'CANCELED'"
+             [ngStyle]="blockStyle(b)"
+             [class.paid]="b.reservation.paid"
+             [class.completed]="b.reservation.status === 'COMPLETED' && !b.reservation.paid"
+             draggable="true"
+             (dragstart)="onDragStart(b, $event)"
+             (dragend)="onDragEnd()"
+             (click)="$event.stopPropagation(); openEdit(b)">
+
+          <div class="b-title">{{ b.labelTop }}</div>
+          <div class="b-sub">{{ b.labelBottom }}</div>
+          <div class="b-time">
+            {{ b.reservation.startTime.substring(11,16) }}–{{ b.reservation.endTime.substring(11,16) }}
+          </div>
+
+          <div class="resize-handle"
+               (mousedown)="startResize(b, $event)"
+               (click)="$event.stopPropagation()"></div>
+        </div>
+      </ng-container>
+
+    </div>
+  </div>
+</div>

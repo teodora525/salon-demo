@@ -24,6 +24,8 @@ public class Client {
     private LocalDate birthDate;
     @Column(columnDefinition = "TEXT")
     private String note;   // napomena
+    @Column(nullable = false)
+    private boolean active = true;
 
     public Client(Long id, String name, String lastName, Gender gender, String phoneNumber, LocalDate birthDate, String note) {
         this.id = id;

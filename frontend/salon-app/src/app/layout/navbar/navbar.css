@@ -1,77 +1,194 @@
+/* ===== Navbar (premium salon) ===== */
 .navbar{
-  height: 64px;
-  padding: 0 28px;
+  height: 68px;
+  padding: 0 26px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
 
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  /* glassy */
+  background: rgba(255,255,255,.78);
+  border-bottom: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
+
+.navbar::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  pointer-events:none;
   background: linear-gradient(
-    135deg,
-    #424B54,
-    #93A8AC
+    90deg,
+    rgba(139,92,246,.10),
+    rgba(236,72,153,.08),
+    rgba(16,185,129,.06)
   );
-
-  box-shadow: 0 10px 30px rgba(0,0,0,.25);
+  opacity: .55;
 }
 
-/* ===== LEVO ===== */
-.navbar-left{
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.logo{
-  height: 38px;
-  width: auto;
-  border-radius: 6px;
-}
-
-.brand{
-  font-size: 18px;
-  font-weight: 800;
-  color: #FFFFFF;
-  letter-spacing: .4px;
-}
-
-/* ===== DESNO ===== */
-.nav-links{
-  list-style: none;
-  display: flex;
-  gap: 22px;
-  margin: 0;
-  padding: 0;
-}
-
-.nav-links li{
-  cursor: pointer;
-  font-size: 14px;
-  font-weight: 700;
-  color: #FFFFFF;
-  opacity: .85;
+/* keep content above overlay */
+.navbar > *{
   position: relative;
-  padding: 6px 2px;
-  transition: .2s ease;
+  z-index: 1;
+}
+
+.navbar-left{
+  display:flex;
+  align-items:center;
+  gap: 12px;
+  min-width: 220px;
+}
+
+/* logo gets a subtle “badge” frame */
+.logo{
+  height: 55px;
+  width:auto;
+  border-radius: 14px;
+  padding: 4px;
+  background: rgba(255,255,255,.85);
+  border: 1px solid rgba(148,163,184,.35);
+  box-shadow: 0 12px 26px rgba(15,23,42,.14);
+  transition: transform .15s ease, box-shadow .2s ease;
+}
+
+.logo:hover{
+  transform: translateY(-1px);
+  box-shadow: 0 16px 34px rgba(15,23,42,.18);
+}
+
+/* brand text with subtle gradient */
+.brand{
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: -.2px;
+  line-height: 1;
+
+  background: linear-gradient(135deg, var(--brand), var(--accent));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* links container */
+.nav-links{
+  list-style:none;
+  display:flex;
+  align-items:center;
+  gap: 10px;
+  margin:0;
+  padding:0;
+
+  /* small pill tray */
+  background: rgba(255,255,255,.65);
+  border: 1px solid rgba(148,163,184,.30);
+  border-radius: 999px;
+  padding: 6px;
+  box-shadow: 0 10px 26px rgba(15,23,42,.08);
+}
+
+/* each link = pill */
+.nav-links li{
+  cursor:pointer;
+  font-size: 14px;
+  font-weight: 800;
+  color: rgba(15,23,42,.85);
+
+  padding: 10px 14px;
+  border-radius: 999px;
+  transition: transform .15s ease, box-shadow .2s ease, background .2s ease, color .2s ease;
+  position: relative;
+  user-select: none;
 }
 
 .nav-links li:hover{
-  opacity: 1;
-  color: #E2B4BD;
+  color: var(--brandDeep);
+  background: rgba(139,92,246,.10);
+  transform: translateY(-1px);
 }
 
-/* AKTIVNA STRANICA */
+/* active = gradient pill */
 .nav-links li.active{
-  color: #E2B4BD;
+  color: #fff;
+  background: var(--grad);
+  box-shadow: 0 14px 34px rgba(139,92,246,.25);
+  transform: translateY(-1px);
 }
 
 .nav-links li.active::after{
-  content: "";
-  position: absolute;
-  left: 0;
-  bottom: -6px;
-  width: 100%;
-  height: 3px;
-  background: #9B6A6C;
-  border-radius: 3px;
+  content:"";
+  position:absolute;
+  inset: -2px;
+  border-radius: 999px;
+  pointer-events:none;
+  border: 1px solid rgba(255,255,255,.55);
+  opacity: .9;
+}
+
+/* focus accessible (if li is clickable with keyboard via button/anchor, but still ok) */
+.nav-links li:focus-visible{
+  outline: none;
+  box-shadow: var(--focus);
+}
+
+/* ===== Responsive ===== */
+@media (max-width: 900px){
+  .navbar{
+    padding: 0 18px;
+  }
+  .nav-links{
+    gap: 6px;
+  }
+  .nav-links li{
+    padding: 10px 12px;
+  }
+}
+
+@media (max-width: 768px){
+  .navbar{
+    height: 60px;
+    padding: 0 16px;
+  }
+
+  .logo{
+    height: 34px;
+    border-radius: 12px;
+  }
+
+  .brand{
+    font-size: 18px;
+  }
+
+  /* allow wrapping if you have many links */
+  .nav-links{
+    padding: 6px;
+    flex-wrap: wrap;
+    justify-content: center;
+    border-radius: 18px;
+  }
+}
+
+@media (max-width: 480px){
+  .navbar{
+    flex-direction: column;
+    align-items: stretch;
+    height: auto;
+    gap: 12px;
+    padding: 12px 14px;
+  }
+
+  .navbar-left{
+    justify-content: center;
+    min-width: auto;
+  }
+
+  .nav-links{
+    width: 100%;
+    justify-content: center;
+  }
 }

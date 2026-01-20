@@ -18,6 +18,8 @@ public class Product {
     private String name;
     private double price;
     private int quantity;
+    @Column(nullable = false)
+    private boolean active = true;
 
     public Product(Long id, String code, String name, double price, int quantity) {
         this.id = id;

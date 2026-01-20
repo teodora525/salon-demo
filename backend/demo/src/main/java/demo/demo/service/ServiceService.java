@@ -15,9 +15,15 @@ public class ServiceService {
     }
 
     public List<Service> findAll() {
-        return repo.findAll();
+        return repo.findAllByActiveTrue();
     }
 
+    public void delete(Long id) {
+        Service s = repo.findById(id)
+                .orElseThrow(() -> new RuntimeException("Service not found: " + id));
+        s.setActive(false);
+        repo.save(s);
+    }
     public Service findById(Long id) {
         return repo.findById(id).orElseThrow(() -> new RuntimeException("Service not found: " + id));
     }
@@ -35,7 +41,4 @@ public class ServiceService {
         return repo.save(existing);
     }
 
-    public void delete(Long id) {
-        repo.deleteById(id);
-    }
 }

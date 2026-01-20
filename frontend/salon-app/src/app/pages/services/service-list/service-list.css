@@ -1,184 +1,217 @@
-/* Paleta + pozadina stranice */
+/* ===== Background (match global premium theme) ===== */
 :host{
-  --c1: #424B54; /* tamno sivo-plava */
-  --c2: #93A8AC; /* sivo-zelena */
-  --c3: #FFFFFF; /* bela */
-  --c4: #E2B4BD; /* roze */
-  --c5: #9B6A6C; /* tamna roze/bordo */
-
-  display: block;
-  min-height: calc(100vh - 40px);
+  display:block;
+  min-height: calc(100vh - 64px);
   padding: 28px 16px;
 
   background:
-    radial-gradient(1200px 700px at 10% 0%, rgba(226,180,189,.55), transparent 55%),
-    radial-gradient(900px 600px at 90% 10%, rgba(147,168,172,.55), transparent 55%),
-    linear-gradient(180deg, #3b444c, #424B54);
+    radial-gradient(1200px 700px at 15% -10%, rgba(139,92,246,.22), transparent 55%),
+    radial-gradient(900px 600px at 90% 10%, rgba(236,72,153,.16), transparent 55%),
+    radial-gradient(900px 650px at 45% 110%, rgba(16,185,129,.12), transparent 55%),
+    linear-gradient(180deg, var(--bg), var(--bg2));
 }
 
-/* Layout wrapper (ako imaš .page) */
+/* wrapper */
 .page{
   max-width: 1200px;
   margin: 0 auto;
 }
 
-/* Topbar (naslov levo, akcije desno) */
+/* Topbar */
 .topbar{
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
+  display:flex;
+  align-items:flex-end;
+  justify-content:space-between;
   gap: 16px;
 }
 
-/* Naslov */
+/* Title */
 h2{
   margin: 0 0 6px;
   font-size: 28px;
   font-weight: 900;
-  color: var(--c3);
-  letter-spacing: .2px;
-  text-shadow: 0 6px 18px rgba(0,0,0,.25);
+  letter-spacing: -.3px;
+  line-height: 1.15;
+
+  background: linear-gradient(135deg, var(--brand), var(--accent));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
-/* “Učitavanje…” i ostali tekstovi */
+/* Loading / muted text */
 p, .muted{
   margin: 12px 0 0;
-  color: rgba(255,255,255,.85);
+  color: var(--muted);
 }
 
-/* Akcije: pretraga + dugme */
+/* Actions */
 .actions{
-  display: flex;
+  display:flex;
   flex-direction: column;
-  align-items: flex-end;
+  align-items:flex-end;
   gap: 12px;
 }
 
-/* Input pretrage */
+/* Search input */
 .input{
-  width: 420px;
+  width: 440px;
   max-width: 55vw;
   padding: 12px 14px;
-  border-radius: 14px;
-  border: 1px solid rgba(255,255,255,.35);
-  background: rgba(255,255,255,.14);
-  color: var(--c3);
+
+  border-radius: 999px;
+  border: 1px solid rgba(148,163,184,.45);
+  background: rgba(255,255,255,.72);
+  color: rgba(15,23,42,.92);
+
   outline: none;
   font-size: 14px;
-  transition: transform .15s ease, background .15s ease, border-color .15s ease;
+  font-weight: 650;
+
+  box-shadow: 0 10px 26px rgba(15,23,42,.08);
+  transition: transform .15s ease, box-shadow .2s ease, border-color .2s ease, background .2s ease;
 }
 
 .input::placeholder{
-  color: rgba(255,255,255,.75);
+  color: rgba(100,116,139,.85);
+}
+
+.input:hover{
+  border-color: rgba(139,92,246,.45);
 }
 
 .input:focus{
-  background: rgba(255,255,255,.20);
-  border-color: rgba(226,180,189,.75);
-  box-shadow: 0 0 0 4px rgba(226,180,189,.18);
+  background: rgba(255,255,255,.88);
+  border-color: rgba(139,92,246,.65);
+  box-shadow: var(--focus), 0 18px 40px rgba(15,23,42,.10);
+  transform: translateY(-1px);
 }
 
-/* Dugmad generalno */
+/* ===== Buttons ===== */
 .btn{
-  appearance: none;
-  border: 1px solid rgba(255,255,255,.35);
-  background: rgba(255,255,255,.14);
-  color: var(--c3);
+  appearance:none;
+  border: 1px solid rgba(148,163,184,.50);
+  background: rgba(255,255,255,.82);
+  color: rgba(15,23,42,.92);
+
   padding: 10px 14px;
-  border-radius: 14px;
-  font-weight: 800;
-  cursor: pointer;
-  transition: transform .15s ease, background .15s ease, border-color .15s ease;
+  border-radius: 999px;
+  font-weight: 850;
+  cursor:pointer;
+
+  box-shadow: 0 10px 26px rgba(15,23,42,.08);
+  transition: transform .15s ease, box-shadow .2s ease, border-color .2s ease, background .2s ease, filter .2s ease;
 }
 
 .btn:hover{
   transform: translateY(-1px);
-  background: rgba(255,255,255,.22);
-  border-color: rgba(226,180,189,.75);
+  box-shadow: 0 16px 36px rgba(15,23,42,.12);
+  border-color: rgba(139,92,246,.35);
 }
-.btn:active{ transform: translateY(0); }
 
-/* Primary dugme (+ Dodaj uslugu) */
+.btn:active{
+  transform: translateY(0);
+  box-shadow: 0 10px 26px rgba(15,23,42,.08);
+}
+
+.btn:focus-visible{
+  outline: none;
+  box-shadow: var(--focus), 0 18px 40px rgba(15,23,42,.12);
+}
+
+/* Primary */
 .btn.primary{
-  background: rgba(124,58,237,.95);
-  border-color: rgba(124,58,237,.95);
-  color: #fff;
+  background: var(--grad);
+  border-color: transparent;
+  color:#fff;
 }
 
 .btn.primary:hover{
-  background: rgba(109,40,217,.95);
-  border-color: rgba(109,40,217,.95);
+  filter: brightness(1.02);
 }
 
-/* Danger dugme (Obriši) */
+/* Danger */
 .btn.danger{
-  background: rgba(155,106,108,.16);
-  border-color: rgba(155,106,108,.30);
-  color: #fff;
+  background: linear-gradient(135deg, rgba(239,68,68,.92), rgba(185,28,28,.92));
+  border-color: transparent;
+  color:#fff;
 }
 
 .btn.danger:hover{
-  background: rgba(155,106,108,.24);
-  border-color: rgba(155,106,108,.55);
+  filter: brightness(1.02);
 }
 
-/* Tabela kao “card” */
+/* ===== Table card ===== */
 .tbl{
   width: 100%;
   margin-top: 16px;
+
   border-collapse: separate;
   border-spacing: 0;
-  background: rgba(255,255,255,.92);
-  border: 1px solid rgba(255,255,255,.55);
+
+  background: rgba(255,255,255,.86);
+  border: 1px solid rgba(148,163,184,.35);
   border-radius: 18px;
   overflow: hidden;
-  box-shadow: 0 18px 45px rgba(0,0,0,.25);
+
+  box-shadow: var(--shadow-lg);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
 
 /* Header */
 .tbl thead th{
-  text-align: left;
+  text-align:left;
   padding: 14px 14px;
   font-size: 12px;
-  letter-spacing: .45px;
+  letter-spacing: .9px;
   text-transform: uppercase;
-  color: var(--c1);
-  background: linear-gradient(180deg, rgba(147,168,172,.35), rgba(147,168,172,.18));
-  border-bottom: 1px solid rgba(66,75,84,.18);
+  font-weight: 900;
+
+  color: rgba(15,23,42,.82);
+  background: linear-gradient(180deg, rgba(255,255,255,.9), rgba(17,24,39,.02));
+  border-bottom: 1px solid rgba(148,163,184,.30);
 }
 
 /* Cells */
 .tbl tbody td{
   padding: 14px 14px;
-  color: #2e343a;
-  border-bottom: 1px solid rgba(66,75,84,.10);
+  color: rgba(15,23,42,.92);
+  border-bottom: 1px solid rgba(148,163,184,.22);
   vertical-align: middle;
 }
 
-/* Hover red */
-.tbl tbody tr:hover td{
-  background: rgba(226,180,189,.16);
+.tbl tbody tr:last-child td{
+  border-bottom: none;
 }
 
-/* Akcije kolona poravnanje */
+/* Row hover */
+.tbl tbody tr:hover td{
+  background: rgba(139,92,246,.06);
+}
+
+/* Actions column */
 .right{
-  text-align: right;
+  text-align:right;
   white-space: nowrap;
 }
 
-/* Dugmad u tabeli (da budu malo manja, kao kod klijenata) */
+/* Buttons inside table (compact) */
 .tbl tbody td .btn{
   padding: 8px 12px;
-  border-radius: 12px;
+  border-radius: 999px;
   font-weight: 900;
-  border: 1px solid rgba(66,75,84,.18);
-  background: rgba(226,180,189,.22);
-  color: #2f363d;
+
+  border: 1px solid rgba(148,163,184,.45);
+  background: rgba(255,255,255,.86);
+  color: rgba(15,23,42,.92);
+
+  box-shadow: 0 10px 22px rgba(15,23,42,.08);
 }
 
 .tbl tbody td .btn:hover{
-  border-color: rgba(155,106,108,.45);
-  background: rgba(226,180,189,.35);
+  border-color: rgba(139,92,246,.35);
+  box-shadow: 0 16px 32px rgba(15,23,42,.12);
   transform: translateY(-1px);
 }
 
@@ -186,25 +219,18 @@ p, .muted{
   transform: translateY(0);
 }
 
-/* Uredi (default) */
-.tbl tbody td .btn:not(.danger){
-  background: rgba(226,180,189,.22);
-  color: #2f363d;
-}
-
-/* Obriši u tabeli */
+/* Danger inside table */
 .tbl tbody td .btn.danger{
-  background: rgba(155,106,108,.16);
-  border-color: rgba(155,106,108,.30);
-  color: #2f363d;
+  background: linear-gradient(135deg, rgba(239,68,68,.92), rgba(185,28,28,.92));
+  border-color: transparent;
+  color:#fff;
 }
 
 .tbl tbody td .btn.danger:hover{
-  background: rgba(155,106,108,.24);
-  border-color: rgba(155,106,108,.55);
+  filter: brightness(1.02);
 }
 
-/* Responsive */
+/* ===== Responsive ===== */
 @media (max-width: 900px){
   .topbar{
     flex-direction: column;
@@ -222,7 +248,7 @@ p, .muted{
   }
 
   .tbl{
-    display: block;
+    display:block;
     overflow-x: auto;
   }
 

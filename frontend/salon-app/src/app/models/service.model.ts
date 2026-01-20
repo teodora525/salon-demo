@@ -4,4 +4,6 @@ export interface SalonService {
   name: string;
   duration: number;
   price: number;
+  active?: boolean;
+
 }

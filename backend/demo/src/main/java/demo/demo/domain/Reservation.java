@@ -51,6 +51,9 @@ public class Reservation {
     @Column(nullable = false)
     private boolean smsReminderSent = false;
 
+    @Column(nullable = false)
+    private boolean paid = false;
+
     public Reservation(Long id, Client client, Employee employee, Service service, LocalDateTime startTime, LocalDateTime endTime, ReservationStatus status, String note, boolean smsReminderSent) {
         this.id = id;
         this.client = client;
