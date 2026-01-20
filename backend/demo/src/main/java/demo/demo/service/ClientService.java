@@ -16,16 +16,27 @@ public class ClientService {
     }
 
     public List<Client> findAll() {
-        return repo.findAll();
+        return repo.findAllByActiveTrue();
     }
 
+    // ne moze da se uredjuje neaktivan klijent
     public Client findById(Long id) {
+        Client c = repo.findById(id)
+                .orElseThrow(() -> new RuntimeException("Client not found: " + id));
+
+        if (!c.isActive()) {
+            throw new RuntimeException("Client is deactivated: " + id);
+        }
+        return c;
+    }
+
+    // read neaktivnih klijenata
+    public Client findAnyById(Long id) {
         return repo.findById(id)
                 .orElseThrow(() -> new RuntimeException("Client not found: " + id));
     }
 
     public Client create(Client client) {
-        // opciono: zaštita od duplikata po telefonu
         if (client.getPhoneNumber() != null && repo.existsByPhoneNumber(client.getPhoneNumber())) {
             throw new RuntimeException("Client with this phone number already exists.");
         }
@@ -45,7 +56,10 @@ public class ClientService {
         return repo.save(existing);
     }
 
+    // deaktivacija
     public void delete(Long id) {
-        repo.deleteById(id);
+        Client c = findById(id);
+        c.setActive(false);
+        repo.save(c);
     }
 }

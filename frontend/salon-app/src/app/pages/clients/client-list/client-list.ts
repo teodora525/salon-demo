@@ -6,7 +6,7 @@ import { ClientsService } from '../../../services/client.service';
 @Component({
   selector: 'app-client-list',
   templateUrl: './client-list.html',
-  standalone: false
+  standalone: false,
 })
 export class ClientListComponent implements OnInit {
 
@@ -52,11 +52,14 @@ export class ClientListComponent implements OnInit {
 
   remove(id?: number) {
     if (!id) return;
-    if (!confirm('Obrisati klijenta?')) return;
+    if (!confirm('Deaktivirati klijenta?')) return;
 
     this.service.delete(id).subscribe({
-      next: () => this.load(),
-      error: () => alert('Ne mogu da obrišem klijenta')
+      next: () => {
+        this.clients = this.clients.filter(c => c.id !== id);
+        this.applyFilters();
+      },
+      error: () => alert('Ne mogu da deaktiviram klijenta')
     });
   }
 
