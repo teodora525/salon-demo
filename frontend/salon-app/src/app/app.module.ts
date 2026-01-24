@@ -20,6 +20,7 @@ import {Settings} from './pages/settings/settings';
 import {ShiftSettings} from './pages/settings/shift-settings/shift-settings';
 import {ShiftCalendar} from './pages/settings/shift-calendar/shift-calendar';
 import {SalonWorkingTimeComponent} from './pages/settings/salon-working-time/salon-working-time';
+import { ClientHistoryModalComponent } from './pages/clients/client-history-modal/client-history-modal';
 
 
 @NgModule({
@@ -37,7 +38,8 @@ import {SalonWorkingTimeComponent} from './pages/settings/salon-working-time/sal
     Settings,
     ShiftSettings,
     ShiftCalendar,
-    SalonWorkingTimeComponent
+    SalonWorkingTimeComponent,
+    ClientHistoryModalComponent
 
   ],
   imports: [

@@ -1,0 +1,75 @@
+<div class="modal-backdrop" *ngIf="open" (click)="onBackdrop($event)">
+  <div class="modal" (click)="stop($event)">
+    <div class="head">
+      <div>
+        <h2 class="title">
+          Kartica klijenta:
+          <span class="muted">{{ client?.name }} {{ client?.lastName }}</span>
+        </h2>
+        <div class="sub">
+          <span>☎ {{ client?.phoneNumber || '—' }}</span>
+          <span class="dot">•</span>
+          <span>{{ client?.note || '' }}</span>
+        </div>
+      </div>
+
+      <button class="x" type="button" (click)="close.emit()">✕</button>
+    </div>
+
+    <!-- FILTER: samo tip (opciono) -->
+    <div class="filters">
+      <div class="field">
+        <label>Tip</label>
+        <select [(ngModel)]="type" (change)="load()">
+          <option value="ALL">Sve</option>
+          <option value="SERVICE">Usluge</option>
+          <option value="PRODUCT">Proizvodi</option>
+        </select>
+      </div>
+
+    <div class="body">
+      <div *ngIf="loading">Učitavanje...</div>
+      <div *ngIf="error" class="err">{{ error }}</div>
+
+      <table class="t" *ngIf="!loading">
+        <thead>
+          <tr>
+            <th>Datum</th>
+            <th>Tip</th>
+            <th>Naziv</th>
+            <th>Kol</th>
+            <th>Cena</th>
+            <th>Ukupno</th>
+            <th>Frizer</th>
+            <th>Status</th>
+            <th>Plaćeno</th>
+            <th>Način</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          <tr *ngFor="let it of items">
+            <td>{{ it.date | date:'dd.MM.yyyy HH:mm' }}</td>
+            <td>
+              <span class="pill" [class.p2]="it.type==='PRODUCT'">
+                {{ it.type === 'SERVICE' ? 'Usluga' : 'Proizvod' }}
+              </span>
+            </td>
+            <td class="name">{{ it.name }}</td>
+            <td>{{ it.quantity ?? '—' }}</td>
+            <td>{{ fmtMoney(it.unitPrice ?? null) }}</td>
+            <td>{{ fmtMoney(it.lineTotal ?? null) }}</td>
+            <td>{{ fullEmployee(it) }}</td>
+            <td><span [class]="badgeClassStatus(it.status)">{{ it.status }}</span></td>
+            <td><span [class]="badgeClassPaid(it.paid)">{{ it.paid ? 'DA' : 'NE' }}</span></td>
+            <td>{{ it.paymentMethod || '—' }}</td>
+          </tr>
+
+          <tr *ngIf="items.length === 0 && !loading">
+            <td colspan="10" class="empty">Nema stavki.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
