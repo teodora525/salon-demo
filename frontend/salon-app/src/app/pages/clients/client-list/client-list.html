@@ -28,7 +28,6 @@
           style="min-width: 160px;"
         >
           <option value="ALL">Svi</option>
-
           <!-- genders dolazi iz TS: this.genders = this.service.getGender(); -->
           <option *ngFor="let g of genders" [value]="g">
             {{ g }}
@@ -63,7 +62,12 @@
         </thead>
 
         <tbody>
-        <tr *ngFor="let c of filteredClients">
+        <tr
+          *ngFor="let c of filteredClients"
+          class="clickable-row"
+          (click)="openHistory(c)"
+          title="Klikni za karticu klijenta"
+        >
           <td><b>{{ c.name }}</b></td>
           <td>{{ c.lastName }}</td>
 
@@ -76,7 +80,7 @@
           <td class="muted">{{ c.note || '-' }}</td>
 
           <td>
-            <div class="actions">
+            <div class="actions" (click)="$event.stopPropagation()">
               <button class="btn" (click)="edit(c.id)">Uredi</button>
               <button class="btn btn-danger" (click)="remove(c.id)">Deaktiviraj</button>
             </div>
@@ -94,4 +98,12 @@
 
     </div>
   </div>
+
+<app-client-history-modal
+  *ngIf="selectedClient"
+  [open]="historyOpen"
+  [client]="selectedClient"
+  (close)="closeHistory()">
+</app-client-history-modal>
+
 </div>

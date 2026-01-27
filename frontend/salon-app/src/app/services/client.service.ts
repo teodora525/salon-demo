@@ -1,8 +1,9 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import {Client, Gender} from '../models/client.model';
 import {EmployeeRole} from '../models/employee.model';
+import { ClientHistoryItemDto } from '../models/client-history-item.model';
 
 @Injectable({
   providedIn: 'root'
@@ -39,4 +40,12 @@ export class ClientsService {
       Gender.ZENSKI,
     ];
   }
+
+  getClientHistory(clientId: number, type: 'ALL' | 'SERVICE' | 'PRODUCT' = 'ALL') {
+    return this.http.get<ClientHistoryItemDto[]>(
+      `${this.baseUrl}/${clientId}/history`,
+      { params: { type } }
+    );
+}
+
 }
