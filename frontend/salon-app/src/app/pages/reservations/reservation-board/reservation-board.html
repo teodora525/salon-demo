@@ -51,13 +51,38 @@
             </button>
           </div>
 
-          <select class="select" *ngIf="clientMode==='EXISTING'" [(ngModel)]="clientId">
-            <option [ngValue]="undefined">Izaberi...</option>
-            <option *ngFor="let c of clients" [ngValue]="c.id">
-              {{ c.name }} {{ c.lastName }} ({{ c.phoneNumber }})
-            </option>
-          </select>
+          <!-- ✅ SEARCH EXISTING CLIENT -->
+          <div class="client-ac" *ngIf="clientMode==='EXISTING'">
+            <input
+              class="select"
+              type="text"
+              placeholder="Kucaj ime / prezime / telefon..."
+              [(ngModel)]="clientQuery"
+              (input)="onClientQueryChange()"
+              (focus)="onClientFocus()"
+              (blur)="onClientBlur()"
+            />
 
+            <div class="ac-panel" *ngIf="showClientDropdown && filteredClients.length">
+              <button
+                type="button"
+                class="ac-item"
+                *ngFor="let c of filteredClients"
+                (mousedown)="pickClient(c)"
+              >
+                <div class="ac-name">{{ c.name }} {{ c.lastName }}</div>
+                <div class="ac-sub">{{ c.phoneNumber }}</div>
+              </button>
+            </div>
+
+            <div class="picked" *ngIf="clientId">
+              Izabrano:
+              <b>{{ selectedClientLabel() }}</b>
+              <button type="button" class="link" (click)="clearClient()">Promeni</button>
+            </div>
+          </div>
+
+          <!-- NEW CLIENT -->
           <div class="new-client" *ngIf="clientMode==='NEW'">
             <input class="select" [(ngModel)]="newClient.name" placeholder="Ime" />
             <input class="select" [(ngModel)]="newClient.lastName" placeholder="Prezime" />
@@ -71,12 +96,39 @@
           </div>
         </div>
 
+        <!-- ✅ SEARCH SERVICE (SINGLE) -->
         <div class="field">
           <label>Usluga</label>
-          <select class="select" [value]="serviceId" (change)="onServiceChange(($any($event.target)).value)">
-            <option value="">Izaberi...</option>
-            <option *ngFor="let s of services" [value]="s.id">{{ s.name }} ({{ s.duration }} min)</option>
-          </select>
+
+          <div class="service-ac">
+            <input
+              class="select"
+              type="text"
+              placeholder="Kucaj naziv usluge..."
+              [(ngModel)]="serviceQuery"
+              (input)="onServiceQueryChange()"
+              (focus)="showServiceDropdown = true"
+              (blur)="onServiceBlur()"
+            />
+
+            <div class="ac-panel" *ngIf="showServiceDropdown && filteredServices.length">
+              <button
+                type="button"
+                class="ac-item"
+                *ngFor="let s of filteredServices"
+                (mousedown)="pickService(s)"
+              >
+                <div class="ac-name">{{ s.name }}</div>
+                <div class="ac-sub">{{ s.duration }} min — {{ s.price }}</div>
+              </button>
+            </div>
+
+            <div class="picked" *ngIf="serviceId">
+              Izabrano:
+              <b>{{ selectedServiceLabel() }}</b>
+              <button type="button" class="link" (click)="clearService()">Promeni</button>
+            </div>
+          </div>
         </div>
 
         <div class="field">
@@ -213,7 +265,7 @@
          [style.grid-template-columns]="'90px repeat(' + employees.length + ', minmax(180px, 1fr))'">
       <div class="cell head">Vreme</div>
 
-      <!-- sivo samo ako je CE0 DAN OFF -->
+      <!-- sivo samo ako je CEO DAN OFF -->
       <div class="cell head"
            *ngFor="let e of employees"
            [class.off]="isEmployeeOff(e)">

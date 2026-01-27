@@ -83,6 +83,16 @@ export class ReservationBoard implements OnInit, OnDestroy {
 
   genders = Object.values(Gender);
 
+  /* ✅ SEARCH: CLIENT */
+  clientQuery = '';
+  filteredClients: Client[] = [];
+  showClientDropdown = false;
+
+  /* ✅ SEARCH: SERVICE (single) */
+  serviceQuery = '';
+  filteredServices: SalonService[] = [];
+  showServiceDropdown = false;
+
   /* ===== PAYMENT MODAL ===== */
   paymentOpen = false;
   paymentReservation?: ReservationDto;
@@ -157,12 +167,29 @@ export class ReservationBoard implements OnInit, OnDestroy {
   loadAll() {
     this.loading = true;
 
+    // this.salonHoursApi.getForDate(this.date).subscribe({
+    //   next: (h) => {
+    //     this.hours = h;
+    //
+    //     const st = this.salonStart();
+    //     const en = this.salonEnd();
+    //
+    //     this.slots = (h.open && st && en) ? this.buildSlots(st, en, this.slotMinutes) : [];
+    //     this.loadDeps();
+    //     this.updateNowLine();
+    //   },
+    //   error: () => (this.loading = false)
+    // });
+
     this.salonHoursApi.getForDate(this.date).subscribe({
       next: (h) => {
+        console.log('HOURS for', this.date, h);
         this.hours = h;
 
         const st = this.salonStart();
         const en = this.salonEnd();
+
+        console.log('GRID RANGE', st, '->', en);
 
         this.slots = (h.open && st && en) ? this.buildSlots(st, en, this.slotMinutes) : [];
         this.loadDeps();
@@ -170,6 +197,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
       },
       error: () => (this.loading = false)
     });
+
   }
 
   private loadDeps() {
@@ -237,6 +265,15 @@ export class ReservationBoard implements OnInit, OnDestroy {
     this.note = '';
     this.clientMode = 'EXISTING';
     this.newClient = { name: '', lastName: '', phoneNumber: '', gender: undefined };
+
+    // ✅ reset search state
+    this.clientQuery = '';
+    this.filteredClients = [];
+    this.showClientDropdown = false;
+
+    this.serviceQuery = '';
+    this.filteredServices = [];
+    this.showServiceDropdown = false;
   }
 
   openEdit(b: Block) {
@@ -257,6 +294,15 @@ export class ReservationBoard implements OnInit, OnDestroy {
     this.clientMode = 'EXISTING';
     this.currentReservation = b.reservation;
     this.editStatus = b.reservation.status ?? 'SCHEDULED';
+
+    // ✅ sync search labels
+    this.clientQuery = this.selectedClientLabel();
+    this.filteredClients = [];
+    this.showClientDropdown = false;
+
+    this.serviceQuery = this.selectedServiceLabel();
+    this.filteredServices = [];
+    this.showServiceDropdown = false;
   }
 
   closeForm() {
@@ -270,6 +316,15 @@ export class ReservationBoard implements OnInit, OnDestroy {
     this.durationMin = 15;
     this.note = '';
     this.currentReservation = undefined;
+
+    // ✅ reset search state
+    this.clientQuery = '';
+    this.filteredClients = [];
+    this.showClientDropdown = false;
+
+    this.serviceQuery = '';
+    this.filteredServices = [];
+    this.showServiceDropdown = false;
   }
 
   setClientMode(mode: 'EXISTING' | 'NEW') {
@@ -278,7 +333,115 @@ export class ReservationBoard implements OnInit, OnDestroy {
       this.newClient = { name: '', lastName: '', phoneNumber: '', gender: undefined };
     } else {
       this.clientId = undefined;
+
+      // ✅ clear picked existing
+      this.clientQuery = '';
+      this.filteredClients = [];
+      this.showClientDropdown = false;
     }
+  }
+
+  /* ========================= ✅ CLIENT SEARCH ========================= */
+
+  onClientQueryChange() {
+    const q = (this.clientQuery || '').trim().toLowerCase();
+
+    if (!q) {
+      this.filteredClients = (this.clients ?? []).slice(0, 10);
+      this.showClientDropdown = true;
+      return;
+    }
+
+    this.filteredClients = (this.clients ?? [])
+      .filter(c => {
+        const text = `${c.name} ${c.lastName} ${c.phoneNumber ?? ''}`.toLowerCase();
+        return text.includes(q);
+      })
+      .slice(0, 10);
+
+    this.showClientDropdown = true;
+  }
+
+  onClientFocus() {
+    this.showClientDropdown = true;
+    this.onClientQueryChange();
+  }
+
+  onClientBlur() {
+    setTimeout(() => (this.showClientDropdown = false), 120);
+  }
+
+  pickClient(c: Client) {
+    this.clientId = c.id!;
+    this.clientQuery = `${c.name} ${c.lastName} (${c.phoneNumber ?? ''})`;
+    this.showClientDropdown = false;
+    this.filteredClients = [];
+  }
+
+  clearClient() {
+    this.clientId = undefined;
+    this.clientQuery = '';
+    this.filteredClients = [];
+    this.showClientDropdown = false;
+  }
+
+  selectedClientLabel(): string {
+    if (!this.clientId) return '';
+    const c = this.clients.find(x => x.id === this.clientId);
+    if (!c) return '';
+    return `${c.name} ${c.lastName} (${c.phoneNumber ?? ''})`;
+  }
+
+  /* ========================= ✅ SERVICE SEARCH (single) ========================= */
+
+  onServiceQueryChange() {
+    const q = (this.serviceQuery || '').trim().toLowerCase();
+
+    this.filteredServices = (this.services ?? [])
+      .filter(s => {
+        if (!q) return true;
+        const text = `${s.name} ${s.duration} ${s.price}`.toLowerCase();
+        return text.includes(q);
+      })
+      .slice(0, 10);
+
+    this.showServiceDropdown = true;
+  }
+
+  onServiceBlur() {
+    setTimeout(() => (this.showServiceDropdown = false), 120);
+  }
+
+  pickService(s: SalonService) {
+    this.serviceId = s.id;
+
+    // label u inputu
+    this.serviceQuery = `${s.name} (${s.duration} min)`;
+
+    // isto ponašanje kao stari select
+    const dur = this.snapToStep(s.duration ?? 15, 15);
+    this.durationMin = dur;
+    this.endIso = this.addMinutes(this.startIso, dur);
+
+    this.showServiceDropdown = false;
+    this.filteredServices = [];
+  }
+
+  clearService() {
+    this.serviceId = undefined;
+    this.serviceQuery = '';
+    this.filteredServices = [];
+    this.showServiceDropdown = false;
+
+    this.durationMin = 15;
+    if (this.startIso) this.endIso = this.addMinutes(this.startIso, 15);
+  }
+
+  selectedServiceLabel(): string {
+    if (!this.serviceId) return '';
+    const s = this.services.find(x => x.id === this.serviceId);
+    if (!s) return '';
+    return `${s.name} (${s.duration} min)`;
   }
 
   /* ========================= SERVICE / DURATION ========================= */
@@ -366,6 +529,10 @@ export class ReservationBoard implements OnInit, OnDestroy {
         if (!id) return alert('Klijent kreiran, ali nema id.');
         this.clientMode = 'EXISTING';
         this.clientId = id;
+
+        // ✅ set label
+        this.clientQuery = this.selectedClientLabel();
+
         doSave(id);
       },
       error: (err) => alert(err?.error?.message ?? 'Greška pri kreiranju klijenta')
