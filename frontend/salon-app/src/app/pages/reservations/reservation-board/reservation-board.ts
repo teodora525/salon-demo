@@ -167,12 +167,29 @@ export class ReservationBoard implements OnInit, OnDestroy {
   loadAll() {
     this.loading = true;
 
+    // this.salonHoursApi.getForDate(this.date).subscribe({
+    //   next: (h) => {
+    //     this.hours = h;
+    //
+    //     const st = this.salonStart();
+    //     const en = this.salonEnd();
+    //
+    //     this.slots = (h.open && st && en) ? this.buildSlots(st, en, this.slotMinutes) : [];
+    //     this.loadDeps();
+    //     this.updateNowLine();
+    //   },
+    //   error: () => (this.loading = false)
+    // });
+
     this.salonHoursApi.getForDate(this.date).subscribe({
       next: (h) => {
+        console.log('HOURS for', this.date, h);
         this.hours = h;
 
         const st = this.salonStart();
         const en = this.salonEnd();
+
+        console.log('GRID RANGE', st, '->', en);
 
         this.slots = (h.open && st && en) ? this.buildSlots(st, en, this.slotMinutes) : [];
         this.loadDeps();
@@ -180,6 +197,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
       },
       error: () => (this.loading = false)
     });
+
   }
 
   private loadDeps() {
