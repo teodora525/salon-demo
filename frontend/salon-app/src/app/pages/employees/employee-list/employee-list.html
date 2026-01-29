@@ -1,0 +1,79 @@
+<div class="container">
+  <div class="header">
+    <div>
+      <div class="title">Zaposleni</div>
+      <div class="subtitle">Pregled, pretraga i filtriranje zaposlenih</div>
+    </div>
+
+    <button class="btn btn-primary" (click)="add()">+ Dodaj zaposlenog</button>
+  </div>
+
+  <div class="card">
+    <div class="card-body">
+
+      <div class="toolbar">
+        <div class="search">
+          <input
+            class="input"
+            [value]="q"
+            (input)="onSearchChange(($any($event.target)).value)"
+            placeholder="Pretraga: ime, prezime ili telefon..."
+          />
+        </div>
+
+        <div class="search" style="flex: 0; min-width: 220px;">
+          <select
+            class="input"
+            [value]="roleFilter"
+            (change)="onRoleChange(($any($event.target)).value)"
+          >
+            <option value="ALL">Sve uloge</option>
+            <option *ngFor="let r of roles" [value]="r">{{ r }}</option>
+          </select>
+        </div>
+
+        <button class="btn btn-ghost" type="button" (click)="clearFilters()">
+          Reset
+        </button>
+      </div>
+
+      <p *ngIf="loading" class="muted">Učitavanje...</p>
+
+      <table *ngIf="!loading && filteredEmployees.length > 0" class="table">
+        <thead>
+        <tr>
+          <th>Ime</th>
+          <th>Prezime</th>
+          <th>Uloga</th>
+          <th>Telefon</th>
+          <th>Slava</th>
+          <th>Godišnji</th>
+          <th>Akcije</th>
+        </tr>
+        </thead>
+
+        <tbody>
+        <tr *ngFor="let e of filteredEmployees">
+          <td>{{ e.name }}</td>
+          <td>{{ e.lastName }}</td>
+          <td><span class="badge">{{ e.role }}</span></td>
+          <td>{{ e.phoneNumber }}</td>
+          <td>{{ e.slava || '-' }}</td>
+          <td>{{ e.vacation || '-' }}</td>
+          <td>
+            <div class="actions">
+              <button class="btn" (click)="edit(e.id!)">Uredi</button>
+              <button class="btn btn-danger" (click)="remove(e.id!)">Deaktiviraj</button>
+            </div>
+          </td>
+        </tr>
+        </tbody>
+      </table>
+
+      <p *ngIf="!loading && filteredEmployees.length === 0" class="muted">
+        Nema rezultata za zadate filtere.
+      </p>
+
+    </div>
+  </div>
+</div>

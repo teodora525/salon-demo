@@ -1,0 +1,51 @@
+<div class="page">
+  <div class="topbar">
+    <h2>Usluge</h2>
+
+    <div class="actions">
+      <input
+        class="input"
+        [value]="q"
+        (input)="onSearchChange(($any($event.target)).value)"
+        placeholder="Pretraga: šifra ili naziv..."
+      />
+
+
+      <button class="btn primary" (click)="goAdd()">
+        + Dodaj uslugu
+      </button>
+    </div>
+  </div>
+
+  <div *ngIf="loading">Učitavanje...</div>
+
+  <table class="tbl" *ngIf="!loading">
+    <thead>
+    <tr>
+      <th>Šifra</th>
+      <th>Naziv</th>
+      <th>Trajanje (min)</th>
+      <th>Cena</th>
+      <th class="right">Akcije</th>
+    </tr>
+    </thead>
+
+    <tbody>
+    <tr *ngFor="let s of filtered">
+      <td>{{ s.code }}</td>
+      <td>{{ s.name }}</td>
+      <td>{{ s.duration }}</td>
+      <td>{{ s.price | number:'1.0-2' }}</td>
+
+      <td class="right">
+        <button class="btn" (click)="goEdit(s)">Uredi</button>
+        <button class="btn danger" (click)="remove(s)">Deaktiviraj</button>
+      </td>
+    </tr>
+
+    <tr *ngIf="filtered.length === 0">
+      <td colspan="5">Nema rezultata.</td>
+    </tr>
+    </tbody>
+  </table>
+</div>

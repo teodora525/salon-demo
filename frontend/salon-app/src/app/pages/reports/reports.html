@@ -1,0 +1,260 @@
+
+<!-- LOCK MODAL -->
+<div class="modal-backdrop" *ngIf="locked">
+  <div class="modal">
+    <h3>Izveštaji su zaključani</h3>
+    <p>Unesi šifru vlasnika da bi video izveštaje.</p>
+
+    <input
+      class="input"
+      type="password"
+      placeholder="Šifra"
+      [(ngModel)]="passwordInput"
+      (keydown.enter)="unlock()"
+      autofocus
+    />
+
+    <div class="err" *ngIf="passwordError">{{ passwordError }}</div>
+
+    <div class="row">
+      <button class="btn primary" (click)="unlock()">Otključaj</button>
+    </div>
+  </div>
+</div>
+
+<!-- OSTATK STRANICE (izveštaji) -->
+<div *ngIf="!locked">
+  <!-- tvoj postojeći UI za izveštaje -->
+
+
+
+<div class="page">
+  <div class="topbar">
+    <div>
+      <h2>Izveštaji</h2>
+      <p class="sub">Odaberi period i sistem će učitati sve izveštaje.</p>
+    </div>
+
+    <div class="filters">
+      <label>
+        <span>Od</span>
+        <input class="input" type="date" [(ngModel)]="from" />
+      </label>
+
+      <label>
+        <span>Do</span>
+        <input class="input" type="date" [(ngModel)]="to" />
+      </label>
+      <button class="btn" (click)="printPdf()" [disabled]="loading || !kpi">PDF / Štampa</button>
+      <button class="btn" (click)="load()" [disabled]="loading">Učitaj</button>
+    </div>
+  </div>
+
+  <div class="alert error" *ngIf="error">{{ error }}</div>
+  <div class="alert info" *ngIf="loading">Učitavanje...</div>
+
+  <!-- KPI -->
+  <div class="kpi" *ngIf="kpi">
+    <div class="kpi-card">
+      <div class="kpi-label">Ukupan prihod</div>
+      <div class="kpi-value">{{ money(kpi.totalRevenue) }}</div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-label">Broj računa</div>
+      <div class="kpi-value">{{ kpi.invoiceCount }}</div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-label">Prosečan račun</div>
+      <div class="kpi-value">{{ money(kpi.avgInvoice) }}</div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-label">Top usluga</div>
+      <div class="kpi-value">{{ kpi.topServiceName }}</div>
+      <div class="kpi-sub">{{ money(kpi.topServiceRevenue) }}</div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-label">Top zaposleni</div>
+      <div class="kpi-value">{{ kpi.topEmployeeName }}</div>
+      <div class="kpi-sub">{{ money(kpi.topEmployeeRevenue) }}</div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-label">Keš / Kartica</div>
+      <div class="kpi-sub">Keš: {{ money(kpi.cashRevenue) }} ({{ kpi.cashCount }})</div>
+      <div class="kpi-sub">Kartica: {{ money(kpi.cardRevenue) }} ({{ kpi.cardCount }})</div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- 1) Promet po danu -->
+    <div class="card">
+      <div class="card-head">
+        <h3>Promet po danu</h3>
+        <div class="hint">COMPLETED rezervacije</div>
+      </div>
+
+      <div class="chart-wrap" *ngIf="daily.length">
+        <canvas
+          baseChart
+          [data]="dailyChartData"
+          [options]="dailyChartOptions"
+          [attr.data-key]="chartKey"
+          chartType="line">
+        </canvas>
+      </div>
+
+      <table class="tbl" *ngIf="daily.length; else empty1">
+        <thead>
+        <tr><th>Datum</th><th class="r">Ukupno</th></tr>
+        </thead>
+        <tbody>
+        <tr *ngFor="let x of daily">
+          <td>{{ x.date }}</td>
+          <td class="r">{{ money(x.total) }}</td>
+        </tr>
+        </tbody>
+      </table>
+      <ng-template #empty1><div class="empty">Nema podataka.</div></ng-template>
+    </div>
+
+    <!-- 2) Rezervacije po zaposlenom -->
+    <div class="card">
+      <div class="card-head">
+        <h3>Rezervacije po zaposlenom</h3>
+      </div>
+
+      <div class="chart-wrap" *ngIf="byEmployee.length">
+        <canvas
+          baseChart
+          [data]="employeeChartData"
+          [options]="employeeChartOptions"
+          [attr.data-key]="chartKey"
+          chartType="bar">
+        </canvas>
+      </div>
+
+      <table class="tbl" *ngIf="byEmployee.length; else empty2">
+        <thead>
+        <tr><th>Zaposleni</th><th class="r">Broj</th></tr>
+        </thead>
+        <tbody>
+        <tr *ngFor="let x of byEmployee">
+          <td>{{ x.employeeName }}</td>
+          <td class="r">{{ x.count }}</td>
+        </tr>
+        </tbody>
+      </table>
+      <ng-template #empty2><div class="empty">Nema podataka.</div></ng-template>
+    </div>
+
+    <!-- 3) Prihod po usluzi -->
+    <div class="card">
+      <div class="card-head">
+        <h3>Top usluge po prihodu</h3>
+        <div class="hint">Top 7</div>
+      </div>
+
+      <div class="chart-wrap" *ngIf="byService.length">
+        <canvas
+          baseChart
+          [data]="serviceChartData"
+          [options]="serviceChartOptions"
+          [attr.data-key]="chartKey"
+          chartType="bar">
+        </canvas>
+      </div>
+
+      <table class="tbl" *ngIf="byService.length; else empty3">
+        <thead>
+        <tr><th>Usluga</th><th class="r">Ukupno</th></tr>
+        </thead>
+        <tbody>
+        <tr *ngFor="let x of byService">
+          <td>{{ x.serviceName }}</td>
+          <td class="r">{{ money(x.totalRevenue) }}</td>
+        </tr>
+        </tbody>
+      </table>
+      <ng-template #empty3><div class="empty">Nema podataka.</div></ng-template>
+    </div>
+
+    <!-- 4) Mesečni promet -->
+    <div class="card">
+      <div class="card-head">
+        <h3>Mesečni promet</h3>
+      </div>
+
+      <table class="tbl" *ngIf="monthly.length; else empty4">
+        <thead>
+        <tr><th>Mesec</th><th class="r">Ukupno</th></tr>
+        </thead>
+        <tbody>
+        <tr *ngFor="let x of monthly">
+          <td>{{ monthLabel(x.year, x.month) }}</td>
+          <td class="r">{{ money(x.total) }}</td>
+        </tr>
+        </tbody>
+      </table>
+      <ng-template #empty4><div class="empty">Nema podataka.</div></ng-template>
+    </div>
+
+    <!-- 5) Učinak zaposlenih -->
+    <div class="card">
+      <div class="card-head">
+        <h3>Učinak zaposlenih</h3>
+        <div class="hint">Usluge + prihod</div>
+      </div>
+
+      <table class="tbl" *ngIf="performance.length; else empty5">
+        <thead>
+        <tr><th>Zaposleni</th><th class="r">Usluga</th><th class="r">Ukupno</th></tr>
+        </thead>
+        <tbody>
+        <tr *ngFor="let x of performance">
+          <td>{{ x.employeeName }}</td>
+          <td class="r">{{ x.serviceCount }}</td>
+          <td class="r">{{ money(x.revenue) }}</td>
+        </tr>
+        </tbody>
+      </table>
+      <ng-template #empty5><div class="empty">Nema podataka.</div></ng-template>
+    </div>
+
+    <!-- 6) Keš vs Kartica -->
+    <div class="card">
+      <div class="card-head">
+        <h3>Načini plaćanja</h3>
+        <div class="hint">Keš vs kartica</div>
+      </div>
+
+      <div class="chart-wrap doughnut" *ngIf="payments.length || kpi">
+        <canvas
+          baseChart
+          [data]="paymentChartData"
+          [options]="paymentChartOptions"
+          [attr.data-key]="chartKey"
+          chartType="doughnut">
+        </canvas>
+      </div>
+
+      <table class="tbl" *ngIf="payments.length; else empty6">
+        <thead>
+        <tr><th>Metod</th><th class="r">Broj</th><th class="r">Ukupno</th></tr>
+        </thead>
+        <tbody>
+        <tr *ngFor="let x of payments">
+          <td>{{ x.method }}</td>
+          <td class="r">{{ x.count }}</td>
+          <td class="r">{{ money(x.total) }}</td>
+        </tr>
+        </tbody>
+      </table>
+      <ng-template #empty6><div class="empty">Nema podataka.</div></ng-template>
+    </div>
+  </div>
+</div>
+</div>

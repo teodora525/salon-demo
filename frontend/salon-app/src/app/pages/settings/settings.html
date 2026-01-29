@@ -1,0 +1,39 @@
+<div class="tabs">
+  <button
+    [class.active]="activeTab === 'SMENE'"
+    (click)="activeTab = 'SMENE'">
+    Smene
+  </button>
+
+  <button
+    [class.active]="activeTab === 'RADNO_VREME'"
+    (click)="activeTab = 'RADNO_VREME'">
+    Radno vreme
+  </button>
+
+  <button
+    [class.active]="activeTab === 'SMS'"
+    (click)="activeTab = 'SMS'">
+    SMS
+  </button>
+</div>
+
+<!-- TAB CONTENT -->
+<div class="tab-content">
+
+  <!-- SMENE -->
+  <div *ngIf="activeTab === 'SMENE'">
+    <app-shift-calendar></app-shift-calendar>
+  </div>
+
+  <!-- RADNO VREME -->
+  <div *ngIf="activeTab === 'RADNO_VREME'">
+    <app-salon-working-time></app-salon-working-time>
+  </div>
+
+  <!-- SMS -->
+  <div *ngIf="activeTab === 'SMS'">
+    <p class="muted">SMS podešavanja (uskoro)</p>
+  </div>
+
+</div>

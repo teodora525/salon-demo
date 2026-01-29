@@ -1,0 +1,172 @@
+/* ===== Background like other pages (match global theme) ===== */
+:host{
+  display:block;
+  min-height: calc(100vh - 64px);
+  padding: 28px 16px;
+
+  background:
+    radial-gradient(1200px 700px at 15% -10%, rgba(139,92,246,.22), transparent 55%),
+    radial-gradient(900px 600px at 90% 10%, rgba(236,72,153,.16), transparent 55%),
+    radial-gradient(900px 650px at 45% 110%, rgba(16,185,129,.12), transparent 55%),
+    linear-gradient(180deg, var(--bg), var(--bg2));
+}
+
+.page{
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+/* title */
+h2{
+  margin: 0 0 14px;
+  font-size: 28px;
+  font-weight: 900;
+  letter-spacing: -.3px;
+  line-height: 1.15;
+
+  background: linear-gradient(135deg, var(--brand), var(--accent));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ===== Form card ===== */
+.card{
+  background: rgba(255,255,255,.82);
+  border: 1px solid rgba(148,163,184,.35);
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: var(--shadow-lg);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+
+  padding: 18px;
+  position: relative;
+}
+
+.card::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,0));
+}
+
+.card > *{
+  position: relative;
+  z-index: 1;
+}
+
+/* grid */
+.grid{
+  display:grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.field{
+  display:flex;
+  flex-direction:column;
+  gap: 6px;
+}
+
+.field.full{
+  grid-column: 1 / -1;
+}
+
+/* labels */
+label{
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: .9px;
+  text-transform: uppercase;
+  color: rgba(15,23,42,.78);
+}
+
+/* inputs */
+input{
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(148,163,184,.45);
+  background: rgba(255,255,255,.88);
+  color: rgba(15,23,42,.92);
+  outline: none;
+  font-size: 14px;
+  font-weight: 650;
+
+  box-shadow: 0 10px 22px rgba(15,23,42,.08);
+  transition: transform .15s ease, box-shadow .2s ease, border-color .2s ease, background .2s ease;
+}
+
+input::placeholder{
+  color: rgba(100,116,139,.85);
+}
+
+input:hover{
+  border-color: rgba(139,92,246,.45);
+}
+
+input:focus{
+  border-color: rgba(139,92,246,.65);
+  box-shadow: var(--focus), 0 18px 40px rgba(15,23,42,.10);
+  background: rgba(255,255,255,.94);
+  transform: translateY(-1px);
+}
+
+/* actions */
+.actions{
+  display:flex;
+  justify-content:flex-end;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+/* buttons */
+.btn{
+  appearance:none;
+  border: 1px solid rgba(148,163,184,.50);
+  background: rgba(255,255,255,.82);
+  color: rgba(15,23,42,.92);
+
+  padding: 10px 14px;
+  border-radius: 999px;
+  font-weight: 850;
+  cursor:pointer;
+
+  box-shadow: 0 10px 26px rgba(15,23,42,.08);
+  transition: transform .15s ease, box-shadow .2s ease, border-color .2s ease, background .2s ease, filter .2s ease;
+}
+
+.btn:hover{
+  transform: translateY(-1px);
+  box-shadow: 0 16px 36px rgba(15,23,42,.12);
+  border-color: rgba(139,92,246,.35);
+}
+
+.btn:active{
+  transform: translateY(0);
+  box-shadow: 0 10px 26px rgba(15,23,42,.08);
+}
+
+.btn:focus-visible{
+  outline: none;
+  box-shadow: var(--focus), 0 18px 40px rgba(15,23,42,.12);
+}
+
+/* primary */
+.btn.primary{
+  background: var(--grad);
+  border-color: transparent;
+  color:#fff;
+}
+
+.btn.primary:hover{
+  filter: brightness(1.02);
+}
+
+/* responsive */
+@media (max-width: 760px){
+  .grid{ grid-template-columns: 1fr; }
+  .actions{ justify-content: stretch; flex-direction: column; }
+  .actions .btn{ width: 100%; }
+}

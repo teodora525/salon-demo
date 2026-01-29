@@ -1,0 +1,63 @@
+import { NgModule } from '@angular/core';
+import { BrowserModule } from '@angular/platform-browser';
+import { HttpClientModule } from '@angular/common/http';
+import { FormsModule, ReactiveFormsModule } from '@angular/forms';
+
+import { AppComponent } from './app.component';
+import {AppRoutingModule} from './app.routes';
+import {ClientListComponent} from './pages/clients/client-list/client-list';
+import {ClientFormComponent} from './pages/clients/client-form/client-form';
+import {CommonModule} from '@angular/common';
+import {Navbar} from './layout/navbar/navbar';
+import {EmployeeForm} from './pages/employees/employee-form/employee-form';
+import {EmployeeList} from './pages/employees/employee-list/employee-list';
+import { ServicesListComponent } from './pages/services/service-list/service-list';
+import { ServiceForm } from './pages/services/service-form/service-form';
+import {ProductList} from './pages/products/product-list/product-list';
+import {ProductForm} from './pages/products/product-form/product-form';
+import {ReservationBoard} from './pages/reservations/reservation-board/reservation-board';
+import {Settings} from './pages/settings/settings';
+import {ShiftSettings} from './pages/settings/shift-settings/shift-settings';
+import {ShiftCalendar} from './pages/settings/shift-calendar/shift-calendar';
+import {SalonWorkingTimeComponent} from './pages/settings/salon-working-time/salon-working-time';
+import { ClientHistoryModalComponent } from './pages/clients/client-history-modal/client-history-modal';
+import {ReportsComponent} from './pages/reports/reports';
+
+
+import { BaseChartDirective, provideCharts, withDefaultRegisterables } from 'ng2-charts';
+
+@NgModule({
+  declarations: [
+    AppComponent,
+    ClientListComponent,
+    ClientFormComponent,
+    EmployeeForm,
+    EmployeeList,
+    ServicesListComponent,
+    ServiceForm,
+    ProductList,
+    ProductForm,
+    ReservationBoard,
+    Settings,
+    ShiftSettings,
+    ShiftCalendar,
+    SalonWorkingTimeComponent,
+    ClientHistoryModalComponent,
+    ReportsComponent
+
+  ],
+  imports: [
+    BrowserModule,
+    CommonModule,
+    HttpClientModule,
+    ReactiveFormsModule,
+    AppRoutingModule,
+    Navbar,
+    FormsModule,
+    BaseChartDirective
+  ],
+  providers: [    provideCharts(withDefaultRegisterables()),
+  ],
+  bootstrap: [AppComponent]
+})
+export class AppModule {}
