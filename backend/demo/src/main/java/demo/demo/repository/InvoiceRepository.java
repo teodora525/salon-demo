@@ -57,4 +57,55 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
     List<Object[]> paymentMethodStatsNative(@Param("from") LocalDateTime from,
                                             @Param("to") LocalDateTime to);
 
+
+
+
+    @Query(value = """
+  select
+    coalesce(sum(i.total),0) as total_revenue,
+    count(i.id) as invoice_count,
+    coalesce(avg(i.total),0) as avg_invoice
+  from invoices i
+  where i.created_at >= :from and i.created_at < :to
+""", nativeQuery = true)
+    List<Object[]> kpiTotals(@Param("from") LocalDateTime from,
+                             @Param("to") LocalDateTime to);
+
+
+    @Query(value = """
+  select ii.name as service_name, coalesce(sum(ii.line_total),0) as revenue
+  from invoice_items ii
+  join invoices i on i.id = ii.invoice_id
+  where i.created_at >= :from and i.created_at < :to
+    and ii.type = 'SERVICE'
+  group by ii.name
+  order by revenue desc
+  limit 1
+""", nativeQuery = true)
+    List<Object[]> topService(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+    @Query(value = """
+  select
+    concat(e.name,' ',e.last_name) as employee_name,
+    coalesce(sum(ii.line_total),0) as revenue
+  from invoices i
+  join reservations r on r.id = i.reservation_id
+  join employees e on e.id = r.employee_id
+  join invoice_items ii on ii.invoice_id = i.id
+  where i.created_at >= :from and i.created_at < :to
+    and ii.type = 'SERVICE'
+  group by employee_name
+  order by revenue desc
+  limit 1
+""", nativeQuery = true)
+    List<Object[]> topEmployee(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+    @Query(value = """
+  select i.payment_method as method, count(i.id) as cnt, coalesce(sum(i.total),0) as total
+  from invoices i
+  where i.created_at >= :from and i.created_at < :to
+  group by i.payment_method
+""", nativeQuery = true)
+    List<Object[]> paymentBreakdown(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
 }

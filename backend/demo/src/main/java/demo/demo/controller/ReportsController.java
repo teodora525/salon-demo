@@ -72,4 +72,14 @@ public class ReportsController {
     ) {
         return reportsService.paymentMethodStats(from, to);
     }
+
+
+    @GetMapping("/kpi")
+    public KpiDto kpi(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to
+    ) {
+        return reportsService.kpi(from, to);
+    }
+
 }
