@@ -136,4 +136,54 @@ public class ReportsService {
         }
         return out;
     }
+
+
+    public KpiDto kpi(LocalDate from, LocalDate to) {
+        if (from == null || to == null) throw new IllegalArgumentException("from/to su obavezni");
+        if (to.isBefore(from)) throw new IllegalArgumentException("to ne sme biti pre from");
+
+        LocalDateTime f = fromDT(from);
+        LocalDateTime t = toExclusive(to);
+
+        // totals
+        List<Object[]> totalsRows = invoiceRepository.kpiTotals(f, t);
+        Object[] totals = totalsRows.isEmpty() ? new Object[]{0.0, 0L, 0.0} : totalsRows.get(0);
+
+        double totalRevenue = ((Number) totals[0]).doubleValue();
+        long invoiceCount   = ((Number) totals[1]).longValue();
+        double avgInvoice   = ((Number) totals[2]).doubleValue();
+
+        // top service
+        List<Object[]> tsRows = invoiceRepository.topService(f, t);
+        String topServiceName = tsRows.isEmpty() ? "-" : (String) tsRows.get(0)[0];
+        double topServiceRevenue = tsRows.isEmpty() ? 0.0 : ((Number) tsRows.get(0)[1]).doubleValue();
+
+        // top employee
+        List<Object[]> teRows = invoiceRepository.topEmployee(f, t);
+        String topEmployeeName = teRows.isEmpty() ? "-" : (String) teRows.get(0)[0];
+        double topEmployeeRevenue = teRows.isEmpty() ? 0.0 : ((Number) teRows.get(0)[1]).doubleValue();
+
+        // payments
+        long cashCount = 0, cardCount = 0;
+        double cashRevenue = 0.0, cardRevenue = 0.0;
+
+        for (Object[] r : invoiceRepository.paymentBreakdown(f, t)) {
+            String m = (String) r[0];
+            long cnt = ((Number) r[1]).longValue();
+            double tot = ((Number) r[2]).doubleValue();
+
+            if ("CASH".equalsIgnoreCase(m)) { cashCount = cnt; cashRevenue = tot; }
+            if ("CARD".equalsIgnoreCase(m)) { cardCount = cnt; cardRevenue = tot; }
+        }
+
+        return new KpiDto(
+                totalRevenue, invoiceCount, avgInvoice,
+                topServiceName, topServiceRevenue,
+                topEmployeeName, topEmployeeRevenue,
+                cashCount, cashRevenue, cardCount, cardRevenue
+        );
+    }
+
+
+
 }
