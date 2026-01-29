@@ -14,6 +14,19 @@ export class ClientListComponent implements OnInit {
   filteredClients: Client[] = [];
   loading = false;
 
+  historyOpen = false;
+  selectedClient: any = undefined;
+  
+  openHistory(c: Client) {
+    this.selectedClient = c;
+    this.historyOpen = true;
+  }
+
+  closeHistory() {
+    this.historyOpen = false;
+    this.selectedClient = null;
+  }
+
   // UI state
   q = '';
   genderFilter: Gender | 'ALL' = 'ALL';

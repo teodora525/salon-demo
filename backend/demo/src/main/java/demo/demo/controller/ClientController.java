@@ -1,10 +1,14 @@
 package demo.demo.controller;
 
 import demo.demo.domain.Client;
+import demo.demo.dto.ClientHistoryItemDto;
+import demo.demo.service.ClientHistoryService;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import demo.demo.service.ClientService;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @RestController
@@ -13,9 +17,12 @@ import java.util.List;
 public class ClientController {
 
     private final ClientService service;
+    private final ClientHistoryService historyService;
 
-    public ClientController(ClientService service) {
+
+    public ClientController(ClientService service, ClientHistoryService historyService) {
         this.service = service;
+        this.historyService = historyService;
     }
 
     @GetMapping
@@ -43,4 +50,21 @@ public class ClientController {
         service.delete(id);
         return ResponseEntity.noContent().build();
     }
+
+    @GetMapping("/{id}/history")
+    public List<ClientHistoryItemDto> history(
+            @PathVariable Long id,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+            LocalDateTime from,
+
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+            LocalDateTime to,
+
+            @RequestParam(defaultValue = "ALL") String type
+    ) {
+        return historyService.getHistory(id, from, to, type);
+    }
+
 }

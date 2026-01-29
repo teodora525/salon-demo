@@ -20,7 +20,11 @@ import {Settings} from './pages/settings/settings';
 import {ShiftSettings} from './pages/settings/shift-settings/shift-settings';
 import {ShiftCalendar} from './pages/settings/shift-calendar/shift-calendar';
 import {SalonWorkingTimeComponent} from './pages/settings/salon-working-time/salon-working-time';
+import { ClientHistoryModalComponent } from './pages/clients/client-history-modal/client-history-modal';
+import {ReportsComponent} from './pages/reports/reports';
 
+
+import { BaseChartDirective, provideCharts, withDefaultRegisterables } from 'ng2-charts';
 
 @NgModule({
   declarations: [
@@ -37,7 +41,9 @@ import {SalonWorkingTimeComponent} from './pages/settings/salon-working-time/sal
     Settings,
     ShiftSettings,
     ShiftCalendar,
-    SalonWorkingTimeComponent
+    SalonWorkingTimeComponent,
+    ClientHistoryModalComponent,
+    ReportsComponent
 
   ],
   imports: [
@@ -48,6 +54,9 @@ import {SalonWorkingTimeComponent} from './pages/settings/salon-working-time/sal
     AppRoutingModule,
     Navbar,
     FormsModule,
+    BaseChartDirective
+  ],
+  providers: [    provideCharts(withDefaultRegisterables()),
   ],
   bootstrap: [AppComponent]
 })

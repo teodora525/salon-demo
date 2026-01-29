@@ -92,13 +92,12 @@ export class ShiftCalendar implements OnInit {
           secondStart: sss,
           secondEnd: sse
         };
-
-        this.shiftOptions = [
-          { value: 'FIRST', label: `Prva (${fss}-${fse})` },
-          { value: 'SECOND', label: `Druga (${sss}-${sse})` },
-          { value: 'OFF', label: 'Ne radi' },
-          { value: 'BOTH', label: 'Obe smene' },
-        ];
+this.shiftOptions = [
+  { value: 'FIRST', label: `Prva (${fss}-${fse})` },
+  { value: 'SECOND', label: `Druga (${sss}-${sse})` },
+  { value: 'OFF', label: 'Ne radi' },
+  { value: 'BOTH', label: `Obe smene (${fss}-${sse})` },
+];
       }
     });
 

@@ -11,6 +11,7 @@ import {ProductForm} from './pages/products/product-form/product-form';
 import {ReservationBoard} from './pages/reservations/reservation-board/reservation-board';
 import {Settings} from './pages/settings/settings';
 import {SalonWorkingTimeComponent} from './pages/settings/salon-working-time/salon-working-time';
+import {ReportsComponent} from './pages/reports/reports';
 
 const routes: Routes = [
   { path: '', redirectTo: 'reservations', pathMatch: 'full' },
@@ -28,7 +29,9 @@ const routes: Routes = [
   { path: 'products/:id', component: ProductForm },
   { path: 'reservations', component: ReservationBoard },
   { path: 'settings', component: Settings },
-  { path: 'settings/working-time', component: SalonWorkingTimeComponent}
+  { path: 'settings/working-time', component: SalonWorkingTimeComponent},
+  { path: 'reports', component: ReportsComponent },
+
 
 
 
