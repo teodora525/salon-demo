@@ -1,7 +1,13 @@
 import { Component, OnInit } from '@angular/core';
-import { FormBuilder, Validators, FormGroup } from '@angular/forms';
-import { SalonSettingsService } from '../../../services/salon-settings.service';
-import { SalonSettingsDto } from '../../../models/salon-settings.model';
+import { FormBuilder, FormGroup, Validators, FormControl } from '@angular/forms';
+import { SalonHoursApiService } from '../../../services/salon-hours.service';
+import { DayOfWeek, SalonHoursDto, SalonHoursUpsertDto } from '../../../models/salon-hours.model';
+
+type DayRow = {
+  day: DayOfWeek;
+  label: string;
+  form: FormGroup;
+};
 
 @Component({
   selector: 'app-salon-working-time',
@@ -15,23 +21,38 @@ export class SalonWorkingTimeComponent implements OnInit {
   error: string | null = null;
   success: string | null = null;
 
-  form!: FormGroup;
+  days: DayRow[] = [];
+
+  // redosled dana (pon->ned) da UI bude logičan
+  private order: DayOfWeek[] = ['MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY','SUNDAY'];
+  private labels: Record<DayOfWeek, string> = {
+    MONDAY: 'Ponedeljak',
+    TUESDAY: 'Utorak',
+    WEDNESDAY: 'Sreda',
+    THURSDAY: 'Četvrtak',
+    FRIDAY: 'Petak',
+    SATURDAY: 'Subota',
+    SUNDAY: 'Nedelja'
+  };
 
   constructor(
     private fb: FormBuilder,
-    private salonSettings: SalonSettingsService
+    private salonHoursApi: SalonHoursApiService
   ) {}
 
   ngOnInit(): void {
-    this.form = this.fb.group({
-      worksSunday: [false],
-
-      firstShiftStart: ['08:00', Validators.required],
-      firstShiftEnd:   ['14:00', Validators.required],
-
-      secondShiftStart: ['14:00', Validators.required],
-      secondShiftEnd:   ['20:00', Validators.required],
-    });
+    this.days = this.order.map(day => ({
+      day,
+      label: this.labels[day],
+      form: this.fb.group({
+        open: [true],
+        firstShiftStart: ['08:00', Validators.required],
+        firstShiftEnd:   ['14:00', Validators.required],
+        secondShiftStart: ['14:00', Validators.required],
+        secondShiftEnd:   ['20:00', Validators.required],
+        note: ['']
+      })
+    }));
 
     this.load();
   }
@@ -41,15 +62,46 @@ export class SalonWorkingTimeComponent implements OnInit {
     this.error = null;
     this.success = null;
 
-    this.salonSettings.get().subscribe({
-      next: (dto: SalonSettingsDto) => {
-        this.form.patchValue(dto);
+    this.salonHoursApi.getWeekly().subscribe({
+      next: (weekly) => {
+        // weekly je objekat { MONDAY: {...}, ... }
+        this.days.forEach(r => {
+          const dto = (weekly as any)[r.day] as SalonHoursDto | undefined;
+          if (!dto) return;
+
+          r.form.patchValue({
+            open: dto.open,
+            firstShiftStart: dto.firstShiftStart ?? '08:00',
+            firstShiftEnd: dto.firstShiftEnd ?? '14:00',
+            secondShiftStart: dto.secondShiftStart ?? '14:00',
+            secondShiftEnd: dto.secondShiftEnd ?? '20:00',
+            note: (dto as any).note ?? ''
+          });
+        });
+
         this.loading = false;
       },
       error: () => {
-        this.error = 'Ne mogu da učitam podešavanja.';
+        this.error = 'Ne mogu da učitam radno vreme.';
         this.loading = false;
       }
+    });
+  }
+
+  // opcionalno: kopiraj vremena iz jednog dana na sve ostale
+  applyToAll(fromDay: DayOfWeek): void {
+    const src = this.days.find(d => d.day === fromDay);
+    if (!src) return;
+
+    const v = src.form.value;
+    this.days.forEach(d => {
+      d.form.patchValue({
+        open: v.open,
+        firstShiftStart: v.firstShiftStart,
+        firstShiftEnd: v.firstShiftEnd,
+        secondShiftStart: v.secondShiftStart,
+        secondShiftEnd: v.secondShiftEnd
+      });
     });
   }
 
@@ -57,39 +109,60 @@ export class SalonWorkingTimeComponent implements OnInit {
     this.error = null;
     this.success = null;
 
-    if (this.form.invalid) {
-      this.error = 'Popuni sva polja.';
-      return;
-    }
+    // validacija po danima
+    for (const r of this.days) {
+      const v = r.form.value;
 
-    const v = this.form.value as SalonSettingsDto;
+      if (!v.open) continue; // zatvoreno: vremena ne bitna
 
-    if (v.firstShiftStart >= v.firstShiftEnd) {
-      this.error = 'Prva smena: početak mora biti pre kraja.';
-      return;
-    }
+      if (!v.firstShiftStart || !v.firstShiftEnd || !v.secondShiftStart || !v.secondShiftEnd) {
+        this.error = `Popuni sva vremena za: ${r.label}`;
+        return;
+      }
 
-    if (v.secondShiftStart >= v.secondShiftEnd) {
-      this.error = 'Druga smena: početak mora biti pre kraja.';
-      return;
-    }
-
-    if (v.firstShiftEnd > v.secondShiftStart) {
-      this.error = 'Smena 1 i Smena 2 se preklapaju.';
-      return;
+      if (v.firstShiftStart >= v.firstShiftEnd) {
+        this.error = `${r.label}: Prva smena - početak mora biti pre kraja.`;
+        return;
+      }
+      if (v.secondShiftStart >= v.secondShiftEnd) {
+        this.error = `${r.label}: Druga smena - početak mora biti pre kraja.`;
+        return;
+      }
+      if (v.firstShiftEnd > v.secondShiftStart) {
+        this.error = `${r.label}: Smena 1 i Smena 2 se preklapaju.`;
+        return;
+      }
     }
 
     this.saving = true;
-    this.salonSettings.update(v).subscribe({
-      next: (saved) => {
-        this.form.patchValue(saved);
-        this.success = 'Sačuvano.';
-        this.saving = false;
-      },
-      error: () => {
-        this.error = 'Greška pri čuvanju.';
-        this.saving = false;
-      }
+
+    // snimamo svaki dan posebno (PUT /weekly/{day})
+    const reqs = this.days.map(r => {
+      const v = r.form.value;
+
+      const dto: SalonHoursUpsertDto = {
+        open: !!v.open,
+        firstShiftStart: v.open ? v.firstShiftStart : null,
+        firstShiftEnd: v.open ? v.firstShiftEnd : null,
+        secondShiftStart: v.open ? v.secondShiftStart : null,
+        secondShiftEnd: v.open ? v.secondShiftEnd : null,
+        note: v.note ?? null
+      };
+
+      return this.salonHoursApi.updateWeekly(r.day, dto);
+    });
+
+    import('rxjs').then(rx => {
+      rx.forkJoin(reqs).subscribe({
+        next: () => {
+          this.success = 'Sačuvano.';
+          this.saving = false;
+        },
+        error: () => {
+          this.error = 'Greška pri čuvanju.';
+          this.saving = false;
+        }
+      });
     });
   }
 }

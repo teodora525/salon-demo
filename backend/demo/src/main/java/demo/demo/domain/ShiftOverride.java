@@ -29,5 +29,5 @@ public class ShiftOverride {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
-    private ShiftType shift; // FIRST/SECOND/OFF
+    private ShiftType shift;
 }

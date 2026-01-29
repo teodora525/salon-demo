@@ -12,15 +12,15 @@ export class Settings {
   unlocked = false;
   password = '';
   error = '';
-  activeTab: 'SMENE' | 'RADNO_VREME' | 'SMS' = 'SMENE';
+  activeTab: 'SMENE' | 'RADNO_VREME' = 'SMENE';
 
 
-  unlock() {
-    if (this.password === '1234') {
-      this.unlocked = true;
-      this.error = '';
-    } else {
-      this.error = 'Pogrešna šifra';
-    }
-  }
+  // unlock() {
+  //   if (this.password === '0108') {
+  //     this.unlocked = true;
+  //     this.error = '';
+  //   } else {
+  //     this.error = 'Pogrešna šifra';
+  //   }
+  // }
 }
