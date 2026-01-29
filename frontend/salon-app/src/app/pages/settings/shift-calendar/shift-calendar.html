@@ -65,17 +65,20 @@
 
         <!-- pill samo ako nije neradan dan -->
         <div class="pill"
-             *ngIf="!isClosedBySalon(c.iso)"
-             [class.p1]="overrides[c.iso] === 'FIRST'"
-             [class.p2]="overrides[c.iso] === 'SECOND'"
-             [class.poff]="overrides[c.iso] === 'OFF'">
+              *ngIf="!isClosedBySalon(c.iso)"
+              [class.p1]="overrides[c.iso] === 'FIRST'"
+              [class.p2]="overrides[c.iso] === 'SECOND'"
+              [class.poff]="overrides[c.iso] === 'OFF'"
+              [class.pboth]="overrides[c.iso] === 'BOTH'">
           {{
             overrides[c.iso]
               ? (overrides[c.iso] === 'FIRST'
                 ? 'Prva'
                 : overrides[c.iso] === 'SECOND'
                   ? 'Druga'
-                  : 'Ne radi')
+                  : overrides[c.iso] === 'BOTH'
+                    ? 'Obe'
+                    : 'Ne radi')
               : ''
           }}
         </div>

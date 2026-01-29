@@ -11,6 +11,8 @@ import {
   KpiDto
 } from '../../models/reports.model';
 
+import { ReportPdfService } from '../../services/report-pdf.service';
+
 function isoToday(): string {
   const d = new Date();
   const mm = String(d.getMonth() + 1).padStart(2, '0');
@@ -63,7 +65,7 @@ export class ReportsComponent {
   // Mali “helper” da nateramo chart da se re-renderuje kad menjamo period
   chartKey = 0;
 
-  constructor(private api: ReportsApiService) {}
+  constructor(private api: ReportsApiService, private pdf: ReportPdfService) {}
 
   ngOnInit() {
     this.load();
@@ -160,4 +162,29 @@ export class ReportsComponent {
     const d = new Date(y, m - 1, 1);
     return d.toLocaleString('sr-RS', { month: 'long', year: 'numeric' });
   }
+
+  printPdf() {
+    this.pdf.generateAndPrint({
+      salonName: 'Studio Ivana Kika', // promeni po želji
+      from: this.from,
+      to: this.to,
+      prevFrom: (this as any).prevFrom,
+      prevTo: (this as any).prevTo,
+      kpi: this.kpi,
+      prevKpi: (this as any).prevKpi,
+      delta: (this as any).delta,
+      daily: this.daily,
+      byEmployee: this.byEmployee,
+      byService: this.byService,
+      monthly: this.monthly,
+      performance: this.performance,
+      payments: this.payments,
+      money: (n) => this.money(n),
+      monthLabel: (y, m) => this.monthLabel(y, m),
+      pctLabel: (p) => (this as any).pctLabel ? (this as any).pctLabel(p) : `${p > 0 ? '+' : ''}${p.toFixed(1)}%`,
+    });
+  }
+
+
+
 }

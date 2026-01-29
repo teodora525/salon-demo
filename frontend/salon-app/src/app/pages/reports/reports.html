@@ -15,7 +15,7 @@
         <span>Do</span>
         <input class="input" type="date" [(ngModel)]="to" />
       </label>
-
+      <button class="btn" (click)="printPdf()" [disabled]="loading || !kpi">PDF / Štampa</button>
       <button class="btn" (click)="load()" [disabled]="loading">Učitaj</button>
     </div>
   </div>
