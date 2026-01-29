@@ -150,4 +150,18 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
                                              @Param("to") LocalDateTime to);
 
 
+
+//    sms podsetnik
+    @Query("""
+  select r from Reservation r
+  where r.status = :status
+    and r.smsReminderSent = false
+    and r.client.phoneNumber is not null
+    and r.client.phoneNumber <> ''
+    and r.startTime between :from and :to
+""")
+    List<Reservation> findForSmsReminder(@Param("from") LocalDateTime from,
+                                         @Param("to") LocalDateTime to,
+                                         @Param("status") ReservationStatus status);
+
 }
