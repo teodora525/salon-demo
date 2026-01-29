@@ -10,7 +10,6 @@ import {
   PaymentMethodStatsDto,
   KpiDto
 } from '../../models/reports.model';
-
 import { ReportPdfService } from '../../services/report-pdf.service';
 
 function isoToday(): string {
@@ -19,7 +18,6 @@ function isoToday(): string {
   const dd = String(d.getDate()).padStart(2, '0');
   return `${d.getFullYear()}-${mm}-${dd}`;
 }
-
 function isoDaysAgo(days: number): string {
   const d = new Date();
   d.setDate(d.getDate() - days);
@@ -49,7 +47,6 @@ export class ReportsComponent {
   payments: PaymentMethodStatsDto[] = [];
   kpi: KpiDto | null = null;
 
-  // ===== Charts (ng2-charts v8) =====
   dailyChartData: any = { labels: [], datasets: [{ data: [], label: 'Promet', tension: 0.35, fill: true }] };
   dailyChartOptions: any = { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } };
 
@@ -62,16 +59,53 @@ export class ReportsComponent {
   paymentChartData: any = { labels: ['Keš', 'Kartica'], datasets: [{ data: [0, 0] }] };
   paymentChartOptions: any = { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } };
 
-  // Mali “helper” da nateramo chart da se re-renderuje kad menjamo period
   chartKey = 0;
+
+  // ===== LOCK (šifra pre prikaza izveštaja) =====
+  locked = true;
+  passwordInput = '';
+  passwordError: string | null = null;
+
+
+  private OWNER_PIN = '0108';
 
   constructor(private api: ReportsApiService, private pdf: ReportPdfService) {}
 
   ngOnInit() {
-    this.load();
+    // NE zovi load ovde, čekamo šifru
+    // this.load();
+  }
+
+  unlock() {
+    this.passwordError = null;
+
+    const pin = (this.passwordInput || '').trim();
+    if (!pin) {
+      this.passwordError = 'Unesi šifru.';
+      return;
+    }
+
+    if (pin !== this.OWNER_PIN) {
+      this.passwordError = 'Pogrešna šifra.';
+      this.passwordInput = '';
+      return;
+    }
+
+    this.locked = false;
+    this.passwordInput = '';
+    this.load(); // tek sad učitaj izveštaje
+  }
+
+  lockAgain() {
+    this.locked = true;
+    this.passwordInput = '';
+    this.passwordError = null;
+    // opciono: očisti podatke
+    // this.daily = []; this.byEmployee = []; ...
   }
 
   load() {
+    if (this.locked) return; // dodatna zaštita
     this.error = null;
 
     if (!this.from || !this.to) {
@@ -103,28 +137,22 @@ export class ReportsComponent {
         this.payments = res.payments ?? [];
         this.kpi = res.kpi ?? null;
 
-        // ===== Build charts =====
-
-        // 1) Daily line
         this.dailyChartData = {
           labels: this.daily.map(d => d.date),
           datasets: [{ data: this.daily.map(d => d.total), label: 'Promet', tension: 0.35, fill: true }]
         };
 
-        // 2) By employee bar
         this.employeeChartData = {
           labels: this.byEmployee.map(e => e.employeeName),
           datasets: [{ data: this.byEmployee.map(e => e.count), label: 'Rezervacije' }]
         };
 
-        // 3) By service bar (Top 7)
         const topServices = [...this.byService].slice(0, 7);
         this.serviceChartData = {
           labels: topServices.map(s => s.serviceName),
           datasets: [{ data: topServices.map(s => s.totalRevenue), label: 'Prihod' }]
         };
 
-        // 4) Payments doughnut (prefer KPI, fallback to payments list)
         let cash = this.kpi?.cashRevenue ?? 0;
         let card = this.kpi?.cardRevenue ?? 0;
 
@@ -141,9 +169,7 @@ export class ReportsComponent {
           datasets: [{ data: [cash, card] }]
         };
 
-        // re-render charts
         this.chartKey++;
-
         this.loading = false;
       },
       error: (err) => {
@@ -164,8 +190,9 @@ export class ReportsComponent {
   }
 
   printPdf() {
+    if (this.locked) return;
     this.pdf.generateAndPrint({
-      salonName: 'Studio Ivana Kika', // promeni po želji
+      salonName: 'Studio Ivana Kika',
       from: this.from,
       to: this.to,
       prevFrom: (this as any).prevFrom,
@@ -184,7 +211,4 @@ export class ReportsComponent {
       pctLabel: (p) => (this as any).pctLabel ? (this as any).pctLabel(p) : `${p > 0 ? '+' : ''}${p.toFixed(1)}%`,
     });
   }
-
-
-
 }
