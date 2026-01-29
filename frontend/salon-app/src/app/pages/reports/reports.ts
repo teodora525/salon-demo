@@ -7,8 +7,11 @@ import {
   ServiceRevenueDto,
   MonthlyRevenueDto,
   EmployeePerformanceDto,
-  PaymentMethodStatsDto, KpiDto
+  PaymentMethodStatsDto,
+  KpiDto
 } from '../../models/reports.model';
+
+import { ReportPdfService } from '../../services/report-pdf.service';
 
 function isoToday(): string {
   const d = new Date();
@@ -44,10 +47,29 @@ export class ReportsComponent {
   monthly: MonthlyRevenueDto[] = [];
   performance: EmployeePerformanceDto[] = [];
   payments: PaymentMethodStatsDto[] = [];
-
   kpi: KpiDto | null = null;
 
-  constructor(private api: ReportsApiService) {}
+  // ===== Charts (ng2-charts v8) =====
+  dailyChartData: any = { labels: [], datasets: [{ data: [], label: 'Promet', tension: 0.35, fill: true }] };
+  dailyChartOptions: any = { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } };
+
+  employeeChartData: any = { labels: [], datasets: [{ data: [], label: 'Rezervacije' }] };
+  employeeChartOptions: any = { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } };
+
+  serviceChartData: any = { labels: [], datasets: [{ data: [], label: 'Prihod' }] };
+  serviceChartOptions: any = { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } };
+
+  paymentChartData: any = { labels: ['Keš', 'Kartica'], datasets: [{ data: [0, 0] }] };
+  paymentChartOptions: any = { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } };
+
+  // Mali “helper” da nateramo chart da se re-renderuje kad menjamo period
+  chartKey = 0;
+
+  constructor(private api: ReportsApiService, private pdf: ReportPdfService) {}
+
+  ngOnInit() {
+    this.load();
+  }
 
   load() {
     this.error = null;
@@ -79,19 +101,56 @@ export class ReportsComponent {
         this.monthly = res.monthly ?? [];
         this.performance = res.performance ?? [];
         this.payments = res.payments ?? [];
-        this.loading = false;
-        this.kpi = res.kpi;
+        this.kpi = res.kpi ?? null;
 
+        // ===== Build charts =====
+
+        // 1) Daily line
+        this.dailyChartData = {
+          labels: this.daily.map(d => d.date),
+          datasets: [{ data: this.daily.map(d => d.total), label: 'Promet', tension: 0.35, fill: true }]
+        };
+
+        // 2) By employee bar
+        this.employeeChartData = {
+          labels: this.byEmployee.map(e => e.employeeName),
+          datasets: [{ data: this.byEmployee.map(e => e.count), label: 'Rezervacije' }]
+        };
+
+        // 3) By service bar (Top 7)
+        const topServices = [...this.byService].slice(0, 7);
+        this.serviceChartData = {
+          labels: topServices.map(s => s.serviceName),
+          datasets: [{ data: topServices.map(s => s.totalRevenue), label: 'Prihod' }]
+        };
+
+        // 4) Payments doughnut (prefer KPI, fallback to payments list)
+        let cash = this.kpi?.cashRevenue ?? 0;
+        let card = this.kpi?.cardRevenue ?? 0;
+
+        if (!this.kpi) {
+          for (const p of this.payments) {
+            const m = (p.method || '').toUpperCase();
+            if (m === 'CASH') cash = p.total;
+            if (m === 'CARD') card = p.total;
+          }
+        }
+
+        this.paymentChartData = {
+          labels: ['Keš', 'Kartica'],
+          datasets: [{ data: [cash, card] }]
+        };
+
+        // re-render charts
+        this.chartKey++;
+
+        this.loading = false;
       },
       error: (err) => {
         this.loading = false;
         this.error = err?.error?.message || 'Greška pri učitavanju izveštaja.';
       }
     });
-  }
-
-  ngOnInit() {
-    this.load();
   }
 
   money(n: number) {
@@ -103,4 +162,29 @@ export class ReportsComponent {
     const d = new Date(y, m - 1, 1);
     return d.toLocaleString('sr-RS', { month: 'long', year: 'numeric' });
   }
+
+  printPdf() {
+    this.pdf.generateAndPrint({
+      salonName: 'Studio Ivana Kika', // promeni po želji
+      from: this.from,
+      to: this.to,
+      prevFrom: (this as any).prevFrom,
+      prevTo: (this as any).prevTo,
+      kpi: this.kpi,
+      prevKpi: (this as any).prevKpi,
+      delta: (this as any).delta,
+      daily: this.daily,
+      byEmployee: this.byEmployee,
+      byService: this.byService,
+      monthly: this.monthly,
+      performance: this.performance,
+      payments: this.payments,
+      money: (n) => this.money(n),
+      monthLabel: (y, m) => this.monthLabel(y, m),
+      pctLabel: (p) => (this as any).pctLabel ? (this as any).pctLabel(p) : `${p > 0 ? '+' : ''}${p.toFixed(1)}%`,
+    });
+  }
+
+
+
 }

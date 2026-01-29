@@ -83,6 +83,7 @@ export class ShiftCalendar implements OnInit {
         this.shiftOptions = [
           { value: 'FIRST', label: `Prva (${s.firstShiftStart}-${s.firstShiftEnd})` },
           { value: 'SECOND', label: `Druga (${s.secondShiftStart}-${s.secondShiftEnd})` },
+          { value: 'BOTH', label: `Obe smene (${s.firstShiftStart}-${s.secondShiftEnd})` },
           { value: 'OFF', label: 'Ne radi' },
         ];
       }

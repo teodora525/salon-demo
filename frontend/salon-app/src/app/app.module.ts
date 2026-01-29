@@ -24,6 +24,8 @@ import { ClientHistoryModalComponent } from './pages/clients/client-history-moda
 import {ReportsComponent} from './pages/reports/reports';
 
 
+import { BaseChartDirective, provideCharts, withDefaultRegisterables } from 'ng2-charts';
+
 @NgModule({
   declarations: [
     AppComponent,
@@ -52,6 +54,9 @@ import {ReportsComponent} from './pages/reports/reports';
     AppRoutingModule,
     Navbar,
     FormsModule,
+    BaseChartDirective
+  ],
+  providers: [    provideCharts(withDefaultRegisterables()),
   ],
   bootstrap: [AppComponent]
 })
