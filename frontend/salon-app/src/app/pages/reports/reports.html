@@ -23,6 +23,7 @@
   <div class="alert error" *ngIf="error">{{ error }}</div>
   <div class="alert info" *ngIf="loading">Učitavanje...</div>
 
+  <!-- KPI -->
   <div class="kpi" *ngIf="kpi">
     <div class="kpi-card">
       <div class="kpi-label">Ukupan prihod</div>
@@ -66,6 +67,16 @@
         <div class="hint">COMPLETED rezervacije</div>
       </div>
 
+      <div class="chart-wrap" *ngIf="daily.length">
+        <canvas
+          baseChart
+          [data]="dailyChartData"
+          [options]="dailyChartOptions"
+          [attr.data-key]="chartKey"
+          chartType="line">
+        </canvas>
+      </div>
+
       <table class="tbl" *ngIf="daily.length; else empty1">
         <thead>
         <tr><th>Datum</th><th class="r">Ukupno</th></tr>
@@ -86,6 +97,16 @@
         <h3>Rezervacije po zaposlenom</h3>
       </div>
 
+      <div class="chart-wrap" *ngIf="byEmployee.length">
+        <canvas
+          baseChart
+          [data]="employeeChartData"
+          [options]="employeeChartOptions"
+          [attr.data-key]="chartKey"
+          chartType="bar">
+        </canvas>
+      </div>
+
       <table class="tbl" *ngIf="byEmployee.length; else empty2">
         <thead>
         <tr><th>Zaposleni</th><th class="r">Broj</th></tr>
@@ -103,7 +124,18 @@
     <!-- 3) Prihod po usluzi -->
     <div class="card">
       <div class="card-head">
-        <h3>Prihod po usluzi</h3>
+        <h3>Top usluge po prihodu</h3>
+        <div class="hint">Top 7</div>
+      </div>
+
+      <div class="chart-wrap" *ngIf="byService.length">
+        <canvas
+          baseChart
+          [data]="serviceChartData"
+          [options]="serviceChartOptions"
+          [attr.data-key]="chartKey"
+          chartType="bar">
+        </canvas>
       </div>
 
       <table class="tbl" *ngIf="byService.length; else empty3">
@@ -144,12 +176,12 @@
     <div class="card">
       <div class="card-head">
         <h3>Učinak zaposlenih</h3>
-        <div class="hint">Računi + prihod</div>
+        <div class="hint">Usluge + prihod</div>
       </div>
 
       <table class="tbl" *ngIf="performance.length; else empty5">
         <thead>
-        <tr><th>Zaposleni</th><th class="r">Računa</th><th class="r">Ukupno</th></tr>
+        <tr><th>Zaposleni</th><th class="r">Usluga</th><th class="r">Ukupno</th></tr>
         </thead>
         <tbody>
         <tr *ngFor="let x of performance">
@@ -167,6 +199,16 @@
       <div class="card-head">
         <h3>Načini plaćanja</h3>
         <div class="hint">Keš vs kartica</div>
+      </div>
+
+      <div class="chart-wrap doughnut" *ngIf="payments.length || kpi">
+        <canvas
+          baseChart
+          [data]="paymentChartData"
+          [options]="paymentChartOptions"
+          [attr.data-key]="chartKey"
+          chartType="doughnut">
+        </canvas>
       </div>
 
       <table class="tbl" *ngIf="payments.length; else empty6">
