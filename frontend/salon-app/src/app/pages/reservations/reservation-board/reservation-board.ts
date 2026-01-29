@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, ElementRef, ViewChild } from '@angular/core';
+import {Component, OnInit, OnDestroy, ElementRef, ViewChild, HostListener} from '@angular/core';
 import { ReservationApiService } from '../../../services/reservation.service';
 import { SalonHoursApiService } from '../../../services/salon-hours.service';
 import { EmployeeService } from '../../../services/employee.service';
@@ -1100,4 +1100,74 @@ export class ReservationBoard implements OnInit, OnDestroy {
   isSlotDisabled(emp: Employee, slotHHmm: string): boolean {
     return !this.isSlotInShift(emp, slotHHmm);
   }
+
+  // ✅ samo range-evi (BOTH fix)
+  private reloadEmployeeRanges(): Promise<void> {
+    this.employeeOffMap.clear();
+    this.employeeRangeMap.clear();
+
+    const salonStart = this.hours?.firstShiftStart ?? '08:00';
+    const salonEnd = this.hours?.secondShiftEnd ?? '20:00';
+
+    const checks = (this.employees ?? []).map(e => {
+      const id = e.id!;
+      return new Promise<void>((resolve) => {
+        this.reservationApi.getEmployeeRange(id, this.date).subscribe({
+          next: (range: any) => {
+            const salonStart = this.hours?.firstShiftStart ?? '08:00';
+            const salonEnd   = this.hours?.secondShiftEnd ?? '20:00';
+
+            const shift = String(range?.shift ?? range?.type ?? '').toUpperCase();
+
+            // uzmi šta backend šalje, ali ako nema -> fallback
+            let start = (range?.start ?? '').toString();
+            let end   = (range?.end ?? '').toString();
+
+            const missing = !start || !end;
+            const isBoth  = shift === 'BOTH';
+
+            // OFF = ne radi
+            if (shift === 'OFF') {
+              this.employeeOffMap.set(id, true);
+              this.employeeRangeMap.delete(id);
+              resolve();
+              return;
+            }
+
+            // BOTH ili missing => ceo salon raspon
+            if (isBoth || missing) {
+              start = salonStart;
+              end = salonEnd;
+            }
+
+            // ✅ ovde su start/end SIGURNO string
+            this.employeeRangeMap.set(id, { start, end });
+            this.employeeOffMap.set(id, false);
+            resolve();
+          },
+        });
+      });
+    });
+
+    return Promise.all(checks).then(() => void 0);
+  }
+
+  refreshShiftsOnly() {
+    // samo smene/range, bez ponovnog učitavanja svega
+    this.loading = true;
+    this.reloadEmployeeRanges().then(() => {
+      this.blocks = this.computeBlocks(); // da se layout uskladi ako treba
+      this.loading = false;
+    });
+  }
+
+  @HostListener('window:focus')
+  onWindowFocus() {
+    // kad se vratiš sa ShiftCalendar na tab gde je ReservationBoard
+    if (this.employees?.length) {
+      this.refreshShiftsOnly();
+    }
+  }
+
+
 }
