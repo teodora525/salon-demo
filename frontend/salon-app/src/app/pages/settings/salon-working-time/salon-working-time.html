@@ -1,60 +1,84 @@
 <div class="panel">
-  <h3 class="title">Radno vreme salona</h3>
+  <h3 class="title">Radno vreme salona (nedeljni šablon)</h3>
 
   <div *ngIf="loading" class="muted">Učitavanje…</div>
   <div *ngIf="error" class="alert alert-danger">{{ error }}</div>
   <div *ngIf="success" class="alert alert-success">{{ success }}</div>
 
-  <form [formGroup]="form" (ngSubmit)="save()" *ngIf="!loading">
+  <div class="hint" *ngIf="!loading">
+    Ovde podešavaš <b>podrazumevano</b> radno vreme po danima u nedelji.
+    Posebni dani (praznici/izuzeci) se podešavaju odvojeno.
+  </div>
 
-    <div class="row">
-      <label class="switch">
-        <input type="checkbox" formControlName="worksSunday" />
-        <span>Salon radi nedeljom</span>
-      </label>
-      <div class="hint">
-        Ako je isključeno – nedelja je neradna.
-      </div>
-    </div>
+  <div class="tableWrap" *ngIf="!loading">
+    <table class="table">
+      <thead>
+      <tr>
+        <th>Dan</th>
+        <th>Otvoreno</th>
+        <th>Prva smena</th>
+        <th>Druga smena</th>
+        <th class="right">Akcije</th>
+      </tr>
+      </thead>
 
-    <div class="grid">
-      <div class="card">
-        <h4>Prva smena</h4>
-        <div class="timeRow">
-          <div>
-            <label>Od</label>
-            <input type="time" formControlName="firstShiftStart" />
+      <tbody>
+      <tr *ngFor="let r of days" [formGroup]="r.form">
+        <td class="day">{{ r.label }}</td>
+
+        <td>
+          <label class="switch">
+            <input type="checkbox" formControlName="open" />
+            <span>{{ r.form.value.open ? 'Da' : 'Ne' }}</span>
+          </label>
+        </td>
+
+        <td>
+          <div class="timeRow" [class.disabled]="!r.form.value.open">
+            <div>
+              <label>Od</label>
+              <input type="time" formControlName="firstShiftStart" [disabled]="!r.form.value.open" />
+            </div>
+            <div>
+              <label>Do</label>
+              <input type="time" formControlName="firstShiftEnd" [disabled]="!r.form.value.open" />
+            </div>
           </div>
-          <div>
-            <label>Do</label>
-            <input type="time" formControlName="firstShiftEnd" />
-          </div>
-        </div>
-      </div>
+        </td>
 
-      <div class="card">
-        <h4>Druga smena</h4>
-        <div class="timeRow">
-          <div>
-            <label>Od</label>
-            <input type="time" formControlName="secondShiftStart" />
+        <td>
+          <div class="timeRow" [class.disabled]="!r.form.value.open">
+            <div>
+              <label>Od</label>
+              <input type="time" formControlName="secondShiftStart" [disabled]="!r.form.value.open" />
+            </div>
+            <div>
+              <label>Do</label>
+              <input type="time" formControlName="secondShiftEnd" [disabled]="!r.form.value.open" />
+            </div>
           </div>
-          <div>
-            <label>Do</label>
-            <input type="time" formControlName="secondShiftEnd" />
-          </div>
-        </div>
-      </div>
-    </div>
+        </td>
 
-    <div class="actions">
-      <button class="btn btn-primary" type="submit" [disabled]="saving">
-        {{ saving ? 'Čuvam…' : 'Sačuvaj' }}
-      </button>
+        <td class="right">
+          <button class="btn btn-outline-secondary"
+                  type="button"
+                  (click)="applyToAll(r.day)"
+                  [disabled]="saving">
+            Primeni na sve
+          </button>
+        </td>
+      </tr>
+      </tbody>
+    </table>
+  </div>
 
-      <button class="btn btn-outline-secondary" type="button" (click)="load()" [disabled]="saving">
-        Resetuj
-      </button>
-    </div>
-  </form>
+  <div class="actions" *ngIf="!loading">
+    <button class="btn btn-primary" type="button" (click)="save()" [disabled]="saving">
+      {{ saving ? 'Čuvam…' : 'Sačuvaj' }}
+    </button>
+
+    <button class="btn btn-outline-secondary" type="button" (click)="load()" [disabled]="saving">
+      Resetuj
+    </button>
+  </div>
 </div>

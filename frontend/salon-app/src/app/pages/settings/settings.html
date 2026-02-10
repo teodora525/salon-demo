@@ -11,11 +11,6 @@
     Radno vreme
   </button>
 
-  <button
-    [class.active]="activeTab === 'SMS'"
-    (click)="activeTab = 'SMS'">
-    SMS
-  </button>
 </div>
 
 <!-- TAB CONTENT -->
@@ -31,9 +26,5 @@
     <app-salon-working-time></app-salon-working-time>
   </div>
 
-  <!-- SMS -->
-  <div *ngIf="activeTab === 'SMS'">
-    <p class="muted">SMS podešavanja (uskoro)</p>
-  </div>
 
 </div>
