@@ -10,7 +10,7 @@
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-316192?style=for-the-badge&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![License](https://img.shields.io/badge/License-Proprietary-red?style=for-the-badge)](./LICENCE.md.txt)
 
-[Features](#-features) • [Tech Stack](#-tech-stack) • [Getting Started](#-getting-started) • [Architecture](#-architecture) • [Documentation](#-documentation)
+[Features](#-features) • [Tech Stack](#-tech-stack) • [Getting Started](#-getting-started) • [Architecture](#-architecture) • [Issues & Contributing](./ISSUES.md)
 
 </div>
 
@@ -262,6 +262,10 @@ mvn clean package
 
 ## 🤝 Contributing
 
+Contributions are welcome! Please read our [Contributing Guidelines](./CONTRIBUTING.md) for details on our development process, coding standards, and how to submit pull requests.
+
+For current issues and planned improvements, see [ISSUES.md](./ISSUES.md).
+
 This is a proprietary project. Please refer to [LICENCE.md.txt](./LICENCE.md.txt) for detailed information about usage rights and restrictions.
 
 ## 📄 License
@@ -285,9 +289,15 @@ See [LICENCE.md.txt](./LICENCE.md.txt) for full license terms.
 - Spring Boot community for enterprise Java tools
 - All open-source libraries used in this project
 
-## 📞 Support
+## 📞 Support & Documentation
 
-For questions, issues, or inquiries about this project, please contact the repository owner.
+For questions, issues, or inquiries about this project:
+
+- **Issues & Bugs:** See [ISSUES.md](./ISSUES.md) for known issues and planned improvements
+- **Contributing:** Read [CONTRIBUTING.md](./CONTRIBUTING.md) for development guidelines
+- **Quick Start:** See [DOCUMENTATION_SUMMARY.md](./DOCUMENTATION_SUMMARY.md) for an overview
+- **GitHub Issues:** Use [issue templates](./.github/ISSUE_TEMPLATE/) when creating new issues
+- **Contact:** Reach out to the repository owner for general inquiries
 
 ---
 
