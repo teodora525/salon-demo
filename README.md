@@ -260,6 +260,12 @@ mvn clean package
 # JAR file will be in target/
 ```
 
+## 📋 Issue Tracking
+
+For planned features, bug fixes, and improvements, see:
+- **[ISSUES_SUMMARY.md](./ISSUES_SUMMARY.md)** - Quick reference guide
+- **[GITHUB_ISSUES.md](./GITHUB_ISSUES.md)** - Detailed issue descriptions
+
 ## 🤝 Contributing
 
 This is a proprietary project. Please refer to [LICENCE.md.txt](./LICENCE.md.txt) for detailed information about usage rights and restrictions.
