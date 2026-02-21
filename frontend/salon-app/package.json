@@ -15,7 +15,7 @@
     "@angular/core": "^20.0.0",
     "@angular/forms": "^20.0.0",
     "@angular/platform-browser": "^20.0.0",
-    "@angular/platform-browser-dynamic": "^2.0.5",
+    "@angular/platform-browser-dynamic": "^20.3.16",
     "@angular/router": "^20.0.0",
     "chart.js": "^4.5.1",
     "jspdf": "^4.0.0",
