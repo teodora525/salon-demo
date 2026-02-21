@@ -8,7 +8,7 @@ import { Employee, EmployeeRole } from '../models/employee.model';
 })
 export class EmployeeService {
 
-  private apiUrl = 'http://localhost:8080/api/employees';
+  private apiUrl = '/api/employees';
 
   constructor(private http: HttpClient) {}
 

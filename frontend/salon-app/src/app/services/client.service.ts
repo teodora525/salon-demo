@@ -10,7 +10,7 @@ import { ClientHistoryItemDto } from '../models/client-history-item.model';
 })
 export class ClientsService {
 
-  private baseUrl = 'http://localhost:8080/api/clients';
+  private baseUrl = '/api/clients';
 
   constructor(private http: HttpClient) {}
 

@@ -12,7 +12,7 @@ import {
 
 @Injectable({ providedIn: 'root' })
 export class ReportsApiService {
-  private base = 'http://localhost:8080/api/reports';
+  private base = '/api/reports';
 
   constructor(private http: HttpClient) {}
 

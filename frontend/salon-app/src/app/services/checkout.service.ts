@@ -15,7 +15,7 @@ export type CheckoutResponse = {
 
 @Injectable({ providedIn: 'root' })
 export class CheckoutService {
-  private baseUrl = 'http://localhost:8080/api/checkout';
+  private baseUrl = '/api/checkout';
 
   constructor(private http: HttpClient) {}
 

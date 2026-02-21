@@ -5,7 +5,7 @@ import { SalonService } from '../models/service.model';
 
 @Injectable({ providedIn: 'root' })
 export class ServicesApiService {
-  private baseUrl = 'http://localhost:8080/api/services';
+  private baseUrl = '/api/services';
 
   constructor(private http: HttpClient) {}
 

@@ -5,7 +5,7 @@ import { ShiftOverrideDto, ShiftType } from '../models/shift-override.model';
 
 @Injectable({ providedIn: 'root' })
 export class ShiftOverridesApiService {
-  private base = 'http://localhost:8080/api/shift-overrides';
+  private base = '/api/shift-overrides';
 
   constructor(private http: HttpClient) {}
 
