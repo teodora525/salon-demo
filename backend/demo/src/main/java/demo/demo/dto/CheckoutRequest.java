@@ -6,7 +6,8 @@ import java.util.List;
 
 @Getter
 @Setter
-public class CheckoutRequest {
+public class
+CheckoutRequest {
     private Long reservationId;
     private String paymentMethod; // CASH / CARD
     private List<ProductLine> products;
