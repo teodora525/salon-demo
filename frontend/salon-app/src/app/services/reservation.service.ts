@@ -5,7 +5,7 @@ import { ReservationDto } from '../models/reservation.model';
 
 @Injectable({ providedIn: 'root' })
 export class ReservationApiService {
-  private baseUrl = 'http://localhost:8080/api/reservations';
+  private baseUrl = '/api/reservations';
 
   constructor(private http: HttpClient) {}
 

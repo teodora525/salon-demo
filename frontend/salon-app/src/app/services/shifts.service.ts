@@ -5,7 +5,7 @@ import { DayOfWeek, ShiftAssignmentDto, ShiftType } from '../models/shift.model'
 
 @Injectable({ providedIn: 'root' })
 export class ShiftsApiService {
-  private base = 'http://localhost:8080/api/shifts';
+  private base = '/api/shifts';
 
   constructor(private http: HttpClient) {}
 

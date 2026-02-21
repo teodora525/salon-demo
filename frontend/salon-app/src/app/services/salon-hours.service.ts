@@ -5,7 +5,7 @@ import { DayOfWeek, SalonHoursDto, SalonHoursUpsertDto } from '../models/salon-h
 
 @Injectable({ providedIn: 'root' })
 export class SalonHoursApiService {
-  private base = 'http://localhost:8080/api/salon-hours';
+  private base = '/api/salon-hours';
 
   constructor(private http: HttpClient) {}
 
