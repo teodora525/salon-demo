@@ -10,7 +10,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/shifts")
-@CrossOrigin(origins = "http://localhost:4200")
 public class ShiftAssignmentController {
 
     private final ShiftAssignmentService service;

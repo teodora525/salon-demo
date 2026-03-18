@@ -6,6 +6,8 @@ import demo.demo.dto.SalonHoursDto;
 import demo.demo.dto.SalonHoursUpsertDto;
 import demo.demo.repository.SalonSpecialDayRepository;
 import demo.demo.repository.SalonWorkingHoursRepository;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
 import java.time.DayOfWeek;
@@ -27,6 +29,7 @@ public class SalonHoursService {
     }
 
     // ======= READ for date (kalendar koristi ovo) =======
+    @Cacheable(value = "salonHours", key = "#date")
     public SalonHoursDto getHoursForDate(LocalDate date) {
 
         // 1) Special day override (najveći prioritet)
@@ -69,6 +72,7 @@ public class SalonHoursService {
 
     // ======= WEEKLY TEMPLATE =======
 
+    @Cacheable(value = "salonHoursWeekly")
     public Map<DayOfWeek, SalonHoursDto> getWeekly() {
         Map<DayOfWeek, SalonHoursDto> map = new EnumMap<>(DayOfWeek.class);
 
@@ -96,6 +100,7 @@ public class SalonHoursService {
         return map;
     }
 
+    @CacheEvict(value = {"salonHours", "salonHoursWeekly"}, allEntries = true)
     public SalonHoursDto updateWeekly(DayOfWeek dayOfWeek, SalonHoursUpsertDto dto) {
         SalonWorkingHours wh = workingHoursRepo.findByDayOfWeek(dayOfWeek)
                 .orElseGet(() -> {
@@ -122,6 +127,7 @@ public class SalonHoursService {
 
     // ======= SPECIAL DAY =======
 
+    @CacheEvict(value = "salonHours", key = "#date")
     public SalonHoursDto upsertSpecialDay(LocalDate date, SalonHoursUpsertDto dto) {
         SalonSpecialDay sd = specialDayRepo.findByDate(date)
                 .orElseGet(() -> {
@@ -146,6 +152,7 @@ public class SalonHoursService {
         );
     }
 
+    @CacheEvict(value = "salonHours", key = "#date")
     public void deleteSpecialDay(LocalDate date) {
         specialDayRepo.findByDate(date).ifPresent(specialDayRepo::delete);
     }

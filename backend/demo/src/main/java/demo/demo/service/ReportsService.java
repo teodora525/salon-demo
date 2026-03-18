@@ -25,12 +25,12 @@ public class ReportsService {
     private LocalDateTime fromDT(LocalDate from) { return from.atStartOfDay(); }
     private LocalDateTime toExclusive(LocalDate to) { return to.plusDays(1).atStartOfDay(); }
 
-    // ====== (1) Promet po danu (iz Reservation ili Invoice – ti već imaš iz Reservation) ======
+    // ====== (1) Promet po danu (iz Invoice – uključuje i proizvode) ======
     public List<DailyRevenueDto> dailyRevenue(LocalDate from, LocalDate to) {
         if (from == null || to == null) throw new IllegalArgumentException("from/to su obavezni");
         if (to.isBefore(from)) throw new IllegalArgumentException("to ne sme biti pre from");
 
-        List<Object[]> rows = reservationRepository.dailyRevenueNative(fromDT(from), toExclusive(to), "COMPLETED");
+        List<Object[]> rows = invoiceRepository.dailyRevenueNative(fromDT(from), toExclusive(to));
 
         List<DailyRevenueDto> out = new ArrayList<>();
         for (Object[] row : rows) {

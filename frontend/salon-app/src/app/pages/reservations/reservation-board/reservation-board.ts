@@ -1,4 +1,4 @@
-import {Component, OnInit, OnDestroy, ElementRef, ViewChild, HostListener} from '@angular/core';
+import {Component, OnInit, OnDestroy, ElementRef, ViewChild, HostListener, ChangeDetectionStrategy, ChangeDetectorRef} from '@angular/core';
 import { ReservationApiService } from '../../../services/reservation.service';
 import { SalonHoursApiService } from '../../../services/salon-hours.service';
 import { EmployeeService } from '../../../services/employee.service';
@@ -32,6 +32,7 @@ type Block = {
   selector: 'app-reservations-board',
   templateUrl: './reservation-board.html',
   styleUrls: ['./reservation-board.css'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: false
 })
 export class ReservationBoard implements OnInit, OnDestroy {
@@ -1036,21 +1037,9 @@ export class ReservationBoard implements OnInit, OnDestroy {
 
     this.checkoutService.checkout(req).subscribe({
       next: (resp) => {
-        const id = this.paymentReservation?.id;
-        if (!id) return;
-
-        this.reservationApi.pay(id).subscribe({
-          next: () => {
-            alert(`Naplata uspešna. Račun #${resp.invoiceId} | Ukupno: ${resp.total}`);
-            this.closePayment();
-            this.reloadDay();
-          },
-          error: () => {
-            alert('Naplata prošla, ali nije obeleženo kao plaćeno. Proveri rezervaciju.');
-            this.closePayment();
-            this.reloadDay();
-          }
-        });
+        alert(`Naplata uspešna. Račun #${resp.invoiceId} | Ukupno: ${resp.total}`);
+        this.closePayment();
+        this.reloadDay();
       },
       error: (err) => alert(err?.error?.message || 'Greška pri naplati.')
     });

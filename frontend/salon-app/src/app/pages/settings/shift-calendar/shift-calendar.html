@@ -45,6 +45,8 @@
     </div>
   </div>
 
+  <div *ngIf="errorMessage" class="error-msg">{{ errorMessage }}</div>
+
   <div *ngIf="loading" class="loading">Učitavanje…</div>
 
   <div class="cal" *ngIf="!loading">

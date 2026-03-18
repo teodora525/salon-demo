@@ -18,7 +18,7 @@ public class SmsReminderScheduler {
     private final ReservationRepository reservationRepository;
     private final SmsService smsService;
 
-    @Scheduled(fixedDelay = 5 * 60 * 1000) // na 5 minuta
+    @Scheduled(fixedRate = 5 * 60 * 1000) // na 5 minuta
     @Transactional
     public void sendSmsReminders() {
 
@@ -30,8 +30,13 @@ public class SmsReminderScheduler {
                 .findForSmsReminder(from, to, ReservationStatus.SCHEDULED);
 
         for (Reservation r : list) {
-            smsService.sendReminder(r);
-            r.setSmsReminderSent(true);
+            try {
+                smsService.sendReminder(r);
+                r.setSmsReminderSent(true);
+            } catch (Exception e) {
+                // Log failed SMS attempt and continue
+                System.err.println("Failed to send reminder for reservation " + r.getId() + ": " + e.getMessage());
+            }
         }
     }
 }

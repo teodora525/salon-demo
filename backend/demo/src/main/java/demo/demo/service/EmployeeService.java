@@ -30,7 +30,6 @@ public class EmployeeService {
         existing.setPhoneNumber(updated.getPhoneNumber());
         existing.setRole(updated.getRole());
         existing.setSlava(updated.getSlava());
-        existing.setVacation(updated.getVacation());
         return repo.save(existing);
     }
 
