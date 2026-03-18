@@ -205,58 +205,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
     this.employeeService.getAll().subscribe(emps => {
       this.employees = emps ?? [];
 
-      this.employeeOffMap.clear();
-
-      // Ako je salon zatvoren, svi zaposleni su OFF i nema potrebe za API pozivima
-      if (!this.hours?.open) {
-        for (const e of this.employees) {
-          this.employeeOffMap.set(e.id!, true);
-        }
-        
-        this.servicesApi.getAll().subscribe(svcs => {
-          this.services = svcs ?? [];
-          this.clientService.getAll().subscribe(cls => {
-            this.clients = cls ?? [];
-            this.reservationApi.getDay(this.date).subscribe(res => {
-              this.reservations = res ?? [];
-              this.blocks = this.computeBlocks();
-              this.loading = false;
-              setTimeout(() => this.updateNowLine(), 0);
-            });
-          });
-        });
-        return;
-      }
-
-    // ✅ 1) odredi ko je OFF za izabrani datum
-    const checks = (this.employees ?? []).map(e => {
-      const id = e.id!;
-      return new Promise<void>((resolve) => {
-        this.reservationApi.getEmployeeRange(id, this.date).subscribe({
-          next: (range: any) => {
-            const shift = String(range?.shift ?? range?.type ?? '').toUpperCase();
-            if (shift === 'OFF') {
-              this.employeeOffMap.set(id, true);
-              this.employeeRangeMap.delete(id);
-            } else {
-              this.employeeRangeMap.set(id, { start: range.start, end: range.end });
-              this.employeeOffMap.set(id, false);
-            }
-            resolve();
-          },
-          error: (err) => {
-            const msg = err?.error?.message ?? err?.message ?? err;
-            console.warn(`Employee ${id} range unavailable for ${this.date}:`, msg);
-            this.employeeOffMap.set(id, true);
-            this.employeeRangeMap.delete(id);
-            resolve();
-          }
-        });
-      });
-    });
-
-      // ✅ 2) tek kad završimo OFF check, učitaj ostalo
-      Promise.all(checks).then(() => {
+      this.reloadEmployeeRanges().then(() => {
         this.servicesApi.getAll().subscribe(svcs => {
           this.services = svcs ?? [];
 

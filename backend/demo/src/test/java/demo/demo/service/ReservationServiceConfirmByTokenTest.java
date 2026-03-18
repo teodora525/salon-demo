@@ -15,6 +15,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -63,13 +65,14 @@ class ReservationServiceConfirmByTokenTest {
     }
 
     @Test
-    void confirmByToken_invalidToken_throwsException() {
+    void confirmByToken_invalidToken_throwsNotFoundException() {
         when(reservationRepo.findByConfirmationToken("bad-token")).thenReturn(Optional.empty());
 
-        RuntimeException ex = assertThrows(RuntimeException.class,
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
                 () -> reservationService.confirmByToken("bad-token"));
 
-        assertTrue(ex.getMessage().contains("Invalid confirmation token"));
+        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+        assertTrue(ex.getReason().contains("Invalid confirmation token"));
         verify(reservationRepo, never()).save(any());
     }
 
