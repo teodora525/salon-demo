@@ -1,5 +1,10 @@
 package demo.demo.service;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.List;
+
 import demo.demo.domain.Client;
 import demo.demo.domain.Employee;
 import demo.demo.domain.Reservation;
@@ -14,11 +19,6 @@ import demo.demo.repository.EmployeeRepository;
 import demo.demo.repository.EmployeeVacationRepository;
 import demo.demo.repository.ReservationRepository;
 import demo.demo.repository.ServiceRepository;
-
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.LocalTime;
-import java.util.List;
 
 @org.springframework.stereotype.Service
 public class ReservationService {
@@ -70,17 +70,17 @@ public class ReservationService {
 
     public ReservationDto createFromDto(ReservationDto dto) {
         // obavezna polja
-        if (dto.getClientId() == null) throw new RuntimeException("clientId is required");
-        if (dto.getEmployeeId() == null) throw new RuntimeException("employeeId is required");
-        if (dto.getServiceId() == null) throw new RuntimeException("serviceId is required");
-        if (dto.getStartTime() == null) throw new RuntimeException("startTime is required");
+        if (dto.getClientId() == null) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "clientId is required");
+        if (dto.getEmployeeId() == null) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "employeeId is required");
+        if (dto.getServiceId() == null) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "serviceId is required");
+        if (dto.getStartTime() == null) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "startTime is required");
 
         Client client = clientRepo.findById(dto.getClientId())
-                .orElseThrow(() -> new RuntimeException("Client not found"));
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Client not found"));
         Employee employee = employeeRepo.findById(dto.getEmployeeId())
-                .orElseThrow(() -> new RuntimeException("Employee not found"));
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Employee not found"));
         Service service = serviceRepo.findById(dto.getServiceId())
-                .orElseThrow(() -> new RuntimeException("Service not found"));
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Service not found"));
 
         Reservation r = new Reservation();
         r.setClient(client);
@@ -114,7 +114,7 @@ public class ReservationService {
 
         // OVERLAP PROVERA
         if (reservationRepo.existsOverlapping(employee, r.getStartTime(), r.getEndTime(), ReservationStatus.CANCELED)) {
-            throw new RuntimeException("Reservation overlaps with an existing one.");
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Reservation overlaps with an existing one.");
         }
 
         Reservation saved = reservationRepo.save(r);
@@ -128,19 +128,19 @@ public class ReservationService {
         // update relacije (ako stižu)
         if (dto.getClientId() != null) {
             Client client = clientRepo.findById(dto.getClientId())
-                    .orElseThrow(() -> new RuntimeException("Client not found"));
+                    .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Client not found"));
             existing.setClient(client);
         }
 
         if (dto.getEmployeeId() != null) {
             Employee employee = employeeRepo.findById(dto.getEmployeeId())
-                    .orElseThrow(() -> new RuntimeException("Employee not found"));
+                    .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Employee not found"));
             existing.setEmployee(employee);
         }
 
         if (dto.getServiceId() != null) {
             Service service = serviceRepo.findById(dto.getServiceId())
-                    .orElseThrow(() -> new RuntimeException("Service not found"));
+                    .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Service not found"));
             existing.setService(service);
         }
 
@@ -168,7 +168,7 @@ public class ReservationService {
             if (reservationRepo.existsOverlappingExcludingId(existing.getEmployee(), existing.getId(), 
                                                              existing.getStartTime(), existing.getEndTime(), 
                                                              ReservationStatus.CANCELED)) {
-                throw new RuntimeException("Reservation overlaps with an existing one.");
+                throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Reservation overlaps with an existing one.");
             }
         } else {
             // bar osnovna provera vremena
@@ -185,15 +185,15 @@ public class ReservationService {
     // ======== VALIDACIJE ========
 
     private void validateBasics(LocalDateTime start, LocalDateTime end) {
-        if (start == null) throw new RuntimeException("StartTime is required");
-        if (end == null) throw new RuntimeException("EndTime is required");
+        if (start == null) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "StartTime is required");
+        if (end == null) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "EndTime is required");
 
         if (!end.isAfter(start)) {
-            throw new RuntimeException("EndTime must be after StartTime");
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "EndTime must be after StartTime");
         }
 
         if (!start.toLocalDate().equals(end.toLocalDate())) {
-            throw new RuntimeException("Reservation must be within the same day.");
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Reservation must be within the same day.");
         }
     }
 
@@ -203,13 +203,13 @@ public class ReservationService {
         var h = salonHoursService.getHoursForDate(date);
 
         if (!h.isOpen()) {
-            throw new RuntimeException("Salon is closed for selected date.");
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Salon is closed for selected date.");
         }
 
         // ako je salon otvoren, moraju biti podešene obe smene
         if (h.getFirstShiftStart() == null || h.getFirstShiftEnd() == null
                 || h.getSecondShiftStart() == null || h.getSecondShiftEnd() == null) {
-            throw new RuntimeException("Salon working hours not configured for selected date.");
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Salon working hours not configured for selected date.");
         }
 
         LocalTime st = start.toLocalTime();
@@ -224,7 +224,7 @@ public class ReservationService {
                         !en.isAfter(h.getSecondShiftEnd());
 
         if (!(inFirstShift || inSecondShift)) {
-            throw new RuntimeException("Reservation is outside salon working hours.");
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Reservation is outside salon working hours.");
         }
     }
 
@@ -233,17 +233,17 @@ public class ReservationService {
         LocalDate date = start.toLocalDate();
 
         if (vacationRepo.isOnVacation(employee.getId(), date)) {
-            throw new RuntimeException("Employee is on vacation on the selected date.");
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Employee is on vacation on the selected date.");
         }
 
         ShiftType shift = shiftOverrideService.getEffectiveShift(employee.getId(), date);
 
         if (shift == ShiftType.OFF) {
-            throw new RuntimeException("Employee does not work on selected date.");
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Employee does not work on selected date.");
         }
 
         var h = salonHoursService.getHoursForDate(date);
-        if (!h.isOpen()) throw new RuntimeException("Salon is closed for selected date.");
+        if (!h.isOpen()) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Salon is closed for selected date.");
 
         LocalTime shiftStart;
         LocalTime shiftEnd;
@@ -260,14 +260,14 @@ public class ReservationService {
         }
 
         if (shiftStart == null || shiftEnd == null) {
-            throw new RuntimeException("Salon shift hours not configured for selected date.");
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Salon shift hours not configured for selected date.");
         }
 
         LocalTime st = start.toLocalTime();
         LocalTime en = end.toLocalTime();
 
         if (st.isBefore(shiftStart) || en.isAfter(shiftEnd)) {
-            throw new RuntimeException("Reservation is outside employee shift.");
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Reservation is outside employee shift.");
         }
     }
 
@@ -304,18 +304,21 @@ public class ReservationService {
 
     // ovo su heleperi za time slot
     public List<TimeSlotDto> getEmployeeSlots(Long employeeId, Long serviceId, LocalDate date, int stepMinutes) {
-        if (employeeId == null) throw new RuntimeException("employeeId is required");
-        if (serviceId == null) throw new RuntimeException("serviceId is required");
-        if (date == null) throw new RuntimeException("date is required");
+        if (employeeId == null) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "employeeId is required");
+        if (serviceId == null) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "serviceId is required");
+        if (date == null) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "date is required");
         if (stepMinutes <= 0) stepMinutes = 30;
 
         Employee employee = employeeRepo.findById(employeeId)
-                .orElseThrow(() -> new RuntimeException("Employee not found"));
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Employee not found"));
         Service service = serviceRepo.findById(serviceId)
-                .orElseThrow(() -> new RuntimeException("Service not found"));
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Service not found"));
 
         // 1) shift range
-        ShiftRange range = getEmployeeShiftRange(employeeId, date); // baca ako OFF
+        ShiftRange range = getEmployeeShiftRange(employeeId, date);
+        if (range.shiftType == ShiftType.OFF) {
+            return java.util.Collections.emptyList(); // prazno ako ne radi
+        }
         LocalDateTime shiftStart = LocalDateTime.of(date, range.start);
         LocalDateTime shiftEnd = LocalDateTime.of(date, range.end);
 
@@ -349,14 +352,15 @@ public class ReservationService {
     }
 
     public ShiftRangeDto getEmployeeWorkingRange(Long employeeId, LocalDate date) {
-        if (employeeId == null) throw new RuntimeException("employeeId is required");
-        if (date == null) throw new RuntimeException("date is required");
+        if (employeeId == null) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "employeeId is required");
+        if (date == null) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "date is required");
 
         ShiftRange range = getEmployeeShiftRange(employeeId, date);
         ShiftRangeDto dto = new ShiftRangeDto();
         dto.setDate(date);
         dto.setStart(range.start);
         dto.setEnd(range.end);
+        dto.setShift(range.shiftType.name());
         return dto;
     }
 
@@ -377,22 +381,22 @@ public class ReservationService {
         ShiftType shift = shiftOverrideService.getEffectiveShift(employeeId, date);
 
         if (shift == ShiftType.OFF) {
-            throw new RuntimeException("Employee does not work on selected date.");
+            return new ShiftRange(null, null, shift);
         }
 
         var h = salonHoursService.getHoursForDate(date);
-        if (!h.isOpen()) throw new RuntimeException("Salon is closed for selected date.");
+        if (!h.isOpen()) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Salon is closed for selected date.");
 
         if (h.getFirstShiftStart() == null || h.getFirstShiftEnd() == null
                 || h.getSecondShiftStart() == null || h.getSecondShiftEnd() == null) {
-            throw new RuntimeException("Salon working hours not configured for selected date.");
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Salon working hours not configured for selected date.");
         }
 
-        if (shift == ShiftType.FIRST)  return new ShiftRange(h.getFirstShiftStart(),  h.getFirstShiftEnd());
-        if (shift == ShiftType.SECOND) return new ShiftRange(h.getSecondShiftStart(), h.getSecondShiftEnd());
+        if (shift == ShiftType.FIRST)  return new ShiftRange(h.getFirstShiftStart(),  h.getFirstShiftEnd(), shift);
+        if (shift == ShiftType.SECOND) return new ShiftRange(h.getSecondShiftStart(), h.getSecondShiftEnd(), shift);
 
         // BOTH: prikaz od početka prve do kraja druge
-        return new ShiftRange(h.getFirstShiftStart(), h.getSecondShiftEnd());
+        return new ShiftRange(h.getFirstShiftStart(), h.getSecondShiftEnd(), shift);
     }
 
 
@@ -401,9 +405,11 @@ public class ReservationService {
     private static class ShiftRange {
         final LocalTime start;
         final LocalTime end;
-        ShiftRange(LocalTime start, LocalTime end) {
+        final ShiftType shiftType;
+        ShiftRange(LocalTime start, LocalTime end, ShiftType shiftType) {
             this.start = start;
             this.end = end;
+            this.shiftType = shiftType;
         }
     }
 
@@ -413,7 +419,7 @@ public class ReservationService {
 
         // ne može otkazati ako je već završen
         if (r.getStatus() == ReservationStatus.COMPLETED) {
-            throw new RuntimeException("Ne može otkazivanje: termin je već završen.");
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Ne može otkazivanje: termin je već završen.");
         }
 
         // ako je već otkazan, samo vrati
@@ -432,7 +438,7 @@ public class ReservationService {
 
         // ne može završiti ako je otkazan
         if (r.getStatus() == ReservationStatus.CANCELED) {
-            throw new RuntimeException("Ne može završetak: termin je otkazan.");
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Ne može završetak: termin je otkazan.");
         }
 
         // ako je već završen, samo vrati

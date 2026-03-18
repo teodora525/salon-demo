@@ -37,11 +37,15 @@
           <div class="timeRow" [class.disabled]="!r.form.value.open">
             <div>
               <label>Od</label>
-              <input type="time" formControlName="firstShiftStart" [disabled]="!r.form.value.open" />
+              <select formControlName="firstShiftStart">
+                <option *ngFor="let t of timeOptions" [value]="t">{{ t }}</option>
+              </select>
             </div>
             <div>
               <label>Do</label>
-              <input type="time" formControlName="firstShiftEnd" [disabled]="!r.form.value.open" />
+              <select formControlName="firstShiftEnd">
+                <option *ngFor="let t of timeOptions" [value]="t">{{ t }}</option>
+              </select>
             </div>
           </div>
         </td>
@@ -50,11 +54,15 @@
           <div class="timeRow" [class.disabled]="!r.form.value.open">
             <div>
               <label>Od</label>
-              <input type="time" formControlName="secondShiftStart" [disabled]="!r.form.value.open" />
+              <select formControlName="secondShiftStart">
+                <option *ngFor="let t of timeOptions" [value]="t">{{ t }}</option>
+              </select>
             </div>
             <div>
               <label>Do</label>
-              <input type="time" formControlName="secondShiftEnd" [disabled]="!r.form.value.open" />
+              <select formControlName="secondShiftEnd">
+                <option *ngFor="let t of timeOptions" [value]="t">{{ t }}</option>
+              </select>
             </div>
           </div>
         </td>

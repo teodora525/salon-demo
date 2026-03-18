@@ -1,4 +1,4 @@
-import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { EmployeeService } from '../../../services/employee.service';
 import { Employee } from '../../../models/employee.model';
 import { ShiftOverridesApiService } from '../../../services/shift-overrides.service';
@@ -43,6 +43,7 @@ export class ShiftCalendar implements OnInit {
 
   // SETTINGS (iz weekly radnog vremena)
   worksSunday = false;
+  private weeklyHours: Record<string, SalonHoursDto> = {};
   shiftTimes = {
     firstStart: '08:00',
     firstEnd: '14:00',
@@ -74,14 +75,14 @@ export class ShiftCalendar implements OnInit {
     // 1) učitaj weekly radno vreme (izvor istine) + nedelja
     this.salonHoursApi.getWeekly().subscribe({
       next: (weekly: Record<string, SalonHoursDto>) => {
-        const sun = weekly['SUNDAY'];
-        this.worksSunday = !!sun?.open;
+        this.weeklyHours = weekly;
+        this.worksSunday = !!weekly['SUNDAY']?.open;
 
         // Uzmi neki "referentni" dan za labele (MONDAY ako postoji)
         const ref =
           weekly['MONDAY'] ??
           Object.values(weekly).find(x => x?.open) ??
-          sun;
+          weekly['SUNDAY'];
 
         const fss = ref?.firstShiftStart ?? '08:00';
         const fse = ref?.firstShiftEnd ?? '14:00';
@@ -94,12 +95,13 @@ export class ShiftCalendar implements OnInit {
           secondStart: sss,
           secondEnd: sse
         };
-this.shiftOptions = [
-  { value: 'FIRST', label: `Prva (${fss}-${fse})` },
-  { value: 'SECOND', label: `Druga (${sss}-${sse})` },
-  { value: 'OFF', label: 'Ne radi' },
-  { value: 'BOTH', label: `Obe smene (${fss}-${sse})` },
-];
+
+        this.shiftOptions = [
+          { value: 'FIRST',  label: `Prva (${fss}-${fse})` },
+          { value: 'SECOND', label: `Druga (${sss}-${sse})` },
+          { value: 'OFF',    label: 'Ne radi' },
+          { value: 'BOTH',   label: `Obe smene (${fss}-${sse})` },
+        ];
       }
     });
 
@@ -225,13 +227,20 @@ this.shiftOptions = [
   }
 
   // ======= NERADNI DANI (po weekly) =======
-  private isSundayIso(iso: string): boolean {
-    const d = new Date(iso + 'T00:00:00');
-    return d.getDay() === 0;
+  private static readonly DOW_MAP: string[] = [
+    'SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'
+  ];
+
+  private isoDow(iso: string): string {
+    return ShiftCalendar.DOW_MAP[new Date(iso + 'T00:00:00').getDay()];
   }
 
   isClosedBySalon(iso: string): boolean {
-    return this.isSundayIso(iso) && !this.worksSunday;
+    const dow = this.isoDow(iso);
+    const h = this.weeklyHours[dow];
+    // If weekly hours not yet loaded, fall through (safe default = open)
+    if (!h) return false;
+    return !h.open;
   }
 
   openDay(cell: Cell) {
@@ -243,6 +252,20 @@ this.shiftOptions = [
     // inicijalno uzmi override ako postoji, inače ćemo dohvatiti base
     const current = this.overrides[cell.iso];
     this.pickedShift = current ?? 'OFF';
+
+    // Postavi shiftOptions sa vremenima specifičnim za taj dan
+    const dow = this.isoDow(cell.iso);
+    const dayH = this.weeklyHours[dow];
+    const fss = dayH?.firstShiftStart  ?? this.shiftTimes.firstStart;
+    const fse = dayH?.firstShiftEnd    ?? this.shiftTimes.firstEnd;
+    const sss = dayH?.secondShiftStart ?? this.shiftTimes.secondStart;
+    const sse = dayH?.secondShiftEnd   ?? this.shiftTimes.secondEnd;
+    this.shiftOptions = [
+      { value: 'FIRST',  label: `Prva (${fss}-${fse})` },
+      { value: 'SECOND', label: `Druga (${sss}-${sse})` },
+      { value: 'OFF',    label: 'Ne radi' },
+      { value: 'BOTH',   label: `Obe smene (${fss}-${sse})` },
+    ];
 
     // Izračunaj base shift iz template-a (po dayOfWeek)
     const dayOfWeek = this.isoToDayOfWeek(cell.iso);

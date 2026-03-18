@@ -22,6 +22,7 @@ export class SalonWorkingTimeComponent implements OnInit {
   success: string | null = null;
 
   days: DayRow[] = [];
+  timeOptions: string[] = [];
 
   // redosled dana (pon->ned) da UI bude logičan
   private order: DayOfWeek[] = ['MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY','SUNDAY'];
@@ -41,18 +42,40 @@ export class SalonWorkingTimeComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    this.days = this.order.map(day => ({
-      day,
-      label: this.labels[day],
-      form: this.fb.group({
+    // Generišemo vremena na 15 min
+    for (let h = 0; h < 24; h++) {
+      for (let m = 0; m < 60; m += 15) {
+        const hh = h.toString().padStart(2, '0');
+        const mm = m.toString().padStart(2, '0');
+        this.timeOptions.push(`${hh}:${mm}`);
+      }
+    }
+
+    this.days = this.order.map(day => {
+      const form = this.fb.group({
         open: [true],
         firstShiftStart: ['08:00', Validators.required],
         firstShiftEnd:   ['14:00', Validators.required],
         secondShiftStart: ['14:00', Validators.required],
         secondShiftEnd:   ['20:00', Validators.required],
         note: ['']
-      })
-    }));
+      });
+
+      form.get('open')?.valueChanges.subscribe(open => {
+        const controls = ['firstShiftStart', 'firstShiftEnd', 'secondShiftStart', 'secondShiftEnd'];
+        controls.forEach(c => {
+          const ctrl = form.get(c);
+          if (open) ctrl?.enable({ emitEvent: false });
+          else ctrl?.disable({ emitEvent: false });
+        });
+      });
+
+      return {
+        day,
+        label: this.labels[day],
+        form
+      };
+    });
 
     this.load();
   }
@@ -93,7 +116,7 @@ export class SalonWorkingTimeComponent implements OnInit {
     const src = this.days.find(d => d.day === fromDay);
     if (!src) return;
 
-    const v = src.form.value;
+    const v = src.form.getRawValue();
     this.days.forEach(d => {
       d.form.patchValue({
         open: v.open,
@@ -111,7 +134,7 @@ export class SalonWorkingTimeComponent implements OnInit {
 
     // validacija po danima
     for (const r of this.days) {
-      const v = r.form.value;
+      const v = r.form.getRawValue();
 
       if (!v.open) continue; // zatvoreno: vremena ne bitna
 
@@ -138,7 +161,7 @@ export class SalonWorkingTimeComponent implements OnInit {
 
     // snimamo svaki dan posebno (PUT /weekly/{day})
     const reqs = this.days.map(r => {
-      const v = r.form.value;
+      const v = r.form.getRawValue();
 
       const dto: SalonHoursUpsertDto = {
         open: !!v.open,
