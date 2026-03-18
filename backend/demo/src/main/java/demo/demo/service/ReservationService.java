@@ -19,8 +19,8 @@ import demo.demo.repository.EmployeeRepository;
 import demo.demo.repository.EmployeeVacationRepository;
 import demo.demo.repository.ReservationRepository;
 import demo.demo.repository.ServiceRepository;
-import HttpStatus;
-import ResponseStatusException;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 @org.springframework.stereotype.Service
 public class ReservationService {
