@@ -1,4 +1,4 @@
-<div class="modal-backdrop" *ngIf="open" (click)="onBackdrop($event)">
+<div class="modal-backdrop" *ngIf="open && client" (click)="onBackdrop($event)">
   <div class="modal" (click)="stop($event)">
     <div class="head">
       <div>

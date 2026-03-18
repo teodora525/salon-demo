@@ -11,7 +11,7 @@
 .card { background: #fff; border-radius: 12px; padding: 14px; border: 1px solid #e6e6e6; }
 .timeRow { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
 label { display: block; font-size: 12px; opacity: 0.8; margin-bottom: 6px; }
-input[type="time"] { width: 100%; padding: 8px 10px; border: 1px solid #ddd; border-radius: 10px; }
+input[type="time"], select { width: 100%; padding: 8px 10px; border: 1px solid #ddd; border-radius: 10px; cursor: pointer; background: #fff; }
 
 .actions { display: flex; gap: 10px; margin-top: 14px; }
 

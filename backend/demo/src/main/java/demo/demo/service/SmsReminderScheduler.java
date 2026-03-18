@@ -4,6 +4,8 @@ import demo.demo.domain.Reservation;
 import demo.demo.enums.ReservationStatus;
 import demo.demo.repository.ReservationRepository;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,6 +16,8 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class SmsReminderScheduler {
+
+    private static final Logger log = LoggerFactory.getLogger(SmsReminderScheduler.class);
 
     private final ReservationRepository reservationRepository;
     private final SmsService smsService;
@@ -35,7 +39,7 @@ public class SmsReminderScheduler {
                 r.setSmsReminderSent(true);
             } catch (Exception e) {
                 // Log failed SMS attempt and continue
-                System.err.println("Failed to send reminder for reservation " + r.getId() + ": " + e.getMessage());
+                log.error("Failed to send reminder for reservation {}", r.getId(), e);
             }
         }
     }

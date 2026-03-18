@@ -205,29 +205,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
     this.employeeService.getAll().subscribe(emps => {
       this.employees = emps ?? [];
 
-      // ✅ 1) odredi ko je OFF za izabrani datum
-      this.employeeOffMap.clear();
-
-      const checks = (this.employees ?? []).map(e => {
-        const id = e.id!;
-        return new Promise<void>((resolve) => {
-          this.reservationApi.getEmployeeRange(id, this.date).subscribe({
-            next: (range) => {
-              this.employeeRangeMap.set(id, { start: range.start, end: range.end });
-              this.employeeOffMap.set(id, false);
-              resolve();
-            },
-            error: () => {
-              this.employeeOffMap.set(id, true);
-              this.employeeRangeMap.delete(id);
-              resolve();
-            }
-          });
-        });
-      });
-
-      // ✅ 2) tek kad završimo OFF check, učitaj ostalo
-      Promise.all(checks).then(() => {
+      this.reloadEmployeeRanges().then(() => {
         this.servicesApi.getAll().subscribe(svcs => {
           this.services = svcs ?? [];
 

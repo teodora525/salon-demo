@@ -4,11 +4,13 @@ import demo.demo.domain.Employee;
 import demo.demo.domain.EmployeeVacation;
 import demo.demo.repository.EmployeeRepository;
 import demo.demo.repository.EmployeeVacationRepository;
-import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
 
@@ -36,13 +38,24 @@ public class EmployeeVacationController {
             @RequestBody Map<String, String> body
     ) {
         Employee employee = employeeRepo.findById(employeeId)
-                .orElseThrow(() -> new RuntimeException("Employee not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found"));
 
-        LocalDate startDate = LocalDate.parse(body.get("startDate"));
-        LocalDate endDate = LocalDate.parse(body.get("endDate"));
+        String startStr = body.get("startDate");
+        String endStr = body.get("endDate");
+        if (startStr == null || endStr == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "startDate and endDate are required");
+        }
+        LocalDate startDate;
+        LocalDate endDate;
+        try {
+            startDate = LocalDate.parse(startStr);
+            endDate = LocalDate.parse(endStr);
+        } catch (DateTimeParseException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid date format, expected YYYY-MM-DD");
+        }
 
         if (endDate.isBefore(startDate)) {
-            throw new RuntimeException("endDate must be after or equal to startDate");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "endDate must be after or equal to startDate");
         }
 
         EmployeeVacation vacation = new EmployeeVacation(employee, startDate, endDate);
@@ -52,7 +65,7 @@ public class EmployeeVacationController {
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long employeeId, @PathVariable Long id) {
         EmployeeVacation vacation = vacationRepo.findById(id)
-                .orElseThrow(() -> new RuntimeException("Vacation not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Vacation not found"));
 
         if (!vacation.getEmployee().getId().equals(employeeId)) {
             return ResponseEntity.status(403).build();
