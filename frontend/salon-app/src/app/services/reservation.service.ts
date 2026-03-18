@@ -37,10 +37,6 @@ export class ReservationApiService {
     return this.http.patch<ReservationDto>(`${this.baseUrl}/${id}/complete`, {});
   }
 
-  pay(id: number) {
-    return this.http.patch<ReservationDto>(`${this.baseUrl}/${id}/pay`, {});
-  }
-
   getEmployeeRange(employeeId: number, date: string) {
     return this.http.get<any>(`${this.baseUrl}/employee-range?employeeId=${employeeId}&date=${date}`);
   }

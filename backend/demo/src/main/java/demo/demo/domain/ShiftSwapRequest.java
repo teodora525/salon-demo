@@ -30,9 +30,9 @@ public class ShiftSwapRequest {
     @JoinColumn(name = "to_employee_id", nullable = false)
     private Employee toEmployee;
 
-//    @Enumerated(EnumType.STRING)
-//    @Column(nullable = false, length = 20)
-//    private SwapStatus status = SwapStatus.PENDING;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private demo.demo.enums.SwapStatus status = demo.demo.enums.SwapStatus.PENDING;
 
     @Column(columnDefinition = "TEXT")
     private String reason;
@@ -40,4 +40,9 @@ public class ShiftSwapRequest {
     // ko je odobrio/odbio (vlasnik)
     private String decidedBy;
     private LocalDateTime decidedAt;
+    
+    @Column(nullable = false, updatable = false)
+    private LocalDateTime createdAt = LocalDateTime.now();
+    
+    private String createdBy; // The one who created the request
 }

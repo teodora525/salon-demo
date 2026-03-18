@@ -13,7 +13,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/reservations")
-@CrossOrigin(origins = "http://localhost:4200")
 public class ReservationController {
 
     private final ReservationService service;
@@ -81,9 +80,11 @@ public class ReservationController {
         return service.complete(id);
     }
 
-    @PatchMapping("/{id}/pay")
-    public ReservationDto pay(@PathVariable Long id) {
-        return service.pay(id);
+    // Public endpoint — accessible via SMS link (no auth required)
+    @GetMapping("/confirm")
+    public ResponseEntity<String> confirmByToken(@RequestParam("token") String token) {
+        String message = service.confirmByToken(token);
+        return ResponseEntity.ok(message);
     }
 
 }

@@ -11,6 +11,7 @@ import demo.demo.enums.ReservationStatus;
 import demo.demo.enums.ShiftType;
 import demo.demo.repository.ClientRepository;
 import demo.demo.repository.EmployeeRepository;
+import demo.demo.repository.EmployeeVacationRepository;
 import demo.demo.repository.ReservationRepository;
 import demo.demo.repository.ServiceRepository;
 
@@ -28,6 +29,7 @@ public class ReservationService {
     private final ServiceRepository serviceRepo;
 
     private final ShiftOverrideService shiftOverrideService;
+    private final EmployeeVacationRepository vacationRepo;
 
     // (SALON HOURS) Ako koristiš salon hours, ostavi ova 2 reda:
     private final SalonHoursService salonHoursService;
@@ -37,13 +39,15 @@ public class ReservationService {
                               EmployeeRepository employeeRepo,
                               ServiceRepository serviceRepo,
                               SalonHoursService salonHoursService, // (SALON HOURS)
-                              ShiftOverrideService shiftOverrideService) {
+                              ShiftOverrideService shiftOverrideService,
+                              EmployeeVacationRepository vacationRepo) {
         this.reservationRepo = reservationRepo;
         this.clientRepo = clientRepo;
         this.employeeRepo = employeeRepo;
         this.serviceRepo = serviceRepo;
         this.salonHoursService = salonHoursService; // (SALON HOURS)
         this.shiftOverrideService = shiftOverrideService;
+        this.vacationRepo = vacationRepo;
     }
 
     // ======== DTO API ========
@@ -99,11 +103,19 @@ public class ReservationService {
         r.setNote(dto.getNote());
         r.setSmsReminderSent(false);
 
-        // VALIDACIJE (bez overlap provere)
+        // Generiši token za SMS
+        r.setConfirmationToken(java.util.UUID.randomUUID().toString());
+
+        // VALIDACIJE
         validateBasics(r.getStartTime(), r.getEndTime());
         // (SALON HOURS)
         ensureWithinSalonHours(r.getStartTime(), r.getEndTime());
         ensureWithinEmployeeShift(employee, r.getStartTime(), r.getEndTime());
+
+        // OVERLAP PROVERA
+        if (reservationRepo.existsOverlapping(employee, r.getStartTime(), r.getEndTime(), ReservationStatus.CANCELED)) {
+            throw new RuntimeException("Reservation overlaps with an existing one.");
+        }
 
         Reservation saved = reservationRepo.save(r);
         return toDto(saved);
@@ -151,6 +163,13 @@ public class ReservationService {
             // (SALON HOURS)
             ensureWithinSalonHours(existing.getStartTime(), existing.getEndTime());
             ensureWithinEmployeeShift(existing.getEmployee(), existing.getStartTime(), existing.getEndTime());
+            
+            // OVERLAP PROVERA ZA UPDATE
+            if (reservationRepo.existsOverlappingExcludingId(existing.getEmployee(), existing.getId(), 
+                                                             existing.getStartTime(), existing.getEndTime(), 
+                                                             ReservationStatus.CANCELED)) {
+                throw new RuntimeException("Reservation overlaps with an existing one.");
+            }
         } else {
             // bar osnovna provera vremena
             validateBasics(existing.getStartTime(), existing.getEndTime());
@@ -212,6 +231,10 @@ public class ReservationService {
 
     private void ensureWithinEmployeeShift(Employee employee, LocalDateTime start, LocalDateTime end) {
         LocalDate date = start.toLocalDate();
+
+        if (vacationRepo.isOnVacation(employee.getId(), date)) {
+            throw new RuntimeException("Employee is on vacation on the selected date.");
+        }
 
         ShiftType shift = shiftOverrideService.getEffectiveShift(employee.getId(), date);
 
@@ -422,18 +445,19 @@ public class ReservationService {
         return toDto(saved);
     }
 
-    public ReservationDto pay(Long id) {
-        Reservation r = reservationRepo.findById(id)
-                .orElseThrow(() -> new RuntimeException("Reservation not found: " + id));
+    public String confirmByToken(String token) {
+        Reservation r = reservationRepo.findByConfirmationToken(token)
+                .orElseThrow(() -> new RuntimeException("Invalid confirmation token"));
 
         if (r.getStatus() == ReservationStatus.CANCELED) {
-            throw new RuntimeException("Ne može naplata: termin je otkazan.");
+            return "Termin je otkazan i ne može biti potvrđen.";
         }
 
-        r.setPaid(true);
-        r.setStatus(ReservationStatus.COMPLETED); // naplaćeno = završeno
-        Reservation saved = reservationRepo.save(r);
-        return toDto(saved);
+        r.setSmsConfirmed(true);
+        reservationRepo.save(r);
+        return "Hvala! Vaš termin je potvrđen za " +
+               r.getStartTime().toLocalDate() + " u " +
+               r.getStartTime().toLocalTime().toString().substring(0, 5) + ".";
     }
 
 }

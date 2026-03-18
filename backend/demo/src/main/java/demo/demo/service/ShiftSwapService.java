@@ -54,9 +54,14 @@ public class ShiftSwapService {
         return repo.save(r);
     }
 
+    @org.springframework.transaction.annotation.Transactional
     public void approve(Long requestId) {
         ShiftSwapRequest req = repo.findById(requestId)
                 .orElseThrow(() -> new RuntimeException("Request not found"));
+                
+        if (req.getStatus() != demo.demo.enums.SwapStatus.PENDING) {
+            throw new RuntimeException("Cannot approve request in current state");
+        }
 
         LocalDate date = req.getDate();
         DayOfWeek dayOfWeek = date.getDayOfWeek();
@@ -72,11 +77,22 @@ public class ShiftSwapService {
         shiftService.setShift(fromId, dayOfWeek, toShift);
         shiftService.setShift(toId, dayOfWeek, fromShift);
 
-        // zahtev završen -> brišemo
-        repo.deleteById(requestId);
+        req.setStatus(demo.demo.enums.SwapStatus.APPROVED);
+        req.setDecidedAt(java.time.LocalDateTime.now());
+        repo.save(req);
     }
 
+    @org.springframework.transaction.annotation.Transactional
     public void reject(Long requestId) {
-        repo.deleteById(requestId);
+        ShiftSwapRequest req = repo.findById(requestId)
+                .orElseThrow(() -> new RuntimeException("Request not found"));
+                
+        if (req.getStatus() != demo.demo.enums.SwapStatus.PENDING) {
+            throw new RuntimeException("Cannot reject request in current state");
+        }
+        
+        req.setStatus(demo.demo.enums.SwapStatus.REJECTED);
+        req.setDecidedAt(java.time.LocalDateTime.now());
+        repo.save(req);
     }
 }

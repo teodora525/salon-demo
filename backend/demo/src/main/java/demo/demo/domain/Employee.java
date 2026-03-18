@@ -10,7 +10,10 @@ import java.time.LocalDate;
 @Getter
 @Setter
 @Entity
-@Table(name = "employees")
+@Table(name = "employees", indexes = {
+    @Index(name = "idx_employee_active", columnList = "active"),
+    @Index(name = "idx_employee_phone", columnList = "phone_number")
+})
 public class Employee {
 
     @Id
@@ -23,19 +26,20 @@ public class Employee {
     @Enumerated(EnumType.STRING)
     private EmployeeRole role;
     private LocalDate slava;
-    private LocalDate vacation;  // datum kada kreće na godišnji (za sad 1 dan)
+    
+    @OneToMany(mappedBy = "employee", cascade = CascadeType.ALL, orphanRemoval = true)
+    private java.util.List<EmployeeVacation> vacations = new java.util.ArrayList<>();
+    
     @Column(nullable = false)
     private boolean active = true;
 
-
-    public Employee(Long id, String name, String lastName, String phoneNumber, EmployeeRole role, LocalDate slava, LocalDate vacation) {
+    public Employee(Long id, String name, String lastName, String phoneNumber, EmployeeRole role, LocalDate slava) {
         this.id = id;
         this.name = name;
         this.lastName = lastName;
         this.phoneNumber = phoneNumber;
         this.role = role;
         this.slava = slava;
-        this.vacation = vacation;
     }
 
     public Employee() {}

@@ -12,7 +12,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/shift-overrides")
-@CrossOrigin(origins = "http://localhost:4200")
 public class ShiftOverrideController {
 
     private final ShiftOverrideService service;

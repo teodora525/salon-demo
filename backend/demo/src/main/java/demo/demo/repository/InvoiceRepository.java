@@ -12,6 +12,19 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
 
     @Query(value = """
         select
+          (i.created_at::date) as day,
+          coalesce(sum(i.total), 0) as total
+        from invoices i
+        where i.created_at >= :from
+          and i.created_at < :to
+        group by day
+        order by day
+    """, nativeQuery = true)
+    List<Object[]> dailyRevenueNative(@Param("from") LocalDateTime from,
+                                      @Param("to") LocalDateTime to);
+
+    @Query(value = """
+        select
           extract(year from i.created_at) as y,
           extract(month from i.created_at) as m,
           coalesce(sum(i.total), 0) as total

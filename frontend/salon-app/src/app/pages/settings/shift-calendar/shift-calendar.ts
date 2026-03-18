@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
 import { EmployeeService } from '../../../services/employee.service';
 import { Employee } from '../../../models/employee.model';
 import { ShiftOverridesApiService } from '../../../services/shift-overrides.service';
@@ -60,12 +60,14 @@ export class ShiftCalendar implements OnInit {
   selected = new Set<string>();   // set ISO datuma
   lastClickedIso = '';            // za SHIFT range
   bulkShift: ShiftType = 'FIRST'; // šta primenjujemo
+  errorMessage = '';
 
   constructor(
     private employeeService: EmployeeService,
     private overridesApi: ShiftOverridesApiService,
     private templateApi: ShiftsApiService,
-    private salonHoursApi: SalonHoursApiService
+    private salonHoursApi: SalonHoursApiService,
+    private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit(): void {
@@ -204,6 +206,7 @@ this.shiftOptions = [
   loadOverrides() {
     if (!this.employeeId) return;
     this.loading = true;
+    this.errorMessage = '';
     const { from, to } = this.monthRange();
 
     this.overridesApi.list(this.employeeId, from, to).subscribe({
@@ -211,8 +214,13 @@ this.shiftOptions = [
         this.overrides = {};
         (list ?? []).forEach(o => this.overrides[o.date] = o.shift);
         this.loading = false;
+        this.cdr.markForCheck();
       },
-      error: () => (this.loading = false)
+      error: () => {
+        this.loading = false;
+        this.errorMessage = 'Greška pri učitavanju smena. Pokušajte ponovo.';
+        this.cdr.markForCheck();
+      }
     });
   }
 
@@ -262,6 +270,7 @@ this.shiftOptions = [
   savePicker() {
     if (!this.employeeId) return;
     this.saving = true;
+    this.errorMessage = '';
 
     // ako je izabrana vrednost ista kao base -> reset (delete override)
     if (this.pickedShift === this.pickedBaseShift) {
@@ -270,8 +279,13 @@ this.shiftOptions = [
           delete this.overrides[this.pickedDateIso];
           this.saving = false;
           this.pickerOpen = false;
+          this.cdr.markForCheck();
         },
-        error: () => (this.saving = false)
+        error: () => {
+          this.saving = false;
+          this.errorMessage = 'Greška pri čuvanju. Pokušajte ponovo.';
+          this.cdr.markForCheck();
+        }
       });
       return;
     }
@@ -282,8 +296,13 @@ this.shiftOptions = [
         this.overrides[this.pickedDateIso] = this.pickedShift;
         this.saving = false;
         this.pickerOpen = false;
+        this.cdr.markForCheck();
       },
-      error: () => (this.saving = false)
+      error: () => {
+        this.saving = false;
+        this.errorMessage = 'Greška pri čuvanju. Pokušajte ponovo.';
+        this.cdr.markForCheck();
+      }
     });
   }
 
@@ -351,6 +370,7 @@ this.shiftOptions = [
 
   applyBulk() {
     if (!this.employeeId || this.selected.size === 0) return;
+    if (!confirm(`Primeni smenu "${this.bulkShift}" na ${this.selected.size} dan(a)?`)) return;
 
     this.saving = true;
     const empId = this.employeeId;
@@ -372,6 +392,7 @@ this.shiftOptions = [
 
   resetBulk() {
     if (!this.employeeId || this.selected.size === 0) return;
+    if (!confirm(`Resetuj smene na ${this.selected.size} dan(a) na podrazumevani šablon?`)) return;
 
     this.saving = true;
     const empId = this.employeeId;

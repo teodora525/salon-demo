@@ -278,3 +278,13 @@ p{
   .dow{ font-size: 11px; border-radius: 12px; }
   .pill{ display: none; }
 }
+
+.error-msg {
+  color: #d32f2f;
+  background: #fdecea;
+  border: 1px solid #f5c6c6;
+  border-radius: 6px;
+  padding: 10px 16px;
+  margin-bottom: 12px;
+  font-size: 14px;
+}

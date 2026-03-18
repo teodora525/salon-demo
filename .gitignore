@@ -1,0 +1,6 @@
+.idea
+.vscode
+.mvn
+target
+.env
+.env.local

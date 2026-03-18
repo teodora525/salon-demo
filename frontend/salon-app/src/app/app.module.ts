@@ -1,6 +1,7 @@
 import { NgModule } from '@angular/core';
 import { BrowserModule } from '@angular/platform-browser';
-import { HttpClientModule } from '@angular/common/http';
+import { HttpClientModule, HTTP_INTERCEPTORS } from '@angular/common/http';
+import { CacheInterceptor } from './services/http-cache.interceptor';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 
 import { AppComponent } from './app.component';
@@ -56,7 +57,9 @@ import { BaseChartDirective, provideCharts, withDefaultRegisterables } from 'ng2
     FormsModule,
     BaseChartDirective
   ],
-  providers: [    provideCharts(withDefaultRegisterables()),
+  providers: [
+    provideCharts(withDefaultRegisterables()),
+    { provide: HTTP_INTERCEPTORS, useClass: CacheInterceptor, multi: true }
   ],
   bootstrap: [AppComponent]
 })

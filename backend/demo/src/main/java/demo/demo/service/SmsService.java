@@ -23,6 +23,9 @@ public class SmsService {
     @Value("${sms.gateway.token}")
     private String token;
 
+    @Value("${app.base-url:http://localhost:8080}")
+    private String appBaseUrl;
+
     private final RestTemplate restTemplate = new RestTemplate();
 
     public void sendReminder(Reservation r) {
@@ -53,7 +56,11 @@ public class SmsService {
 
     private String buildMessage(Reservation r) {
         String time = r.getStartTime().toLocalTime().toString().substring(0, 5);
-        return "Podsetnik: imate zakazan termin sutra u " + time + ". Vidimo se!";
+        String base = "Podsetnik: imate zakazan termin sutra u " + time + ". Vidimo se!";
+        if (r.getConfirmationToken() != null) {
+            base += " Potvrdite dolazak: " + appBaseUrl + "/api/reservations/confirm?token=" + r.getConfirmationToken();
+        }
+        return base;
     }
 
     private String normalizePhone(String phone) {
