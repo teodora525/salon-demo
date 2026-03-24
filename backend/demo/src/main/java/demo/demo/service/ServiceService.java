@@ -1,44 +1,60 @@
 package demo.demo.service;
 
 import demo.demo.domain.Service;
+import demo.demo.dto.ServiceRequest;
+import demo.demo.exception.BusinessRuleException;
+import demo.demo.exception.ResourceNotFoundException;
 import demo.demo.repository.ServiceRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.UUID;
 
 @org.springframework.stereotype.Service
+@RequiredArgsConstructor
 public class ServiceService {
 
-    private final ServiceRepository repo;
+    private final ServiceRepository serviceRepository;
 
-    public ServiceService(ServiceRepository repo) {
-        this.repo = repo;
+    @Transactional(readOnly = true)
+    public List<Service> getAllActive() {
+        return serviceRepository.findByActiveTrue();
     }
 
-    public List<Service> findAll() {
-        return repo.findAllByActiveTrue();
+    @Transactional(readOnly = true)
+    public Service getById(UUID id) {
+        return serviceRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Service", id));
     }
 
-    public void delete(Long id) {
-        Service s = repo.findById(id)
-                .orElseThrow(() -> new RuntimeException("Service not found: " + id));
-        s.setActive(false);
-        repo.save(s);
-    }
-    public Service findById(Long id) {
-        return repo.findById(id).orElseThrow(() -> new RuntimeException("Service not found: " + id));
+    @Transactional
+    public Service create(ServiceRequest request) {
+        if (serviceRepository.existsByCode(request.getCode())) {
+            throw new BusinessRuleException("Service code already exists: " + request.getCode());
+        }
+
+        Service service = new Service();
+        service.setCode(request.getCode());
+        service.setName(request.getName());
+        service.setPrice(request.getPrice());
+        service.setBaseDurationMinutes(request.getBaseDurationMinutes());
+        return serviceRepository.save(service);
     }
 
-    public Service create(Service s) {
-        return repo.save(s);
+    @Transactional
+    public Service update(UUID id, ServiceRequest request) {
+        Service service = getById(id);
+        service.setName(request.getName());
+        service.setPrice(request.getPrice());
+        service.setBaseDurationMinutes(request.getBaseDurationMinutes());
+        return serviceRepository.save(service);
     }
 
-    public Service update(Long id, Service updated) {
-        Service existing = findById(id);
-        existing.setCode(updated.getCode());
-        existing.setName(updated.getName());
-        existing.setDuration(updated.getDuration());
-        existing.setPrice(updated.getPrice());
-        return repo.save(existing);
+    @Transactional
+    public void deactivate(UUID id) {
+        Service service = getById(id);
+        service.setActive(false);
+        serviceRepository.save(service);
     }
-
 }

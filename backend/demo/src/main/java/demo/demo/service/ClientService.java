@@ -1,65 +1,70 @@
 package demo.demo.service;
 
 import demo.demo.domain.Client;
-import org.springframework.stereotype.Service;
+import demo.demo.dto.ClientRequest;
+import demo.demo.exception.ResourceNotFoundException;
 import demo.demo.repository.ClientRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.UUID;
 
 @Service
+@RequiredArgsConstructor
 public class ClientService {
 
-    private final ClientRepository repo;
+    private final ClientRepository clientRepository;
 
-    public ClientService(ClientRepository repo) {
-        this.repo = repo;
+    @Transactional(readOnly = true)
+    public List<Client> getAllActive() {
+        return clientRepository.findByActiveTrue();
     }
 
-    public List<Client> findAll() {
-        return repo.findAllByActiveTrue();
+    @Transactional(readOnly = true)
+    public Client getById(UUID id) {
+        return clientRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Client", id));
     }
 
-    // ne moze da se uredjuje neaktivan klijent
-    public Client findById(Long id) {
-        Client c = repo.findById(id)
-                .orElseThrow(() -> new RuntimeException("Client not found: " + id));
-
-        if (!c.isActive()) {
-            throw new RuntimeException("Client is deactivated: " + id);
-        }
-        return c;
+    @Transactional(readOnly = true)
+    public List<Client> search(String query) {
+        return clientRepository
+                .findByFirstNameContainingIgnoreCaseOrLastNameContainingIgnoreCaseOrPhoneNumberContaining(
+                        query, query, query);
     }
 
-    // read neaktivnih klijenata
-    public Client findAnyById(Long id) {
-        return repo.findById(id)
-                .orElseThrow(() -> new RuntimeException("Client not found: " + id));
+    @Transactional
+    public Client create(ClientRequest request) {
+        Client client = new Client();
+        client.setFirstName(request.getFirstName());
+        client.setLastName(request.getLastName());
+        client.setPhoneNumber(request.getPhoneNumber());
+        client.setEmail(request.getEmail());
+        client.setGender(request.getGender());
+        client.setDateOfBirth(request.getDateOfBirth());
+        client.setHairdresserNotes(request.getHairdresserNotes());
+        return clientRepository.save(client);
     }
 
-    public Client create(Client client) {
-        if (client.getPhoneNumber() != null && repo.existsByPhoneNumber(client.getPhoneNumber())) {
-            throw new RuntimeException("Client with this phone number already exists.");
-        }
-        return repo.save(client);
+    @Transactional
+    public Client update(UUID id, ClientRequest request) {
+        Client client = getById(id);
+        client.setFirstName(request.getFirstName());
+        client.setLastName(request.getLastName());
+        client.setPhoneNumber(request.getPhoneNumber());
+        client.setEmail(request.getEmail());
+        client.setGender(request.getGender());
+        client.setDateOfBirth(request.getDateOfBirth());
+        client.setHairdresserNotes(request.getHairdresserNotes());
+        return clientRepository.save(client);
     }
 
-    public Client update(Long id, Client updated) {
-        Client existing = findById(id);
-
-        existing.setName(updated.getName());
-        existing.setLastName(updated.getLastName());
-        existing.setGender(updated.getGender());
-        existing.setPhoneNumber(updated.getPhoneNumber());
-        existing.setBirthDate(updated.getBirthDate());
-        existing.setNote(updated.getNote());
-
-        return repo.save(existing);
-    }
-
-    // deaktivacija
-    public void delete(Long id) {
-        Client c = findById(id);
-        c.setActive(false);
-        repo.save(c);
+    @Transactional
+    public void deactivate(UUID id) {
+        Client client = getById(id);
+        client.setActive(false);
+        clientRepository.save(client);
     }
 }

@@ -1,46 +1,71 @@
 package demo.demo.service;
 
 import demo.demo.domain.Product;
-import org.springframework.stereotype.Service;
+import demo.demo.dto.ProductRequest;
+import demo.demo.exception.BusinessRuleException;
+import demo.demo.exception.ResourceNotFoundException;
 import demo.demo.repository.ProductRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.UUID;
 
 @Service
+@RequiredArgsConstructor
 public class ProductService {
 
-    private final ProductRepository repo;
+    private final ProductRepository productRepository;
 
-    public ProductService(ProductRepository repo) {
-        this.repo = repo;
+    @Transactional(readOnly = true)
+    public List<Product> getAllActive() {
+        return productRepository.findByActiveTrue();
     }
 
-    public List<Product> findAll() {
-        return repo.findAllByActiveTrue();
+    @Transactional(readOnly = true)
+    public Product getById(UUID id) {
+        return productRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Product", id));
     }
 
-    public void delete(Long id) {
-        Product p = repo.findById(id)
-                .orElseThrow(() -> new RuntimeException("Product not found: " + id));
-        p.setActive(false);
-        repo.save(p);
+    @Transactional
+    public Product create(ProductRequest request) {
+        if (productRepository.existsByCode(request.getCode())) {
+            throw new BusinessRuleException("Product code already exists: " + request.getCode());
+        }
+
+        Product product = new Product();
+        product.setCode(request.getCode());
+        product.setName(request.getName());
+        product.setPrice(request.getPrice());
+        product.setStockQuantity(request.getStockQuantity());
+        return productRepository.save(product);
     }
 
-    public Product findById(Long id) {
-        return repo.findById(id).orElseThrow(() -> new RuntimeException("Product not found: " + id));
+    @Transactional
+    public Product update(UUID id, ProductRequest request) {
+        Product product = getById(id);
+        product.setName(request.getName());
+        product.setPrice(request.getPrice());
+        return productRepository.save(product);
     }
 
-    public Product create(Product p) {
-        return repo.save(p);
+    @Transactional
+    public Product adjustStock(UUID id, int quantityDelta) {
+        Product product = getById(id);
+        if (quantityDelta > 0) {
+            product.increaseStock(quantityDelta);
+        } else {
+            product.decreaseStock(Math.abs(quantityDelta));
+        }
+        return productRepository.save(product);
     }
 
-    public Product update(Long id, Product updated) {
-        Product existing = findById(id);
-        existing.setCode(updated.getCode());
-        existing.setName(updated.getName());
-        existing.setPrice(updated.getPrice());
-        existing.setQuantity(updated.getQuantity());
-        return repo.save(existing);
+    @Transactional
+    public void deactivate(UUID id) {
+        Product product = getById(id);
+        product.setActive(false);
+        productRepository.save(product);
     }
-
 }

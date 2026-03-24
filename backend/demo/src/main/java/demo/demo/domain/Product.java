@@ -1,35 +1,70 @@
 package demo.demo.domain;
 
-
 import jakarta.persistence.*;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.UUID;
 
 @Getter
 @Setter
+@NoArgsConstructor
 @Entity
-@Table(name = "products")
+@Table(name = "products", indexes = {
+        @Index(name = "idx_product_code", columnList = "code", unique = true)
+})
 public class Product {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
+
+    @Column(nullable = false, unique = true, length = 30)
     private String code;
+
+    @Column(nullable = false, length = 100)
     private String name;
-    private double price;
-    private int quantity;
+
+    @Column(nullable = false)
+    private int stockQuantity;
+
+    @Column(nullable = false, precision = 10, scale = 2)
+    private BigDecimal price;
+
     @Column(nullable = false)
     private boolean active = true;
 
-    public Product(Long id, String code, String name, double price, int quantity) {
-        this.id = id;
-        this.code = code;
-        this.name = name;
-        this.price = price;
-        this.quantity = quantity;
+    @Version
+    private Long version;
+
+    @Column(nullable = false, updatable = false)
+    private LocalDateTime createdAt;
+
+    private LocalDateTime updatedAt;
+
+    @PrePersist
+    protected void onCreate() {
+        this.createdAt = LocalDateTime.now();
+        this.updatedAt = this.createdAt;
     }
 
-    public Product() {}
+    @PreUpdate
+    protected void onUpdate() {
+        this.updatedAt = LocalDateTime.now();
+    }
 
+    public void decreaseStock(int quantity) {
+        if (this.stockQuantity < quantity) {
+            throw new IllegalStateException(
+                    "Insufficient stock for product " + name + ": available=" + stockQuantity + ", requested=" + quantity);
+        }
+        this.stockQuantity -= quantity;
+    }
 
+    public void increaseStock(int quantity) {
+        this.stockQuantity += quantity;
+    }
 }

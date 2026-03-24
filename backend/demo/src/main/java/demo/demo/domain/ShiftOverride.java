@@ -1,25 +1,29 @@
 package demo.demo.domain;
 
-import demo.demo.enums.ShiftType;
+import demo.demo.domain.enums.ShiftType;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.LocalDate;
+import java.util.UUID;
 
 @Getter
 @Setter
+@NoArgsConstructor
 @Entity
-@Table(
-        name = "shift_overrides",
-        uniqueConstraints = @UniqueConstraint(columnNames = {"employee_id", "date"})
-)
+@Table(name = "shift_overrides", uniqueConstraints = {
+        @UniqueConstraint(columnNames = {"employee_id", "date"})
+})
 public class ShiftOverride {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
 
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "employee_id", nullable = false)
     private Employee employee;
@@ -29,5 +33,5 @@ public class ShiftOverride {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
-    private ShiftType shift;
+    private ShiftType shiftType;
 }

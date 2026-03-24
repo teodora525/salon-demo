@@ -1,60 +1,68 @@
 package demo.demo.controller;
 
-import demo.demo.dto.SalonHoursDto;
-import demo.demo.dto.SalonHoursUpsertDto;
-import demo.demo.service.SalonHoursService;
+import demo.demo.domain.SalonSpecialDay;
+import demo.demo.domain.SalonWorkingHours;
+import demo.demo.exception.ResourceNotFoundException;
+import demo.demo.repository.SalonSpecialDayRepository;
+import demo.demo.repository.SalonWorkingHoursRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.DayOfWeek;
 import java.time.LocalDate;
-import java.util.Map;
+import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/salon-hours")
+@RequiredArgsConstructor
 public class SalonHoursController {
 
-    private final SalonHoursService service;
+    private final SalonWorkingHoursRepository workingHoursRepository;
+    private final SalonSpecialDayRepository specialDayRepository;
 
-    public SalonHoursController(SalonHoursService service) {
-        this.service = service;
-    }
+    // --- Working Hours (weekly pattern) ---
 
-    // ===== existing: for calendar =====
-    // GET /api/salon-hours?date=2026-01-20
     @GetMapping
-    public SalonHoursDto getForDate(@RequestParam("date")
-                                    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        return service.getHoursForDate(date);
+    public List<SalonWorkingHours> getAllWorkingHours() {
+        return workingHoursRepository.findAll();
     }
 
-    // ===== weekly template =====
-    // GET /api/salon-hours/weekly
-    @GetMapping("/weekly")
-    public Map<DayOfWeek, SalonHoursDto> getWeekly() {
-        return service.getWeekly();
+    @PostMapping
+    public ResponseEntity<SalonWorkingHours> createOrUpdateWorkingHours(
+            @RequestBody SalonWorkingHours hours) {
+        // Upsert: if dayOfWeek already exists, update it
+        workingHoursRepository.findByDayOfWeek(hours.getDayOfWeek())
+                .ifPresent(existing -> hours.setId(existing.getId()));
+        return ResponseEntity.status(HttpStatus.CREATED).body(workingHoursRepository.save(hours));
     }
 
-    // PUT /api/salon-hours/weekly/MONDAY
-    @PutMapping("/weekly/{dayOfWeek}")
-    public SalonHoursDto updateWeekly(@PathVariable DayOfWeek dayOfWeek,
-                                      @RequestBody SalonHoursUpsertDto dto) {
-        return service.updateWeekly(dayOfWeek, dto);
+    // --- Special Days (date-specific overrides) ---
+
+    @GetMapping("/special-days")
+    public List<SalonSpecialDay> getAllSpecialDays() {
+        return specialDayRepository.findAll();
     }
 
-    // ===== special day =====
-    // POST /api/salon-hours/special?date=2026-01-20
-    @PostMapping("/special")
-    public SalonHoursDto upsertSpecial(@RequestParam("date")
-                                       @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
-                                       @RequestBody SalonHoursUpsertDto dto) {
-        return service.upsertSpecialDay(date, dto);
+    @GetMapping("/special-days/{date}")
+    public SalonSpecialDay getSpecialDay(
+            @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return specialDayRepository.findByDate(date)
+                .orElseThrow(() -> new ResourceNotFoundException("SalonSpecialDay", date));
     }
 
-    // DELETE /api/salon-hours/special?date=2026-01-20
-    @DeleteMapping("/special")
-    public void deleteSpecial(@RequestParam("date")
-                              @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        service.deleteSpecialDay(date);
+    @PostMapping("/special-days")
+    public ResponseEntity<SalonSpecialDay> createOrUpdateSpecialDay(@RequestBody SalonSpecialDay day) {
+        specialDayRepository.findByDate(day.getDate())
+                .ifPresent(existing -> day.setId(existing.getId()));
+        return ResponseEntity.status(HttpStatus.CREATED).body(specialDayRepository.save(day));
+    }
+
+    @DeleteMapping("/special-days/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteSpecialDay(@PathVariable UUID id) {
+        specialDayRepository.deleteById(id);
     }
 }

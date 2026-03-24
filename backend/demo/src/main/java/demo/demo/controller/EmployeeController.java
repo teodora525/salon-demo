@@ -1,37 +1,36 @@
 package demo.demo.controller;
 
 import demo.demo.domain.Employee;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import demo.demo.domain.enums.Role;
 import demo.demo.service.EmployeeService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.UUID;
 
+/**
+ * Public read-only employee endpoints.
+ * Write operations (create, update, delete) are under /api/admin/employees
+ * and require the X-Admin-PIN header.
+ */
 @RestController
 @RequestMapping("/api/employees")
+@RequiredArgsConstructor
 public class EmployeeController {
 
-    private final EmployeeService service;
-
-    public EmployeeController(EmployeeService service) {
-        this.service = service;
-    }
+    private final EmployeeService employeeService;
 
     @GetMapping
-    public List<Employee> all() { return service.findAll(); }
+    public List<Employee> getAll(@RequestParam(required = false) Role role) {
+        if (role != null) {
+            return employeeService.getByRole(role);
+        }
+        return employeeService.getAllActive();
+    }
 
     @GetMapping("/{id}")
-    public Employee one(@PathVariable Long id) { return service.findById(id); }
-
-    @PostMapping
-    public Employee create(@RequestBody Employee e) { return service.create(e); }
-
-    @PutMapping("/{id}")
-    public Employee update(@PathVariable Long id, @RequestBody Employee e) { return service.update(id, e); }
-
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable Long id) {
-        service.delete(id);
-        return ResponseEntity.noContent().build();
+    public Employee getById(@PathVariable UUID id) {
+        return employeeService.getById(id);
     }
 }

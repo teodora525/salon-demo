@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(find /mnt/c/Users/lazar/Desktop/frizer_nov/backend/demo/src/main/java/demo/demo/enums -type f -name *.java)"
+    ]
+  }
+}

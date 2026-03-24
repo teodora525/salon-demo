@@ -1,25 +1,29 @@
 package demo.demo.domain;
 
-import demo.demo.enums.ShiftType;
+import demo.demo.domain.enums.ShiftType;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.DayOfWeek;
+import java.util.UUID;
 
 @Getter
 @Setter
+@NoArgsConstructor
 @Entity
-@Table(
-        name = "shift_assignments",
-        uniqueConstraints = @UniqueConstraint(columnNames = {"employee_id", "day_of_week"})
-)
+@Table(name = "shift_assignments", uniqueConstraints = {
+        @UniqueConstraint(columnNames = {"employee_id", "day_of_week"})
+})
 public class ShiftAssignment {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
 
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "employee_id", nullable = false)
     private Employee employee;
@@ -30,5 +34,5 @@ public class ShiftAssignment {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
-    private ShiftType shift; // FIRST / SECOND / OFF
+    private ShiftType shiftType;
 }
