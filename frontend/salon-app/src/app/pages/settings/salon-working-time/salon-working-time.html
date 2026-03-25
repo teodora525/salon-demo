@@ -23,7 +23,6 @@
       <thead>
       <tr>
         <th>Dan</th>
-        <th>Otvoreno</th>
         <th>Prva smena</th>
         <th>Druga smena</th>
         <th class="right">Akcije</th>
@@ -34,20 +33,15 @@
       <tr *ngFor="let r of days" [formGroup]="r.form">
         <td class="day">{{ getDayLong(r.day) }}</td>
 
-        <td>
-          <label class="switch">
-            <input type="checkbox" formControlName="open" />
-            <span>{{ r.form.value.open ? 'Da' : 'Ne' }}</span>
-          </label>
-        </td>
-
         <!-- PRVA SMENA -->
         <td>
-          <div *ngIf="r.form.value.open" class="shift-cell">
-            <label class="shift-toggle">
-              <input type="checkbox" formControlName="firstShiftEnabled" />
-              <span class="toggle-label">Aktivna</span>
-            </label>
+          <div class="shift-cell">
+            <button type="button"
+                    class="shift-btn"
+                    [class.active]="r.form.value.firstShiftEnabled"
+                    (click)="toggleShift(r, 'firstShiftEnabled')">
+              {{ r.form.value.firstShiftEnabled ? 'Aktivna' : 'Neaktivna' }}
+            </button>
             <div class="timeRow" [class.disabled]="!r.form.value.firstShiftEnabled">
               <div><label>Od</label>
                 <select formControlName="firstShiftStart">
@@ -61,16 +55,17 @@
               </div>
             </div>
           </div>
-          <span *ngIf="!r.form.value.open" class="muted">—</span>
         </td>
 
         <!-- DRUGA SMENA -->
         <td>
-          <div *ngIf="r.form.value.open" class="shift-cell">
-            <label class="shift-toggle">
-              <input type="checkbox" formControlName="secondShiftEnabled" />
-              <span class="toggle-label">Aktivna</span>
-            </label>
+          <div class="shift-cell">
+            <button type="button"
+                    class="shift-btn"
+                    [class.active]="r.form.value.secondShiftEnabled"
+                    (click)="toggleShift(r, 'secondShiftEnabled')">
+              {{ r.form.value.secondShiftEnabled ? 'Aktivna' : 'Neaktivna' }}
+            </button>
             <div class="timeRow" [class.disabled]="!r.form.value.secondShiftEnabled">
               <div><label>Od</label>
                 <select formControlName="secondShiftStart">
@@ -84,7 +79,6 @@
               </div>
             </div>
           </div>
-          <span *ngIf="!r.form.value.open" class="muted">—</span>
         </td>
 
         <td class="right">
@@ -111,7 +105,7 @@
         </thead>
         <tbody>
         <tr *ngFor="let emp of employees">
-          <td class="emp-name-col">{{ emp.name }}</td>
+          <td class="emp-name-col">{{ emp.firstName }} {{ emp.lastName }}</td>
           <td *ngFor="let d of openDays" class="day-col">
             <select class="shift-select"
                     [value]="getAssignment(d.day, emp.id)"

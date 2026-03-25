@@ -30,7 +30,7 @@ export class ShiftOverridesApiService {
       .pipe(catchError(this.handleError));
   }
 
-  delete(employeeId: number, date: string): Observable<void> {
+  delete(employeeId: number | string, date: string): Observable<void> {
     return this.http.delete<void>(`${this.base}/employee/${employeeId}?date=${date}`)
       .pipe(catchError(this.handleError));
   }

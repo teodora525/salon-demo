@@ -17,7 +17,9 @@
     <div class="err" *ngIf="passwordError">{{ passwordError }}</div>
 
     <div class="row">
-      <button class="btn primary" (click)="unlock()">Otključaj</button>
+      <button class="btn primary" (click)="unlock()" [disabled]="passwordVerifying">
+        {{ passwordVerifying ? 'Proveravanje...' : 'Otključaj' }}
+      </button>
     </div>
   </div>
 </div>

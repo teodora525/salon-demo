@@ -1,12 +1,11 @@
 
 export interface Employee {
-  id?: number;
-  name: string;
+  id?: string;
+  firstName: string;
   lastName: string;
   phoneNumber: string;
   role: EmployeeRole;
-  slava?: string;     // YYYY-MM-DD
-  vacation?: string;  // YYYY-MM-DD
+  patronSaintDay?: string;  // YYYY-MM-DD
   active?: boolean;
 }
 

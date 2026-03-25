@@ -23,7 +23,7 @@ type Cell = {
 })
 export class ShiftCalendar implements OnInit {
   employees: Employee[] = [];
-  employeeId?: number;
+  employeeId?: string;
 
   // prikaz meseca
   view = new Date(); // today
@@ -121,7 +121,7 @@ export class ShiftCalendar implements OnInit {
   }
 
   onEmployeeChange(val: string) {
-    this.employeeId = Number(val);
+    this.employeeId = val;
     this.overrides = {};
     this.loadOverrides();
   }

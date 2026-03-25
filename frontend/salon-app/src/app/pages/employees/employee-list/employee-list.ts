@@ -2,10 +2,12 @@ import { Component, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { EmployeeService } from '../../../services/employee.service';
 import { Employee, EmployeeRole } from '../../../models/employee.model';
+import { EmployeeMini } from '../employee-vacation-modal/employee-vacation-modal';
 
 @Component({
   selector: 'app-employee-list',
   templateUrl: './employee-list.html',
+  styleUrls: ['./employee-list.css'],
   standalone: false
 })
 export class EmployeeList implements OnInit {
@@ -18,6 +20,16 @@ export class EmployeeList implements OnInit {
   q = ''; // search text
   roleFilter: EmployeeRole | 'ALL' = 'ALL';
   roles: EmployeeRole[] = [];
+
+  vacationModalOpen = false;
+  vacationEmployee: EmployeeMini | null = null;
+
+  pinModalOpen = false;
+  pinInput = '';
+  pinError: string | null = null;
+  pinVerifying = false;
+  confirmedPin = '';
+  private pendingVacationEmployee: EmployeeMini | null = null;
 
   constructor(
     private service: EmployeeService,
@@ -48,11 +60,11 @@ export class EmployeeList implements OnInit {
     this.router.navigate(['/employees/new']);
   }
 
-  edit(id: number): void {
+  edit(id: string): void {
     this.router.navigate(['/employees', id, 'edit']);
   }
 
-  remove(id: number): void {
+  remove(id: string): void {
     if (!confirm('Deaktivirati zaposlenog?')) return;
 
     this.service.delete(id).subscribe({
@@ -83,6 +95,36 @@ export class EmployeeList implements OnInit {
     this.applyFilters();
   }
 
+  openVacations(e: Employee): void {
+    this.pendingVacationEmployee = { id: e.id!, firstName: e.firstName, lastName: e.lastName };
+    this.pinInput = '';
+    this.pinError = null;
+    this.pinModalOpen = true;
+  }
+
+  confirmPin(): void {
+    const pin = (this.pinInput || '').trim();
+    if (!pin) { this.pinError = 'Unesi šifru.'; return; }
+    this.pinVerifying = true;
+    this.pinError = null;
+    this.service.verifyAdminPin(pin).subscribe({
+      next: () => {
+        this.confirmedPin = pin;
+        this.pinVerifying = false;
+        this.pinModalOpen = false;
+        this.vacationEmployee = this.pendingVacationEmployee;
+        this.vacationModalOpen = true;
+        this.pendingVacationEmployee = null;
+      },
+      error: () => {
+        this.pinError = 'Pogrešna šifra.';
+        this.pinInput = '';
+        this.pinVerifying = false;
+      }
+    });
+  }
+
+
   private applyFilters(): void {
     const q = (this.q || '').trim().toLowerCase();
 
@@ -91,7 +133,7 @@ export class EmployeeList implements OnInit {
         this.roleFilter === 'ALL' ? true : e.role === this.roleFilter;
 
       const hay =
-        `${e.name ?? ''} ${e.lastName ?? ''} ${e.phoneNumber ?? ''}`.toLowerCase();
+        `${e.firstName ?? ''} ${e.lastName ?? ''} ${e.phoneNumber ?? ''}`.toLowerCase();
 
       const matchesSearch = q ? hay.includes(q) : true;
 

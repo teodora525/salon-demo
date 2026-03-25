@@ -8,7 +8,7 @@
     <div class="controls">
       <select class="select" [value]="employeeId" (change)="onEmployeeChange(($any($event.target)).value)">
         <option *ngFor="let e of employees" [value]="e.id">
-          {{ e.name }} {{ e.lastName }}
+          {{ e.firstName }} {{ e.lastName }}
         </option>
       </select>
 

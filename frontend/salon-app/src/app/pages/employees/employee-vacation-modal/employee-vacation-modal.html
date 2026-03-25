@@ -1,0 +1,84 @@
+<div class="modal-backdrop" *ngIf="open && employee" (click)="onBackdrop()">
+  <div class="modal" (click)="stop($event)">
+
+    <div class="head">
+      <div>
+        <h2 class="title">Godišnji odmori: <span class="muted">{{ employee.firstName }} {{ employee.lastName }}</span></h2>
+      </div>
+      <button class="x" type="button" (click)="close.emit()">✕</button>
+    </div>
+
+    <div class="toolbar">
+      <button class="btn btn-primary" type="button" (click)="showForm = !showForm">
+        {{ showForm ? 'Otkaži' : '+ Dodaj odmor' }}
+      </button>
+    </div>
+
+    <div class="add-form" *ngIf="showForm">
+      <form [formGroup]="form" (ngSubmit)="save()">
+        <div class="row">
+          <div class="field">
+            <label>Datum početka</label>
+            <input class="input" type="date" formControlName="startDate" />
+          </div>
+          <div class="field">
+            <label>Datum završetka</label>
+            <input class="input" type="date" formControlName="endDate" />
+          </div>
+          <div class="field wide">
+            <label>Napomena</label>
+            <input class="input" type="text" formControlName="note" placeholder="opcionalno" />
+          </div>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-primary" type="submit" [disabled]="saving">
+            {{ saving ? 'Čuvanje...' : 'Sačuvaj' }}
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <div *ngIf="error" class="err">{{ error }}</div>
+
+    <div class="body">
+      <div *ngIf="loading" class="muted-msg">Učitavanje...</div>
+
+      <table class="t" *ngIf="!loading">
+        <thead>
+        <tr>
+          <th>Od</th>
+          <th>Do</th>
+          <th>Napomena</th>
+          <th>Status</th>
+          <th></th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr *ngFor="let v of vacations">
+          <td>{{ fmt(v.startDate) }}</td>
+          <td>{{ fmt(v.endDate) }}</td>
+          <td>{{ v.note || '—' }}</td>
+          <td>
+            <span *ngIf="v.endDate < today" class="badge past">Prošlo</span>
+            <span *ngIf="v.startDate <= today && v.endDate >= today" class="badge active">Aktivan</span>
+            <span *ngIf="v.startDate > today" class="badge future">Predstojeći</span>
+          </td>
+          <td>
+            <button
+              *ngIf="isFuture(v)"
+              class="btn btn-danger"
+              type="button"
+              (click)="remove(v)">
+              Obriši
+            </button>
+          </td>
+        </tr>
+        <tr *ngIf="vacations.length === 0">
+          <td colspan="5" class="empty">Nema evidentiranih odmora.</td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+</div>

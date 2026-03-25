@@ -23,6 +23,7 @@ import {ShiftCalendar} from './pages/settings/shift-calendar/shift-calendar';
 import {SalonWorkingTimeComponent} from './pages/settings/salon-working-time/salon-working-time';
 import {SalonMonthlyOverview} from './pages/settings/salon-monthly-overview/salon-monthly-overview';
 import { ClientHistoryModalComponent } from './pages/clients/client-history-modal/client-history-modal';
+import { EmployeeVacationModalComponent } from './pages/employees/employee-vacation-modal/employee-vacation-modal';
 import {ReportsComponent} from './pages/reports/reports';
 
 
@@ -46,6 +47,7 @@ import { BaseChartDirective, provideCharts, withDefaultRegisterables } from 'ng2
     SalonWorkingTimeComponent,
     SalonMonthlyOverview,
     ClientHistoryModalComponent,
+    EmployeeVacationModalComponent,
     ReportsComponent
 
   ],

@@ -18,7 +18,7 @@ import { Product } from '../../../models/product.model';
 
 type Block = {
   reservation: ReservationDto;
-  employeeId: number;
+  employeeId: string;
   colIndex: number;
   rowStart: number;
   rowSpan: number;
@@ -55,8 +55,8 @@ export class ReservationBoard implements OnInit, OnDestroy {
   reservations: ReservationDto[] = [];
   blocks: Block[] = [];
 
-  employeeRangeMap = new Map<number, { start: string; end: string }>(); // "HH:mm"
-  employeeOffMap = new Map<number, boolean>();
+  employeeRangeMap = new Map<string, { start: string; end: string }>(); // "HH:mm"
+  employeeOffMap = new Map<string, boolean>();
 
   services: SalonService[] = [];
   clients: Client[] = [];
@@ -66,8 +66,8 @@ export class ReservationBoard implements OnInit, OnDestroy {
   formOpen = false;
   editId?: number;
 
-  employeeId?: number;
-  clientId?: number;
+  employeeId?: string;
+  clientId?: string;
   serviceId?: number;
 
   startIso = '';
@@ -77,7 +77,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
 
   clientMode: 'EXISTING' | 'NEW' = 'EXISTING';
   newClient: Partial<Client> = {
-    name: '',
+    firstName: '',
     lastName: '',
     phoneNumber: '',
     gender: undefined
@@ -231,8 +231,8 @@ export class ReservationBoard implements OnInit, OnDestroy {
       for (const emp of this.employees) {
         const range = this._pendingRanges.get(String(emp.id));
         if (range && emp.id != null) {
-          this.employeeRangeMap.set(emp.id as number, range);
-          this.employeeOffMap.set(emp.id as number, false);
+          this.employeeRangeMap.set(emp.id, range);
+          this.employeeOffMap.set(emp.id, false);
         }
       }
 
@@ -270,7 +270,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
 
     this.note = '';
     this.clientMode = 'EXISTING';
-    this.newClient = { name: '', lastName: '', phoneNumber: '', gender: undefined };
+    this.newClient = { firstName: '', lastName: '', phoneNumber: '', gender: undefined };
 
     // ✅ reset search state
     this.clientQuery = '';
@@ -336,7 +336,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
   setClientMode(mode: 'EXISTING' | 'NEW') {
     this.clientMode = mode;
     if (mode === 'EXISTING') {
-      this.newClient = { name: '', lastName: '', phoneNumber: '', gender: undefined };
+      this.newClient = { firstName: '', lastName: '', phoneNumber: '', gender: undefined };
     } else {
       this.clientId = undefined;
 
@@ -360,7 +360,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
 
     this.filteredClients = (this.clients ?? [])
       .filter(c => {
-        const text = `${c.name} ${c.lastName} ${c.phoneNumber ?? ''}`.toLowerCase();
+        const text = `${c.firstName} ${c.lastName} ${c.phoneNumber ?? ''}`.toLowerCase();
         return text.includes(q);
       })
       .slice(0, 10);
@@ -379,7 +379,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
 
   pickClient(c: Client) {
     this.clientId = c.id!;
-    this.clientQuery = `${c.name} ${c.lastName} (${c.phoneNumber ?? ''})`;
+    this.clientQuery = `${c.firstName} ${c.lastName} (${c.phoneNumber ?? ''})`;
     this.showClientDropdown = false;
     this.filteredClients = [];
   }
@@ -395,7 +395,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
     if (!this.clientId) return '';
     const c = this.clients.find(x => x.id === this.clientId);
     if (!c) return '';
-    return `${c.name} ${c.lastName} (${c.phoneNumber ?? ''})`;
+    return `${c.firstName} ${c.lastName} (${c.phoneNumber ?? ''})`;
   }
 
   /* ========================= ✅ SERVICE SEARCH (single) ========================= */
@@ -492,7 +492,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
       return;
     }
 
-    const doSave = (finalClientId: number) => {
+    const doSave = (finalClientId: string) => {
       const dto: ReservationDto = {
         employeeId: this.employeeId!,
         clientId: finalClientId,
@@ -520,7 +520,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
     }
 
     // NEW client
-    const name = (this.newClient.name || '').trim();
+    const name = (this.newClient.firstName || '').trim();
     const lastName = (this.newClient.lastName || '').trim();
     const phone = (this.newClient.phoneNumber || '').trim();
     const gender = this.newClient.gender;
@@ -529,7 +529,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
       return alert('Popuni ime, prezime, telefon i pol za novog klijenta.');
     }
 
-    this.clientService.create({ name, lastName, phoneNumber: phone, gender }).subscribe({
+    this.clientService.create({ firstName: name, lastName, phoneNumber: phone, gender }).subscribe({
       next: (created: any) => {
         const id = created?.id;
         if (!id) return alert('Klijent kreiran, ali nema id.');
@@ -710,10 +710,10 @@ export class ReservationBoard implements OnInit, OnDestroy {
   /* ========================= BLOCK LAYOUT (lanes) ========================= */
 
   private computeBlocks(): Block[] {
-    const empIndex = new Map<number, number>();
+    const empIndex = new Map<string, number>();
     this.employees.forEach((e, i) => empIndex.set(e.id!, i));
 
-    const byEmp = new Map<number, ReservationDto[]>();
+    const byEmp = new Map<string, ReservationDto[]>();
     for (const r of this.reservations) {
       if (!byEmp.has(r.employeeId)) byEmp.set(r.employeeId, []);
       byEmp.get(r.employeeId)!.push(r);
@@ -916,7 +916,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
   getSelectedEmployeeName(): string {
     if (!this.employeeId) return '';
     const emp = this.employees.find(e => e.id === this.employeeId);
-    return emp ? `${emp.name} ${emp.lastName}` : '';
+    return emp ? `${emp.firstName} ${emp.lastName}` : '';
   }
 
   getTimeRangeLabel(): string {

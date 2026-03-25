@@ -6,7 +6,7 @@ export type ShiftType = 'FIRST_SHIFT' | 'SECOND_SHIFT' | 'BOTH_SHIFT' | 'NOT_WOR
 
 export interface ShiftAssignmentDto {
   id?: number;
-  employeeId: number;
+  employeeId: string;
   employeeName?: string;
   dayOfWeek: DayOfWeek;
   shift: ShiftType;

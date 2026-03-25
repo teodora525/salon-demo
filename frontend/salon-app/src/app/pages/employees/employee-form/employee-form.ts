@@ -10,7 +10,7 @@ import { Employee, EmployeeRole } from '../../../models/employee.model';
   standalone: false
 })
 export class EmployeeForm implements OnInit {
-  id?: number;
+  id?: string;
   roles: EmployeeRole[] = [];
   form: FormGroup;
 
@@ -21,12 +21,11 @@ export class EmployeeForm implements OnInit {
     private router: Router
   ) {
     this.form = this.fb.group({
-      name: ['', [Validators.required, Validators.minLength(2)]],
+      firstName: ['', [Validators.required, Validators.minLength(2)]],
       lastName: ['', [Validators.required, Validators.minLength(2)]],
       phoneNumber: ['', [Validators.required, Validators.minLength(6)]],
       role: [EmployeeRole.FRIZER, Validators.required],
-      slava: [''],
-      vacation: [''],
+      patronSaintDay: [''],
     });
   }
 
@@ -34,8 +33,8 @@ export class EmployeeForm implements OnInit {
     this.roles = this.service.getRoles();
 
     const idParam = this.route.snapshot.paramMap.get('id');
-    if (idParam) {
-      this.id = Number(idParam);
+    if (idParam && idParam !== 'NaN' && idParam !== 'undefined') {
+      this.id = idParam;
 
       this.service.getById(this.id).subscribe({
         next: (emp) => this.form.patchValue(emp),

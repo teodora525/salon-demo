@@ -15,23 +15,19 @@
 .right { text-align: right !important; }
 
 /* Shift cell */
-.shift-cell { display: flex; flex-direction: column; gap: 6px; }
-.shift-toggle { display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13px; color: #475569; }
-.shift-toggle input[type="checkbox"] { accent-color: #3b82f6; width: 14px; height: 14px; }
-.toggle-label { font-weight: 600; }
+.shift-cell { display: flex; flex-direction: row; align-items: center; gap: 10px; }
+.shift-btn {
+  padding: 4px 12px; border-radius: 16px; border: none; cursor: pointer;
+  font-size: 13px; font-weight: 600; white-space: nowrap;
+  background: #e2e8f0; color: #475569; transition: background 0.2s, color 0.2s;
+}
+.shift-btn.active { background: #10b981; color: #fff; }
 
 .timeRow { display: flex; flex-direction: column; gap: 4px; }
 .timeRow div { display: flex; align-items: center; gap: 6px; font-size: 13px; }
 .timeRow select { padding: 4px 8px; border-radius: 4px; border: 1px solid #cbd5e1; }
 .timeRow.disabled { opacity: 0.4; pointer-events: none; }
 .timeRow.disabled select { background: #f1f5f9; color: #94a3b8; }
-
-.switch input { display: none; }
-.switch span {
-  display: inline-block; padding: 4px 12px; background: #e2e8f0; border-radius: 16px;
-  cursor: pointer; font-size: 13px; transition: background 0.25s;
-}
-.switch input:checked + span { background: #10b981; color: #fff; }
 
 .btn { border:none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-weight: bold; }
 .btn-primary { background: #3b82f6; color: #fff; }

@@ -70,7 +70,7 @@
                 *ngFor="let c of filteredClients"
                 (mousedown)="pickClient(c)"
               >
-                <div class="ac-name">{{ c.name }} {{ c.lastName }}</div>
+                <div class="ac-name">{{ c.firstName }} {{ c.lastName }}</div>
                 <div class="ac-sub">{{ c.phoneNumber }}</div>
               </button>
             </div>
@@ -84,7 +84,7 @@
 
           <!-- NEW CLIENT -->
           <div class="new-client" *ngIf="clientMode==='NEW'">
-            <input class="select" [(ngModel)]="newClient.name" placeholder="Ime" />
+            <input class="select" [(ngModel)]="newClient.firstName" placeholder="Ime" />
             <input class="select" [(ngModel)]="newClient.lastName" placeholder="Prezime" />
 
             <select class="select" [(ngModel)]="newClient.gender">
@@ -269,7 +269,7 @@
       <div class="cell head"
            *ngFor="let e of employees"
            [class.off]="isEmployeeOff(e)">
-        {{ e.name }} {{ e.lastName }}
+        {{ e.firstName }} {{ e.lastName }}
       </div>
     </div>
 

@@ -3,11 +3,11 @@ export type ReservationStatus = 'SCHEDULED' | 'CANCELED' | 'COMPLETED';
 export interface ReservationDto {
   id?: number;
 
-  clientId: number;
+  clientId: string;
   clientName?: string;
   clientPhone?: string;
 
-  employeeId: number;
+  employeeId: string;
   employeeName?: string;
 
   serviceId: number;

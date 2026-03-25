@@ -65,9 +65,7 @@ export class ReportsComponent {
   locked = true;
   passwordInput = '';
   passwordError: string | null = null;
-
-
-  private OWNER_PIN = '0108';
+  passwordVerifying = false;
 
   constructor(private api: ReportsApiService, private pdf: ReportPdfService) {}
 
@@ -85,15 +83,21 @@ export class ReportsComponent {
       return;
     }
 
-    if (pin !== this.OWNER_PIN) {
-      this.passwordError = 'Pogrešna šifra.';
-      this.passwordInput = '';
-      return;
-    }
-
-    this.locked = false;
-    this.passwordInput = '';
-    this.load(); // tek sad učitaj izveštaje
+    this.passwordVerifying = true;
+    this.api.verifyAdminPin(pin).subscribe({
+      next: () => {
+        this.api.adminPin = pin;
+        this.locked = false;
+        this.passwordInput = '';
+        this.passwordVerifying = false;
+        this.load();
+      },
+      error: () => {
+        this.passwordError = 'Pogrešna šifra.';
+        this.passwordInput = '';
+        this.passwordVerifying = false;
+      }
+    });
   }
 
   lockAgain() {

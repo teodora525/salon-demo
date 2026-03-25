@@ -28,13 +28,14 @@ CASCADE;
 
 -- -----------------------------------------------------
 -- 2. SALON CONFIGURATION
---    admin_pin_hash = BCrypt of "1234"
+--    admin_pin_hash is a placeholder — AdminPinInitializer overwrites it
+--    on every startup using the ADMIN_PIN value from .env
 -- -----------------------------------------------------
 INSERT INTO salon_configuration (id, salon_name, admin_pin_hash) VALUES
 (
     'c0000000-0000-0000-0000-000000000001',
     'Kika Salon',
-    '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy'
+    'PLACEHOLDER_OVERWRITTEN_ON_STARTUP'
 );
 
 -- -----------------------------------------------------

@@ -4,12 +4,12 @@
       <div>
         <h2 class="title">
           Kartica klijenta:
-          <span class="muted">{{ client.name }} {{ client.lastName }}</span>
+          <span class="muted">{{ client.firstName }} {{ client.lastName }}</span>
         </h2>
         <div class="sub">
           <span>☎ {{ client.phoneNumber || '—' }}</span>
           <span class="dot">•</span>
-          <span>{{ client.note || '' }}</span>
+          <span>{{ client.hairdresserNotes || '' }}</span>
         </div>
       </div>
 
@@ -47,17 +47,13 @@
 
         <tbody>
         <tr *ngFor="let it of items">
-          <td>{{ it.date | date:'dd.MM.yyyy HH:mm' }}</td>
-          <td>
-              <span class="pill" [class.p2]="it.type==='PRODUCT'">
-                {{ it.type === 'SERVICE' ? 'Usluga' : 'Proizvod' }}
-              </span>
-          </td>
-          <td class="name">{{ it.name }}</td>
-          <td>{{ it.quantity ?? '—' }}</td>
-          <td>{{ fmtMoney(it.unitPrice ?? null) }}</td>
-          <td>{{ fmtMoney(it.lineTotal ?? null) }}</td>
-          <td>{{ fullEmployee(it) }}</td>
+          <td>{{ it.startTime | date:'dd.MM.yyyy HH:mm' }}</td>
+          <td><span class="pill">Usluga</span></td>
+          <td class="name">{{ it.serviceName }}</td>
+          <td>1</td>
+          <td>{{ fmtMoney(it.servicePriceAtBooking) }}</td>
+          <td>{{ fmtMoney(it.servicePriceAtBooking) }}</td>
+          <td>{{ it.employeeName }}</td>
         </tr>
 
         <tr *ngIf="items.length === 0 && !loading">

@@ -115,14 +115,14 @@ export class SalonWorkingTimeComponent implements OnInit {
           }
         });
 
-        this.employees = (res.emps as any[]).filter((e: any) => e.role !== 'ADMINISTRATOR');
+        this.employees = (res.emps as any[]).filter((e: any) => e.role !== 'ADMIN');
 
         this.order.forEach(d => this.assignments[d] = {});
         this.employees.forEach(emp => {
           this.order.forEach(d => { this.assignments[d][emp.id as any] = 'NOT_WORKING'; });
         });
         for (const a of res.asg) {
-          if (this.assignments[a.dayOfWeek]) {
+          if (this.assignments[a.dayOfWeek] && a.employee) {
             this.assignments[a.dayOfWeek][a.employee.id] = a.shiftType;
           }
         }
@@ -136,8 +136,12 @@ export class SalonWorkingTimeComponent implements OnInit {
     });
   }
 
+  toggleShift(r: DayRow, ctrl: 'firstShiftEnabled' | 'secondShiftEnabled'): void {
+    r.form.get(ctrl)!.setValue(!r.form.get(ctrl)!.value);
+  }
+
   get openDays(): DayRow[] {
-    return this.days.filter(d => d.form.get('open')?.value);
+    return this.days.filter(d => d.form.get('firstShiftEnabled')?.value || d.form.get('secondShiftEnabled')?.value);
   }
 
   getShiftOptions(day: DayRow): { value: string; label: string }[] {
@@ -179,10 +183,7 @@ export class SalonWorkingTimeComponent implements OnInit {
 
     for (const r of this.days) {
       const v = r.form.getRawValue();
-      if (!v.open) continue;
-      if (!v.firstShiftEnabled && !v.secondShiftEnabled) {
-        this.error = `${this.labelsLong[r.day]}: Mora biti aktivna barem jedna smena.`; return;
-      }
+      if (!v.firstShiftEnabled && !v.secondShiftEnabled) continue;
       if (v.firstShiftEnabled) {
         if (!v.firstShiftStart || !v.firstShiftEnd) {
           this.error = `Popuni vremena prve smene za: ${this.labelsLong[r.day]}`; return;
@@ -210,11 +211,11 @@ export class SalonWorkingTimeComponent implements OnInit {
     for (const r of this.days) {
       const v = r.form.getRawValue();
       const dto: SalonHoursUpsertDto = {
-        open: !!v.open,
-        firstShiftStart:  (v.open && v.firstShiftEnabled)  ? v.firstShiftStart  : null,
-        firstShiftEnd:    (v.open && v.firstShiftEnabled)  ? v.firstShiftEnd    : null,
-        secondShiftStart: (v.open && v.secondShiftEnabled) ? v.secondShiftStart : null,
-        secondShiftEnd:   (v.open && v.secondShiftEnabled) ? v.secondShiftEnd   : null,
+        open: !!(v.firstShiftEnabled || v.secondShiftEnabled),
+        firstShiftStart:  v.firstShiftEnabled  ? v.firstShiftStart  : null,
+        firstShiftEnd:    v.firstShiftEnabled  ? v.firstShiftEnd    : null,
+        secondShiftStart: v.secondShiftEnabled ? v.secondShiftStart : null,
+        secondShiftEnd:   v.secondShiftEnabled ? v.secondShiftEnd   : null,
         note: v.note ?? null
       };
       reqs.push(this.salonHoursApi.updateWeekly(r.day, dto));

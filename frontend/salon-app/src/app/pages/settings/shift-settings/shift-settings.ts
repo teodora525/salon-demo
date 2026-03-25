@@ -34,7 +34,7 @@ export class ShiftSettings implements OnInit {
   ];
 
   // grid map: employeeId -> dayOfWeek -> shift
-  grid: Record<number, Partial<Record<DayOfWeek, ShiftType>>> = {};
+  grid: Record<string, Partial<Record<DayOfWeek, ShiftType>>> = {};
 
   constructor(
     private employeeService: EmployeeService,
@@ -80,16 +80,16 @@ export class ShiftSettings implements OnInit {
     });
   }
 
-  getShift(empId: number, day: DayOfWeek): ShiftType {
+  getShift(empId: string, day: DayOfWeek): ShiftType {
     return (this.grid[empId]?.[day] ?? 'NOT_WORKING') as ShiftType;
   }
 
-  setLocal(empId: number, day: DayOfWeek, shift: ShiftType) {
+  setLocal(empId: string, day: DayOfWeek, shift: ShiftType) {
     if (!this.grid[empId]) this.grid[empId] = {};
     this.grid[empId][day] = shift;
   }
 
-  onChange(empId: number, day: DayOfWeek, value: string) {
+  onChange(empId: string, day: DayOfWeek, value: string) {
     const prev = this.getShift(empId, day);
     const shift = value as ShiftType;
 

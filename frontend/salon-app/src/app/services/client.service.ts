@@ -18,7 +18,7 @@ export class ClientsService {
     return this.http.get<Client[]>(this.baseUrl);
   }
 
-  getById(id: number): Observable<Client> {
+  getById(id: string): Observable<Client> {
     return this.http.get<Client>(`${this.baseUrl}/${id}`);
   }
 
@@ -26,11 +26,11 @@ export class ClientsService {
     return this.http.post<Client>(this.baseUrl, payload);
   }
 
-  update(id: number, payload: Client): Observable<Client> {
+  update(id: string, payload: Client): Observable<Client> {
     return this.http.put<Client>(`${this.baseUrl}/${id}`, payload);
   }
 
-  delete(id: number): Observable<void> {
+  delete(id: string): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/${id}`);
   }
 
@@ -41,10 +41,9 @@ export class ClientsService {
     ];
   }
 
-  getClientHistory(clientId: number, type: 'ALL' | 'SERVICE' | 'PRODUCT' = 'ALL') {
+  getClientHistory(clientId: string, type: 'ALL' | 'SERVICE' | 'PRODUCT' = 'ALL') {
     return this.http.get<ClientHistoryItemDto[]>(
-      `${this.baseUrl}/${clientId}/history`,
-      { params: { type } }
+      `/api/appointments/client/${clientId}/history`
     );
 }
 
