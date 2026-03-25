@@ -140,6 +140,32 @@ h2{
   -webkit-backdrop-filter: blur(10px);
 }
 
+/* ===== Shift sections ===== */
+.shift-section-label{
+  padding: 14px 16px 8px;
+  font-size: 15px;
+  font-weight: 950;
+  letter-spacing: .2px;
+  color: rgba(15,23,42,.88);
+  background: rgba(255,255,255,.60);
+}
+.shift-section-label .muted{
+  margin-left: 8px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.shift-divider{
+  padding: 0 16px;
+  background: rgba(255,255,255,.60);
+}
+.shift-divider-line{
+  height: 4px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, rgba(139,92,246,.35), rgba(236,72,153,.25), rgba(16,185,129,.25));
+  margin: 16px 0 8px;
+}
+
 /* grid container */
 .grid{
   display:grid;

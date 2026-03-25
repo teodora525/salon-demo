@@ -1,5 +1,5 @@
-import {Component, OnInit, OnDestroy, ElementRef, ViewChild, HostListener, ChangeDetectionStrategy, ChangeDetectorRef} from '@angular/core';
-import { ReservationApiService } from '../../../services/reservation.service';
+import {Component, OnInit, OnDestroy, HostListener, ChangeDetectionStrategy, ChangeDetectorRef} from '@angular/core';
+import { ReservationApiService, BookingRequest } from '../../../services/reservation.service';
 import { SalonHoursApiService } from '../../../services/salon-hours.service';
 import { EmployeeService } from '../../../services/employee.service';
 import { ServicesApiService } from '../../../services/service.service';
@@ -27,6 +27,16 @@ type Block = {
 
   laneIndex: number;
   laneCount: number;
+
+  shiftKey: 'FIRST' | 'SECOND';
+};
+
+type ShiftSection = {
+  shift: 'FIRST' | 'SECOND';
+  label: string;
+  startTime: string;
+  endTime: string;
+  slots: string[];
 };
 
 @Component({
@@ -37,8 +47,6 @@ type Block = {
   standalone: false
 })
 export class ReservationBoard implements OnInit, OnDestroy {
-
-  @ViewChild('gridBody') gridBodyRef?: ElementRef<HTMLDivElement>;
 
   /* ===== BASIC STATE ===== */
   loading = false;
@@ -54,6 +62,9 @@ export class ReservationBoard implements OnInit, OnDestroy {
   employees: Employee[] = [];
   reservations: ReservationDto[] = [];
   blocks: Block[] = [];
+
+  shiftSections: ShiftSection[] = [];
+  employeeShiftTypeMap = new Map<string, string>(); // employeeId -> ShiftType
 
   employeeRangeMap = new Map<string, { start: string; end: string }>(); // "HH:mm"
   employeeOffMap = new Map<string, boolean>();
@@ -108,6 +119,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
 
   /* ===== NOW LINE ===== */
   nowLineTopPx: number | null = null;
+  nowLineShift: 'FIRST' | 'SECOND' | null = null;
   private nowTimer?: any;
 
   /* ===== DRAG & DROP ===== */
@@ -188,10 +200,35 @@ export class ReservationBoard implements OnInit, OnDestroy {
         const en = this.salonEnd();
         this.slots = (dayView.salonOpen && st && en) ? this.buildSlots(st, en, this.slotMinutes) : [];
 
-        // Build employee range map from shift assignments in the day view
+        // Build shift sections
+        this.shiftSections = [];
+        if (dayView.salonOpen) {
+          if (dayView.firstShiftStart && dayView.firstShiftEnd) {
+            this.shiftSections.push({
+              shift: 'FIRST',
+              label: 'Smena 1',
+              startTime: dayView.firstShiftStart,
+              endTime: dayView.firstShiftEnd,
+              slots: this.buildSlots(dayView.firstShiftStart, dayView.firstShiftEnd, this.slotMinutes)
+            });
+          }
+          if (dayView.secondShiftStart && dayView.secondShiftEnd) {
+            this.shiftSections.push({
+              shift: 'SECOND',
+              label: 'Smena 2',
+              startTime: dayView.secondShiftStart,
+              endTime: dayView.secondShiftEnd,
+              slots: this.buildSlots(dayView.secondShiftStart, dayView.secondShiftEnd, this.slotMinutes)
+            });
+          }
+        }
+
+        // Build employee shift type map
+        this.employeeShiftTypeMap.clear();
         this.employeeOffMap.clear();
         this.employeeRangeMap.clear();
         for (const es of dayView.employeeShifts ?? []) {
+          this.employeeShiftTypeMap.set(es.employeeId, es.shiftType);
           if (es.shiftType === 'NOT_WORKING') continue;
           let start: string;
           let end: string;
@@ -294,7 +331,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
 
     this.startIso = r.startTime;
     this.endIso = r.endTime;
-    this.durationMin = Math.max(15, this.diffMinutes(r.startTime, r.endTime));
+    this.durationMin = Math.max(15, r.totalDurationMinutes ?? this.diffMinutes(r.startTime, r.endTime));
 
     this.note = r.note ?? '';
     this.clientMode = 'EXISTING';
@@ -493,24 +530,42 @@ export class ReservationBoard implements OnInit, OnDestroy {
     }
 
     const doSave = (finalClientId: string) => {
-      const dto: ReservationDto = {
-        employeeId: this.employeeId!,
-        clientId: finalClientId,
-        serviceId: this.serviceId!,
-        startTime: this.startIso,
-        endTime: this.endIso,
-        status: this.editId ? (this.editStatus ?? 'SCHEDULED') : 'SCHEDULED',
-        note: this.note?.trim() || undefined
-      };
+      if (this.editId) {
+        // For existing appointment: use reassign (handles employee + time change)
+        this.reservationApi.reassign(this.editId, this.employeeId!, this.startIso).subscribe({
+          next: () => {
+            // If duration changed, adjust it
+            const orig = this.currentReservation;
+            if (orig) {
+              const origDur = orig.totalDurationMinutes ?? this.diffMinutes(orig.startTime, orig.endTime);
+              const delta = this.durationMin - origDur;
+              if (delta !== 0) {
+                this.reservationApi.adjustDuration(this.editId!, delta).subscribe({
+                  next: () => this.reloadDay(),
+                  error: (err) => { alert(err?.error?.message ?? 'Greška pri promeni trajanja'); this.reloadDay(); }
+                });
+                return;
+              }
+            }
+            this.reloadDay();
+          },
+          error: (err) => alert(err?.error?.message ?? 'Greška pri čuvanju termina')
+        });
+      } else {
+        // New appointment
+        const bookingReq: BookingRequest = {
+          clientId: finalClientId,
+          employeeId: this.employeeId!,
+          serviceId: this.serviceId!,
+          startTime: this.startIso,
+          note: this.note?.trim() || undefined
+        };
 
-      const req = this.editId
-        ? this.reservationApi.update(this.editId, dto)
-        : this.reservationApi.create(dto);
-
-      req.subscribe({
-        next: () => this.reloadDay(),
-        error: (err) => alert(err?.error?.message ?? 'Greška pri čuvanju termina')
-      });
+        this.reservationApi.create(bookingReq).subscribe({
+          next: () => this.reloadDay(),
+          error: (err) => alert(err?.error?.message ?? 'Greška pri čuvanju termina')
+        });
+      }
     };
 
     if (this.clientMode === 'EXISTING') {
@@ -549,7 +604,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
     if (!this.editId) return;
     if (!confirm('Obrisati termin?')) return;
 
-    this.reservationApi.delete(this.editId).subscribe({
+    this.reservationApi.cancel(this.editId).subscribe({
       next: () => this.reloadDay(),
       error: (err) => alert(err?.error?.message ?? 'Greška pri brisanju')
     });
@@ -595,20 +650,8 @@ export class ReservationBoard implements OnInit, OnDestroy {
     if (!r) return;
 
     const newStart = `${this.date}T${slotHHmm}:00`;
-    const dur = Math.max(15, this.diffMinutes(r.startTime, r.endTime));
-    const newEnd = this.addMinutes(newStart, dur);
 
-    const dto: ReservationDto = {
-      employeeId: emp.id!,
-      clientId: r.clientId,
-      serviceId: r.serviceId,
-      startTime: newStart,
-      endTime: this.clampEndToSalon(newStart, newEnd),
-      status: r.status ?? 'SCHEDULED',
-      note: r.note ?? undefined
-    };
-
-    this.reservationApi.update(id, dto).subscribe({
+    this.reservationApi.reassign(id, emp.id!, newStart).subscribe({
       next: () => this.reloadDay(),
       error: (err) => alert(err?.error?.message ?? 'Greška pri premeštanju termina')
     });
@@ -673,17 +716,11 @@ export class ReservationBoard implements OnInit, OnDestroy {
       return;
     }
 
-    const dto: ReservationDto = {
-      employeeId: r.employeeId,
-      clientId: r.clientId,
-      serviceId: r.serviceId,
-      startTime: r.startTime,
-      endTime: newEnd,
-      status: r.status ?? 'SCHEDULED',
-      note: r.note ?? undefined
-    };
+    const origDur = this.diffMinutes(this.resizeOrigStartIso, this.resizeOrigEndIso);
+    const newDur = this.diffMinutes(r.startTime, newEnd);
+    const minutesDelta = newDur - origDur;
 
-    this.reservationApi.update(id, dto).subscribe({
+    this.reservationApi.adjustDuration(id, minutesDelta).subscribe({
       next: () => {
         this.resizingId = undefined;
         this.reloadDay();
@@ -709,28 +746,56 @@ export class ReservationBoard implements OnInit, OnDestroy {
 
   /* ========================= BLOCK LAYOUT (lanes) ========================= */
 
+  private getShiftForTime(isoTime: string): 'FIRST' | 'SECOND' {
+    if (this.shiftSections.length === 1) return this.shiftSections[0].shift;
+    const hhmm = isoTime.substring(11, 16);
+    const firstSection = this.shiftSections.find(s => s.shift === 'FIRST');
+    if (firstSection && hhmm < firstSection.endTime) return 'FIRST';
+    return 'SECOND';
+  }
+
+  getBlocksForShift(shift: 'FIRST' | 'SECOND'): Block[] {
+    return this.blocks.filter(b => b.shiftKey === shift);
+  }
+
+  isEmployeeDisabledInShift(emp: Employee, shift: 'FIRST' | 'SECOND'): boolean {
+    const st = this.employeeShiftTypeMap.get(String(emp.id));
+    if (!st || st === 'NOT_WORKING') return true;
+    if (st === 'BOTH_SHIFT') return false;
+    if (st === 'FIRST_SHIFT' && shift === 'FIRST') return false;
+    if (st === 'SECOND_SHIFT' && shift === 'SECOND') return false;
+    return true;
+  }
+
   private computeBlocks(): Block[] {
     const empIndex = new Map<string, number>();
     this.employees.forEach((e, i) => empIndex.set(e.id!, i));
 
-    const byEmp = new Map<string, ReservationDto[]>();
+    // Group by employee AND shift
+    const byEmpShift = new Map<string, ReservationDto[]>();
     for (const r of this.reservations) {
-      if (!byEmp.has(r.employeeId)) byEmp.set(r.employeeId, []);
-      byEmp.get(r.employeeId)!.push(r);
+      const shiftKey = this.getShiftForTime(r.startTime);
+      const key = `${r.employeeId}::${shiftKey}`;
+      if (!byEmpShift.has(key)) byEmpShift.set(key, []);
+      byEmpShift.get(key)!.push(r);
     }
 
     const result: Block[] = [];
 
-    for (const [empId, list] of byEmp) {
+    for (const [key, list] of byEmpShift) {
+      const [empId, shiftKey] = key.split('::') as [string, 'FIRST' | 'SECOND'];
       const col = empIndex.get(empId);
       if (col === undefined) continue;
+
+      const section = this.shiftSections.find(s => s.shift === shiftKey);
+      if (!section) continue;
 
       const lanes: { endIso: string }[] = [];
       list.sort((a, b) => a.startTime.localeCompare(b.startTime));
 
       for (const r of list) {
         const startHHmm = r.startTime.substring(11, 16);
-        const row = this.slots.indexOf(startHHmm);
+        const row = section.slots.indexOf(startHHmm);
         if (row < 0) continue;
 
         const span = Math.max(1, Math.round(this.diffMinutes(r.startTime, r.endTime) / this.slotMinutes));
@@ -755,13 +820,15 @@ export class ReservationBoard implements OnInit, OnDestroy {
           labelTop: r.clientName ?? `Klijent #${r.clientId}`,
           labelBottom: r.serviceName ?? `Usluga #${r.serviceId}`,
           laneIndex,
-          laneCount: 1
+          laneCount: 1,
+          shiftKey
         });
       }
 
-      const maxLane = Math.max(1, ...result.filter(x => x.employeeId === empId).map(x => x.laneIndex + 1));
+      // Lane counts per employee+shift
+      const maxLane = Math.max(1, ...result.filter(x => x.employeeId === empId && x.shiftKey === shiftKey).map(x => x.laneIndex + 1));
       for (const b of result) {
-        if (b.employeeId === empId) b.laneCount = maxLane;
+        if (b.employeeId === empId && b.shiftKey === shiftKey) b.laneCount = maxLane;
       }
     }
 
@@ -787,41 +854,26 @@ export class ReservationBoard implements OnInit, OnDestroy {
   /* ========================= NOW LINE ========================= */
 
   private updateNowLine() {
-    const st = this.salonStart();
-    const en = this.salonEnd();
+    this.nowLineShift = null;
+    this.nowLineTopPx = null;
 
-    if (!this.hours?.open || !st || !en) {
-      this.nowLineTopPx = null;
-      return;
-    }
-    if (this.date !== this.today()) {
-      this.nowLineTopPx = null;
-      return;
-    }
+    if (!this.hours?.open || this.date !== this.today()) return;
 
-    const startM = this.timeToMin(st);
-    const endM = this.timeToMin(en);
     const nowM = this.getNowMinutesInTZ('Europe/Belgrade');
 
-    if (nowM < startM || nowM > endM) {
-      this.nowLineTopPx = null;
-      return;
+    for (const section of this.shiftSections) {
+      const startM = this.timeToMin(section.startTime);
+      const endM = this.timeToMin(section.endTime);
+
+      if (nowM >= startM && nowM <= endM) {
+        this.nowLineShift = section.shift;
+        const minutesFromStart = nowM - startM;
+        const pxPerMinute = this.rowHeightPx / this.slotMinutes;
+        this.nowLineTopPx = minutesFromStart * pxPerMinute;
+        break;
+      }
     }
-
-    const bodyEl = this.gridBodyRef?.nativeElement;
-    if (!bodyEl || !this.slots?.length) {
-      const minutesFromStart = nowM - startM;
-      const pxPerMinute = this.rowHeightPx / this.slotMinutes;
-      this.nowLineTopPx = minutesFromStart * pxPerMinute;
-      return;
-    }
-
-    const bodyRect = bodyEl.getBoundingClientRect();
-    const rowH = bodyRect.height / this.slots.length;
-    const minutesFromStart = nowM - startM;
-    const slotsFromStart = minutesFromStart / this.slotMinutes;
-
-    this.nowLineTopPx = slotsFromStart * rowH;
+    this.cdr.markForCheck();
   }
 
   /* ========================= TIME HELPERS ========================= */
@@ -1020,7 +1072,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
   }
 
   serviceAmount(): number {
-    return Number(this.paymentReservation?.servicePrice ?? 0);
+    return Number(this.paymentReservation?.servicePriceAtBooking ?? 0);
   }
 
   productsAmount(): number {
@@ -1035,14 +1087,14 @@ export class ReservationBoard implements OnInit, OnDestroy {
     if (!this.paymentReservation?.id) return;
 
     const req: CheckoutRequest = {
-      reservationId: this.paymentReservation.id,
-      paymentMethod: this.payMethod,
+      appointmentId: this.paymentReservation.id,
+      paymentMethod: this.payMethod === 'CARD' ? 'CREDIT_CARD' : 'CASH',
       products: this.cart.map(x => ({ productId: x.productId, quantity: x.qty }))
     };
 
     this.checkoutService.checkout(req).subscribe({
       next: (resp) => {
-        alert(`Naplata uspešna. Račun #${resp.invoiceId} | Ukupno: ${resp.total}`);
+        alert(`Naplata uspešna. Račun #${resp.invoiceNumber} | Ukupno: ${resp.totalAmount}`);
         this.closePayment();
         this.reloadDay();
       },
@@ -1100,55 +1152,6 @@ export class ReservationBoard implements OnInit, OnDestroy {
     return Promise.resolve();
   }
 
-  private _reloadEmployeeRangesOld(): Promise<void> {
-    this.employeeOffMap.clear();
-    this.employeeRangeMap.clear();
-
-    const salonStart = this.hours?.firstShiftStart ?? '08:00';
-    const salonEnd = this.hours?.secondShiftEnd ?? '20:00';
-
-    const checks = (this.employees ?? []).map(e => {
-      const id = e.id!;
-      return new Promise<void>((resolve) => {
-        this.reservationApi.getEmployeeRange(id, this.date).subscribe({
-          next: (range: any) => {
-            const salonStart = this.hours?.firstShiftStart ?? '08:00';
-            const salonEnd   = this.hours?.secondShiftEnd ?? '20:00';
-
-            const shift = String(range?.shift ?? range?.type ?? '').toUpperCase();
-
-            // uzmi šta backend šalje, ali ako nema -> fallback
-            let start = (range?.start ?? '').toString();
-            let end   = (range?.end ?? '').toString();
-
-            const missing = !start || !end;
-            const isBoth  = shift === 'BOTH_SHIFT';
-
-            // OFF = ne radi
-            if (shift === 'NOT_WORKING') {
-              this.employeeOffMap.set(id, true);
-              this.employeeRangeMap.delete(id);
-              resolve();
-              return;
-            }
-
-            // BOTH ili missing => ceo salon raspon
-            if (isBoth || missing) {
-              start = salonStart;
-              end = salonEnd;
-            }
-
-            // ✅ ovde su start/end SIGURNO string
-            this.employeeRangeMap.set(id, { start, end });
-            this.employeeOffMap.set(id, false);
-            resolve();
-          },
-        });
-      });
-    });
-
-    return Promise.all(checks).then(() => void 0);
-  }
 
   refreshShiftsOnly() {
     this.loadAll();

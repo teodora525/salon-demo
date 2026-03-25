@@ -3,14 +3,18 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
 export type CheckoutRequest = {
-  reservationId: string;
-  paymentMethod: 'CASH' | 'CARD';
+  appointmentId: string;
+  paymentMethod: 'CASH' | 'CREDIT_CARD';
   products: { productId: string; quantity: number }[];
+  notes?: string;
 };
 
 export type CheckoutResponse = {
-  invoiceId: number;
-  total: number;
+  invoiceId: string;
+  invoiceNumber: string;
+  appointmentId: string;
+  totalAmount: number;
+  lineItems: { itemType: string; itemName: string; quantity: number; unitPrice: number; subtotal: number }[];
 };
 
 @Injectable({ providedIn: 'root' })
