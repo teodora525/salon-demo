@@ -31,10 +31,10 @@
         <td *ngFor="let d of days">
           <select
             class="select"
-            [ngModel]="getShift(e.id!, d.key)"
-            (ngModelChange)="onChange(e.id!, d.key, $event)"
+            [value]="getShift(e.id!, d.key)"
+            (change)="onChange(e.id!, d.key, ($any($event.target)).value)"
           >
-            <option *ngFor="let opt of shiftOptions" [ngValue]="opt.value">
+            <option *ngFor="let opt of shiftOptions" [value]="opt.value">
               {{ opt.label }}
             </option>
           </select>

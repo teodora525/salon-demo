@@ -127,6 +127,7 @@ export class SalonWorkingTimeComponent implements OnInit {
           }
         }
 
+        this.refreshOpenDays();
         this.loading = false;
       },
       error: () => {
@@ -138,20 +139,28 @@ export class SalonWorkingTimeComponent implements OnInit {
 
   toggleShift(r: DayRow, ctrl: 'firstShiftEnabled' | 'secondShiftEnabled'): void {
     r.form.get(ctrl)!.setValue(!r.form.get(ctrl)!.value);
+    this.refreshOpenDays();
   }
 
-  get openDays(): DayRow[] {
-    return this.days.filter(d => d.form.get('firstShiftEnabled')?.value || d.form.get('secondShiftEnabled')?.value);
+  openDaysList: DayRow[] = [];
+
+  refreshOpenDays(): void {
+    this.openDaysList = this.days.filter(d => d.form.get('firstShiftEnabled')?.value || d.form.get('secondShiftEnabled')?.value);
+    this.rebuildShiftOptionsMap();
   }
 
-  getShiftOptions(day: DayRow): { value: string; label: string }[] {
-    const hasFirst  = day.form.get('firstShiftEnabled')?.value;
-    const hasSecond = day.form.get('secondShiftEnabled')?.value;
-    const opts: { value: string; label: string }[] = [{ value: 'NOT_WORKING', label: 'Ne radi' }];
-    if (hasFirst)  opts.push({ value: 'FIRST_SHIFT',  label: 'Prva' });
-    if (hasSecond) opts.push({ value: 'SECOND_SHIFT', label: 'Druga' });
-    if (hasFirst && hasSecond) opts.push({ value: 'BOTH_SHIFT', label: 'Obe' });
-    return opts;
+  shiftOptionsMap: Record<string, { value: string; label: string }[]> = {};
+
+  private rebuildShiftOptionsMap(): void {
+    for (const d of this.openDaysList) {
+      const hasFirst  = d.form.get('firstShiftEnabled')?.value;
+      const hasSecond = d.form.get('secondShiftEnabled')?.value;
+      const opts: { value: string; label: string }[] = [{ value: 'NOT_WORKING', label: 'Ne radi' }];
+      if (hasFirst)  opts.push({ value: 'FIRST_SHIFT',  label: 'Prva' });
+      if (hasSecond) opts.push({ value: 'SECOND_SHIFT', label: 'Druga' });
+      if (hasFirst && hasSecond) opts.push({ value: 'BOTH_SHIFT', label: 'Obe' });
+      this.shiftOptionsMap[d.day] = opts;
+    }
   }
 
   getAssignment(day: string, empId: any): string {
@@ -171,6 +180,7 @@ export class SalonWorkingTimeComponent implements OnInit {
       d.form.patchValue({ ...v });
       this.assignments[d.day] = JSON.parse(JSON.stringify(this.assignments[fromDay]));
     });
+    this.refreshOpenDays();
   }
 
   getDayLong(day: DayOfWeek): string {

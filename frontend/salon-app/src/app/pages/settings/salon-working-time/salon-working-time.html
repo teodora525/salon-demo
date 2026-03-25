@@ -100,17 +100,17 @@
         <thead>
         <tr>
           <th class="emp-name-col">Radnik</th>
-          <th *ngFor="let d of openDays" class="day-col">{{ d.label }}</th>
+          <th *ngFor="let d of openDaysList" class="day-col">{{ d.label }}</th>
         </tr>
         </thead>
         <tbody>
         <tr *ngFor="let emp of employees">
           <td class="emp-name-col">{{ emp.firstName }} {{ emp.lastName }}</td>
-          <td *ngFor="let d of openDays" class="day-col">
+          <td *ngFor="let d of openDaysList" class="day-col">
             <select class="shift-select"
-                    [value]="getAssignment(d.day, emp.id)"
-                    (change)="setAssignment(d.day, emp.id, $any($event.target).value)">
-              <option *ngFor="let opt of getShiftOptions(d)" [value]="opt.value">{{ opt.label }}</option>
+                    [ngModel]="getAssignment(d.day, emp.id)"
+                    (ngModelChange)="setAssignment(d.day, emp.id, $event)">
+              <option *ngFor="let opt of shiftOptionsMap[d.day]" [value]="opt.value">{{ opt.label }}</option>
             </select>
           </td>
         </tr>
