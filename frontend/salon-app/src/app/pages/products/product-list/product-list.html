@@ -21,10 +21,18 @@
   <table class="tbl" *ngIf="!loading">
     <thead>
     <tr>
-      <th>Šifra</th>
-      <th>Naziv</th>
-      <th>Cena</th>
-      <th>Količina</th>
+      <th (click)="sortBy('code')" class="sortable">Šifra
+        <span *ngIf="sortField === 'code'">{{ sortDir === 'asc' ? '▲' : '▼' }}</span>
+      </th>
+      <th (click)="sortBy('name')" class="sortable">Naziv
+        <span *ngIf="sortField === 'name'">{{ sortDir === 'asc' ? '▲' : '▼' }}</span>
+      </th>
+      <th (click)="sortBy('price')" class="sortable">Cena
+        <span *ngIf="sortField === 'price'">{{ sortDir === 'asc' ? '▲' : '▼' }}</span>
+      </th>
+      <th (click)="sortBy('stockQuantity')" class="sortable">Količina
+        <span *ngIf="sortField === 'stockQuantity'">{{ sortDir === 'asc' ? '▲' : '▼' }}</span>
+      </th>
       <th class="right">Akcije</th>
     </tr>
     </thead>

@@ -171,6 +171,16 @@ p{
   color: rgba(15,23,42,.82);
   background: linear-gradient(180deg, rgba(255,255,255,.9), rgba(17,24,39,.02));
   border-bottom: 1px solid rgba(148,163,184,.30);
+  user-select: none;
+}
+
+.tbl thead th.sortable {
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.tbl thead th.sortable:hover {
+  background: rgba(139,92,246,.06);
 }
 
 /* cells */
