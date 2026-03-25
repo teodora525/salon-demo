@@ -51,12 +51,12 @@
               <div class="shift-counts">
                 <span *ngIf="d.activeShifts === 'FIRST_SHIFT' || d.activeShifts === 'BOTH_SHIFT'"
                       [class.under]="d.shift1Count < d.shift1Ideal"
-                      [class.over]="d.shift1Count > d.maxShift1">
+                      [class.over]="d.shift1Count > d.shift1Ideal">
                   S1:{{ d.shift1Count }}/{{ d.shift1Ideal }}
                 </span>
                 <span *ngIf="d.activeShifts === 'SECOND_SHIFT' || d.activeShifts === 'BOTH_SHIFT'"
                       [class.under]="d.shift2Count < d.shift2Ideal"
-                      [class.over]="d.shift2Count > d.maxShift2">
+                      [class.over]="d.shift2Count > d.shift2Ideal">
                   S2:{{ d.shift2Count }}/{{ d.shift2Ideal }}
                 </span>
               </div>

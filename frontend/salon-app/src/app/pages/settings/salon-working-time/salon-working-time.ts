@@ -139,14 +139,39 @@ export class SalonWorkingTimeComponent implements OnInit {
   }
 
   toggleShift(r: DayRow, ctrl: 'firstShiftEnabled' | 'secondShiftEnabled'): void {
-    r.form.get(ctrl)!.setValue(!r.form.get(ctrl)!.value);
+    const isNowEnabled = !r.form.get(ctrl)!.value;
+    r.form.get(ctrl)!.setValue(isNowEnabled);
+
+    // Update worker assignments based on shift deactivation
+    if (!isNowEnabled && this.assignments[r.day]) {
+      const isFirst = ctrl === 'firstShiftEnabled';
+      for (const empId of Object.keys(this.assignments[r.day])) {
+        const currentShift = this.assignments[r.day][empId];
+        
+        if (isFirst) {
+          if (currentShift === 'BOTH_SHIFT') {
+            this.assignments[r.day][empId] = 'SECOND_SHIFT';
+          } else if (currentShift === 'FIRST_SHIFT') {
+            this.assignments[r.day][empId] = 'NOT_WORKING';
+          }
+        } else { // It's secondShiftEnabled deactivation
+          if (currentShift === 'BOTH_SHIFT') {
+            this.assignments[r.day][empId] = 'FIRST_SHIFT';
+          } else if (currentShift === 'SECOND_SHIFT') {
+            this.assignments[r.day][empId] = 'NOT_WORKING';
+          }
+        }
+      }
+    }
+
     this.refreshOpenDays();
   }
 
   openDaysList: DayRow[] = [];
 
   refreshOpenDays(): void {
-    this.openDaysList = this.days.filter(d => d.form.get('firstShiftEnabled')?.value || d.form.get('secondShiftEnabled')?.value);
+    // Keep all days visible in the worker assignment table
+    this.openDaysList = this.days; 
     this.rebuildShiftOptionsMap();
   }
 
