@@ -141,11 +141,11 @@
 
       <!-- Capacity warnings -->
       <ng-container *ngIf="selectedDates.length === 1 && dayData[selectedDates[0]] as d">
-        <div class="capacity-warn" *ngIf="d.salonOpen && d.shift1Count > d.maxShift1">
-          ⚠ S1 prekoračen max ({{ d.shift1Count }}/{{ d.maxShift1 }})
+        <div class="capacity-warn" *ngIf="d.salonOpen && d.shift1Count > d.shift1Ideal">
+          ⚠ S1 prekoračen ideal ({{ d.shift1Count }}/{{ d.shift1Ideal }})
         </div>
-        <div class="capacity-warn" *ngIf="d.salonOpen && d.shift2Count > d.maxShift2">
-          ⚠ S2 prekoračen max ({{ d.shift2Count }}/{{ d.maxShift2 }})
+        <div class="capacity-warn" *ngIf="d.salonOpen && d.shift2Count > d.shift2Ideal">
+          ⚠ S2 prekoračen ideal ({{ d.shift2Count }}/{{ d.shift2Ideal }})
         </div>
         <div class="capacity-info" *ngIf="d.salonOpen && d.shift1Count < d.shift1Ideal">
           ℹ S1 ispod ideala ({{ d.shift1Count }}/{{ d.shift1Ideal }})

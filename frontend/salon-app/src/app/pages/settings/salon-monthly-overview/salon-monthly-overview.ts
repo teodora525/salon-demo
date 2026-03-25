@@ -393,8 +393,8 @@ export class SalonMonthlyOverview implements OnInit {
   private isOverstaffed(d: MonthViewDayDto): boolean {
     const has1 = d.activeShifts === 'FIRST_SHIFT' || d.activeShifts === 'BOTH_SHIFT';
     const has2 = d.activeShifts === 'SECOND_SHIFT' || d.activeShifts === 'BOTH_SHIFT';
-    if (has1 && d.shift1Count > d.maxShift1) return true;
-    if (has2 && d.shift2Count > d.maxShift2) return true;
+    if (has1 && d.shift1Count > d.shift1Ideal) return true;
+    if (has2 && d.shift2Count > d.shift2Ideal) return true;
     return false;
   }
 
