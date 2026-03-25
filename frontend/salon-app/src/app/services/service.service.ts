@@ -13,7 +13,11 @@ export class ServicesApiService {
     return this.http.get<SalonService[]>(this.baseUrl);
   }
 
-  getById(id: number): Observable<SalonService> {
+  getDeactivated(): Observable<SalonService[]> {
+    return this.http.get<SalonService[]>(`${this.baseUrl}/deactivated`);
+  }
+
+  getById(id: string): Observable<SalonService> {
     return this.http.get<SalonService>(`${this.baseUrl}/${id}`);
   }
 
@@ -21,11 +25,19 @@ export class ServicesApiService {
     return this.http.post<SalonService>(this.baseUrl, dto);
   }
 
-  update(id: number, dto: SalonService): Observable<SalonService> {
+  update(id: string, dto: SalonService): Observable<SalonService> {
     return this.http.put<SalonService>(`${this.baseUrl}/${id}`, dto);
   }
 
-  delete(id: number): Observable<void> {
+  reactivate(id: string): Observable<void> {
+    return this.http.put<void>(`${this.baseUrl}/${id}/reactivate`, {});
+  }
+
+  delete(id: string): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/${id}`);
+  }
+
+  hardDelete(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/${id}/hard`);
   }
 }

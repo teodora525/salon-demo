@@ -24,6 +24,11 @@ public class ServiceController {
         return serviceService.getAllActive();
     }
 
+    @GetMapping("/deactivated")
+    public List<Service> getDeactivated() {
+        return serviceService.getAllDeactivated();
+    }
+
     @GetMapping("/{id}")
     public Service getById(@PathVariable UUID id) {
         return serviceService.getById(id);
@@ -39,9 +44,21 @@ public class ServiceController {
         return serviceService.update(id, request);
     }
 
+    @PutMapping("/{id}/reactivate")
+    public ResponseEntity<Void> reactivate(@PathVariable UUID id) {
+        serviceService.reactivate(id);
+        return ResponseEntity.ok().build();
+    }
+
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deactivate(@PathVariable UUID id) {
         serviceService.deactivate(id);
+    }
+
+    @DeleteMapping("/{id}/hard")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void hardDelete(@PathVariable UUID id) {
+        serviceService.hardDelete(id);
     }
 }

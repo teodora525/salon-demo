@@ -12,6 +12,7 @@ import java.util.UUID;
 public interface ServiceRepository extends JpaRepository<Service, UUID> {
 
     List<Service> findByActiveTrue();
+    List<Service> findByActiveFalse();
 
     Optional<Service> findByCode(String code);
 

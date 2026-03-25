@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
 export type CheckoutRequest = {
-  reservationId: number;
+  reservationId: string;
   paymentMethod: 'CASH' | 'CARD';
   products: { productId: string; quantity: number }[];
 };

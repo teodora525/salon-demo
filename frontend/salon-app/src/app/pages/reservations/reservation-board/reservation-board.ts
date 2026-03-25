@@ -64,11 +64,11 @@ export class ReservationBoard implements OnInit, OnDestroy {
 
   /* ===== MODAL STATE ===== */
   formOpen = false;
-  editId?: number;
+  editId?: string;
 
   employeeId?: string;
   clientId?: string;
-  serviceId?: number;
+  serviceId?: string;
 
   startIso = '';
   endIso = '';
@@ -111,10 +111,10 @@ export class ReservationBoard implements OnInit, OnDestroy {
   private nowTimer?: any;
 
   /* ===== DRAG & DROP ===== */
-  draggingId?: number;
+  draggingId?: string;
 
   /* ===== RESIZE STATE ===== */
-  resizingId?: number;
+  resizingId?: string;
   private resizeStartY = 0;
   private resizeOrigStartIso = '';
   private resizeOrigEndIso = '';
@@ -406,7 +406,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
     this.filteredServices = (this.services ?? [])
       .filter(s => {
         if (!q) return true;
-        const text = `${s.name} ${s.duration} ${s.price}`.toLowerCase();
+        const text = `${s.name} ${s.baseDurationMinutes} ${s.price}`.toLowerCase();
         return text.includes(q);
       })
       .slice(0, 10);
@@ -422,10 +422,10 @@ export class ReservationBoard implements OnInit, OnDestroy {
     this.serviceId = s.id;
 
     // label u inputu
-    this.serviceQuery = `${s.name} (${s.duration} min)`;
+    this.serviceQuery = `${s.name} (${s.baseDurationMinutes} min)`;
 
     // isto ponašanje kao stari select
-    const dur = this.snapToStep(s.duration ?? 15, 15);
+    const dur = this.snapToStep(s.baseDurationMinutes ?? 15, 15);
     this.durationMin = dur;
     this.endIso = this.addMinutes(this.startIso, dur);
 
@@ -447,17 +447,17 @@ export class ReservationBoard implements OnInit, OnDestroy {
     if (!this.serviceId) return '';
     const s = this.services.find(x => x.id === this.serviceId);
     if (!s) return '';
-    return `${s.name} (${s.duration} min)`;
+    return `${s.name} (${s.baseDurationMinutes} min)`;
   }
 
   /* ========================= SERVICE / DURATION ========================= */
 
   onServiceChange(value: string) {
-    const id = Number(value);
-    this.serviceId = isNaN(id) ? undefined : id;
+    const id = value;
+    this.serviceId = id ? id : undefined;
 
     const svc = this.services.find(s => s.id === this.serviceId);
-    const dur = this.snapToStep(svc?.duration ?? 15, 15);
+    const dur = this.snapToStep(svc?.baseDurationMinutes ?? 15, 15);
 
     this.durationMin = dur;
     this.endIso = this.addMinutes(this.startIso, dur);
@@ -588,7 +588,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
   onDropToSlot(emp: Employee, slotHHmm: string, ev: DragEvent) {
     ev.preventDefault();
 
-    const id = Number(ev.dataTransfer?.getData('text/plain'));
+    const id = ev.dataTransfer?.getData('text/plain');
     if (!id) return;
 
     const r = this.reservations.find(x => x.id === id);

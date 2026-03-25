@@ -23,6 +23,11 @@ public class ServiceService {
     }
 
     @Transactional(readOnly = true)
+    public List<Service> getAllDeactivated() {
+        return serviceRepository.findByActiveFalse();
+    }
+
+    @Transactional(readOnly = true)
     public Service getById(UUID id) {
         return serviceRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Service", id));
@@ -45,6 +50,12 @@ public class ServiceService {
     @Transactional
     public Service update(UUID id, ServiceRequest request) {
         Service service = getById(id);
+
+        if (!service.getCode().equals(request.getCode()) && serviceRepository.existsByCode(request.getCode())) {
+            throw new BusinessRuleException("Service code already exists: " + request.getCode());
+        }
+
+        service.setCode(request.getCode());
         service.setName(request.getName());
         service.setPrice(request.getPrice());
         service.setBaseDurationMinutes(request.getBaseDurationMinutes());
@@ -56,5 +67,18 @@ public class ServiceService {
         Service service = getById(id);
         service.setActive(false);
         serviceRepository.save(service);
+    }
+
+    @Transactional
+    public void reactivate(UUID id) {
+        Service service = getById(id);
+        service.setActive(true);
+        serviceRepository.save(service);
+    }
+
+    @Transactional
+    public void hardDelete(UUID id) {
+        Service service = getById(id);
+        serviceRepository.delete(service);
     }
 }

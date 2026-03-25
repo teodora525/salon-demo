@@ -13,7 +13,7 @@ export class ReservationApiService {
     return this.http.get<ReservationDto[]>(`${this.baseUrl}/day?date=${date}`);
   }
 
-  getById(id: number): Observable<ReservationDto> {
+  getById(id: string): Observable<ReservationDto> {
     return this.http.get<ReservationDto>(`${this.baseUrl}/${id}`);
   }
 
@@ -21,19 +21,19 @@ export class ReservationApiService {
     return this.http.post<ReservationDto>(this.baseUrl, dto);
   }
 
-  update(id: number, dto: ReservationDto): Observable<ReservationDto> {
+  update(id: string, dto: ReservationDto): Observable<ReservationDto> {
     return this.http.put<ReservationDto>(`${this.baseUrl}/${id}`, dto);
   }
 
-  delete(id: number): Observable<void> {
+  delete(id: string): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/${id}`);
   }
 
-  cancel(id: number) {
+  cancel(id: string) {
     return this.http.patch<ReservationDto>(`${this.baseUrl}/${id}/cancel`, {});
   }
 
-  complete(id: number) {
+  complete(id: string) {
     return this.http.patch<ReservationDto>(`${this.baseUrl}/${id}/complete`, {});
   }
 

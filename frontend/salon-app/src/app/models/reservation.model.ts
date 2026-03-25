@@ -1,7 +1,7 @@
 export type ReservationStatus = 'SCHEDULED' | 'CANCELED' | 'COMPLETED';
 
 export interface ReservationDto {
-  id?: number;
+  id?: string;
 
   clientId: string;
   clientName?: string;
@@ -10,7 +10,7 @@ export interface ReservationDto {
   employeeId: string;
   employeeName?: string;
 
-  serviceId: number;
+  serviceId: string;
   serviceName?: string;
   serviceDuration?: number;
 
