@@ -46,7 +46,7 @@
         <tr>
           <th>Šifra</th>
           <th>Naziv</th>
-          <th class="right">Akcije</th>
+          <th></th>
         </tr>
       </thead>
       <tbody>
@@ -55,7 +55,7 @@
           <td>{{ p.name }}</td>
           <td class="right">
             <button type="button" class="btn" (click)="reactivate(p)" style="margin-right: 5px;">Dodaj</button>
-            <button type="button" class="btn danger" (click)="hardDelete(p)">Obriši</button>
+            <button type="button" class="btn danger" (click)="confirmHardDelete(p)">Obriši</button>
           </td>
         </tr>
         <tr *ngIf="deactivatedProducts.length === 0">
@@ -64,4 +64,24 @@
       </tbody>
     </table>
   </div>
+
+  <!-- HARD DELETE MODAL -->
+  <div class="modal-backdrop" *ngIf="productToHardDelete" (click)="cancelHardDelete()">
+    <div class="modal" (click)="$event.stopPropagation()">
+      <div class="modal-title">
+        <div>
+          <b>Trajno brisanje proizvoda</b>
+        </div>
+      </div>
+      <div class="modal-content">
+        Da li ste sigurni da želite da trajno obrišete proizvod <b>"{{ productToHardDelete.name }}"</b>?<br><br>
+        <span style="color: #ef4444; font-weight: 600; font-size: 13px;">Ova akcija se ne može poništiti i proizvod će biti obrisan iz istorije zauvek.</span>
+      </div>
+      <div class="modal-actions">
+        <button class="btn" type="button" (click)="cancelHardDelete()">Odustani</button>
+        <button class="btn danger" type="button" (click)="hardDelete()">Trajno obriši</button>
+      </div>
+    </div>
+  </div>
+
 </div>

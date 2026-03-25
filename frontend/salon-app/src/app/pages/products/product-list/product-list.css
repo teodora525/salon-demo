@@ -201,7 +201,7 @@ p{
 
 /* right column */
 .right{
-  text-align:right;
+  text-align:right !important;
   white-space: nowrap;
 }
 
@@ -238,6 +238,57 @@ p{
 .tbl tbody td .btn.danger:hover{
   filter: brightness(1.02);
 }
+
+/* ===== MODAL ===== */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(2,6,23,.45);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  z-index: 999;
+  padding: 16px;
+}
+
+.modal {
+  width: min(480px, 100%);
+  background: rgba(255,255,255,.90);
+  border: 1px solid rgba(148,163,184,.35);
+  border-radius: 18px;
+  box-shadow: 0 30px 80px rgba(15,23,42,.30);
+  overflow:hidden;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.modal-title {
+  display:flex;
+  align-items:center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-bottom: 1px solid rgba(148,163,184,.22);
+  background: linear-gradient(180deg, rgba(255,255,255,.92), rgba(17,24,39,.02));
+}
+
+.modal-content {
+  padding: 24px;
+  font-size: 15px;
+  color: rgba(15,23,42,.85);
+  text-align: center;
+  line-height: 1.5;
+}
+
+.modal-actions {
+  display:flex;
+  gap: 12px;
+  padding: 12px 14px;
+  justify-content: flex-end;
+  border-top: 1px solid rgba(148,163,184,.22);
+  background: linear-gradient(180deg, rgba(17,24,39,.02), rgba(255,255,255,.92));
+}
+
+.spacer { flex: 1; }
 
 /* ===== responsive ===== */
 @media (max-width: 900px){

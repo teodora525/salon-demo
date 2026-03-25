@@ -17,6 +17,8 @@ export class ProductList implements OnInit {
   sortField: keyof Product | '' = '';
   sortDir: 'asc' | 'desc' = 'asc';
 
+  productToDeactivate?: Product;
+
   constructor(
     private service: ProductService,
     private router: Router
@@ -92,15 +94,27 @@ export class ProductList implements OnInit {
     this.router.navigate(['/products', p.id]);
   }
 
-  remove(p: Product): void {
-    if (!p.id) return;
-    if (!confirm(`Deaktivirati proizvod "${p.name}"?`)) return;
+  confirmDeactivate(p: Product): void {
+    this.productToDeactivate = p;
+  }
 
-    this.service.delete(p.id).subscribe({
+  cancelDeactivate(): void {
+    this.productToDeactivate = undefined;
+  }
+
+  remove(): void {
+    const id = this.productToDeactivate?.id;
+    if (!id) return;
+
+    this.service.delete(id).subscribe({
       next: () => {
-        this.products = this.products.filter(x => x.id !== p.id);
+        this.products = this.products.filter(x => x.id !== id);
+        this.productToDeactivate = undefined;
       },
-      error: () => alert('Ne mogu da deaktiviram proizvod')
+      error: () => {
+        alert('Ne mogu da deaktiviram proizvod');
+        this.productToDeactivate = undefined;
+      }
     });
   }
 

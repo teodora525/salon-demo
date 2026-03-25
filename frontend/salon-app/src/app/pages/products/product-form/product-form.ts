@@ -16,6 +16,7 @@ export class ProductForm implements OnInit {
   tab: 'form' | 'history' = 'form';
   deactivatedProducts: Product[] = [];
   loadingHistory = false;
+  productToHardDelete?: Product;
 
   constructor(
     private fb: FormBuilder,
@@ -74,19 +75,29 @@ export class ProductForm implements OnInit {
     });
   }
 
-  hardDelete(product: Product): void {
-    if (!product.id) return;
-    if (confirm(`Da li ste sigurni da želite da trajno obrišete proizvod "${product.name}"? Ova akcija se ne može poništiti i proizvod će biti obrisan iz istorije zauvek.`)) {
-      this.service.hardDelete(product.id).subscribe({
-        next: () => {
-          this.deactivatedProducts = this.deactivatedProducts.filter(p => p.id !== product.id);
-        },
-        error: (err) => {
-          alert('Prvo obrišite sve račune i usluge vezane za ovaj proizvod ukoliko ih ima, inače nećete moći da ga trajno obrišete.');
-          console.error(err);
-        }
-      });
-    }
+  confirmHardDelete(product: Product): void {
+    this.productToHardDelete = product;
+  }
+
+  cancelHardDelete(): void {
+    this.productToHardDelete = undefined;
+  }
+
+  hardDelete(): void {
+    const id = this.productToHardDelete?.id;
+    if (!id) return;
+    
+    this.service.hardDelete(id).subscribe({
+      next: () => {
+        this.deactivatedProducts = this.deactivatedProducts.filter(x => x.id !== id);
+        this.productToHardDelete = undefined;
+      },
+      error: (err) => {
+        alert('Prvo obrišite sve račune i usluge vezane za ovaj proizvod ukoliko ih ima, inače nećete moći da ga trajno obrišete.');
+        console.error(err);
+        this.productToHardDelete = undefined;
+      }
+    });
   }
 
   save(): void {
