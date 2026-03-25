@@ -52,7 +52,6 @@ public class AdminShiftService {
                 .collect(Collectors.toMap(SalonSpecialDay::getDate, s -> s));
 
         List<Employee> employees = employeeRepository.findByActiveTrue().stream()
-                .filter(e -> e.getRole() != Role.ADMINISTRATOR)
                 .toList();
         Set<UUID> empIds = employees.stream().map(Employee::getId).collect(Collectors.toSet());
 

@@ -31,6 +31,11 @@ public class VacationPeriod {
     @Column(name = "start_date", nullable = false)
     private LocalDate startDate;
 
+    @com.fasterxml.jackson.annotation.JsonProperty("employeeId")
+    public UUID retrieveEmployeeIdForJson() {
+        return employee != null ? employee.getId() : null;
+    }
+
     @Column(name = "end_date", nullable = false)
     private LocalDate endDate;
 

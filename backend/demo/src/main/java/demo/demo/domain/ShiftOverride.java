@@ -31,6 +31,11 @@ public class ShiftOverride {
     @Column(nullable = false)
     private LocalDate date;
 
+    @com.fasterxml.jackson.annotation.JsonProperty("employeeId")
+    public UUID retrieveEmployeeIdForJson() {
+        return employee != null ? employee.getId() : null;
+    }
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private ShiftType shiftType;

@@ -122,8 +122,9 @@ export class SalonWorkingTimeComponent implements OnInit {
           this.order.forEach(d => { this.assignments[d][emp.id as any] = 'NOT_WORKING'; });
         });
         for (const a of res.asg) {
-          if (this.assignments[a.dayOfWeek] && a.employee) {
-            this.assignments[a.dayOfWeek][a.employee.id] = a.shiftType;
+          if (this.assignments[a.dayOfWeek] && (a.employee || a.employeeId)) {
+            const empId = a.employee ? a.employee.id : a.employeeId;
+            this.assignments[a.dayOfWeek][empId] = a.shiftType;
           }
         }
 
@@ -181,6 +182,34 @@ export class SalonWorkingTimeComponent implements OnInit {
       this.assignments[d.day] = JSON.parse(JSON.stringify(this.assignments[fromDay]));
     });
     this.refreshOpenDays();
+  }
+
+  isShiftOverloaded(day: string, empId: any): boolean {
+    const assignment = this.getAssignment(day, empId);
+    if (assignment === 'NOT_WORKING') return false;
+
+    const isS1 = assignment === 'FIRST_SHIFT' || assignment === 'BOTH_SHIFT';
+    const isS2 = assignment === 'SECOND_SHIFT' || assignment === 'BOTH_SHIFT';
+
+    if (isS1) {
+      let count = 0;
+      for (const e of this.employees) {
+        const a = this.getAssignment(day, e.id);
+        if (a === 'FIRST_SHIFT' || a === 'BOTH_SHIFT') count++;
+      }
+      if (count > this.maxWorkersShift1) return true;
+    }
+
+    if (isS2) {
+      let count = 0;
+      for (const e of this.employees) {
+        const a = this.getAssignment(day, e.id);
+        if (a === 'SECOND_SHIFT' || a === 'BOTH_SHIFT') count++;
+      }
+      if (count > this.maxWorkersShift2) return true;
+    }
+
+    return false;
   }
 
   getDayLong(day: DayOfWeek): string {

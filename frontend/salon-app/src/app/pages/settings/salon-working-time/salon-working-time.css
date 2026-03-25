@@ -51,3 +51,4 @@
   background: #fff; cursor: pointer;
 }
 .shift-select:focus { outline: none; border-color: #3b82f6; }
+.shift-select.overloaded { border-color: #ef4444; background-color: #fee2e2; color: #b91c1c; }

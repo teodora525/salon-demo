@@ -108,6 +108,7 @@
           <td class="emp-name-col">{{ emp.firstName }} {{ emp.lastName }}</td>
           <td *ngFor="let d of openDaysList" class="day-col">
             <select class="shift-select"
+                    [class.overloaded]="isShiftOverloaded(d.day, emp.id)"
                     [ngModel]="getAssignment(d.day, emp.id)"
                     (ngModelChange)="setAssignment(d.day, emp.id, $event)">
               <option *ngFor="let opt of shiftOptionsMap[d.day]" [value]="opt.value">{{ opt.label }}</option>
