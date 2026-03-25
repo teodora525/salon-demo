@@ -1,7 +1,12 @@
 <div class="page">
   <h2>{{ id ? 'Izmeni proizvod' : 'Dodaj proizvod' }}</h2>
 
-  <form class="card" [formGroup]="form" (ngSubmit)="save()">
+  <div class="tabs" *ngIf="!id" style="margin-bottom: 20px; border-bottom: 1px solid #ddd; padding-bottom: 16px; display: flex; gap: 10px;">
+    <button type="button" class="btn" [class.primary]="tab === 'form'" (click)="setTab('form')">Novi proizvod</button>
+    <button type="button" class="btn" [class.primary]="tab === 'history'" (click)="setTab('history')">Istorija prozvoda</button>
+  </div>
+
+  <form class="card" [formGroup]="form" (ngSubmit)="save()" *ngIf="id || tab === 'form'">
 
     <div class="grid">
       <div class="field">
@@ -21,7 +26,7 @@
 
       <div class="field">
         <label>Količina *</label>
-        <input type="number" formControlName="quantity" min="0" />
+        <input type="number" formControlName="stockQuantity" min="0" />
       </div>
     </div>
 
@@ -33,4 +38,30 @@
     </div>
 
   </form>
+
+  <div class="card" *ngIf="!id && tab === 'history'">
+    <p *ngIf="loadingHistory">Učitavanje istorije...</p>
+    <table class="tbl" *ngIf="!loadingHistory">
+      <thead>
+        <tr>
+          <th>Šifra</th>
+          <th>Naziv</th>
+          <th class="right">Akcije</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let p of deactivatedProducts">
+          <td>{{ p.code }}</td>
+          <td>{{ p.name }}</td>
+          <td class="right">
+            <button type="button" class="btn" (click)="reactivate(p)" style="margin-right: 5px;">Dodaj</button>
+            <button type="button" class="btn danger" (click)="hardDelete(p)">Obriši</button>
+          </td>
+        </tr>
+        <tr *ngIf="deactivatedProducts.length === 0">
+          <td colspan="3">Nema deaktiviranih proizvoda.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
 </div>

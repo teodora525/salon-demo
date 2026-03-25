@@ -206,8 +206,8 @@
           <div class="row">
             <select class="select" [(ngModel)]="productPickId">
               <option [ngValue]="undefined">Izaberi proizvod...</option>
-              <option *ngFor="let p of allProducts" [ngValue]="p.id" [disabled]="p.quantity<=0">
-                {{ p.name }} ({{ p.price }}) — stanje: {{ p.quantity }}
+              <option *ngFor="let p of allProducts" [ngValue]="p.id" [disabled]="p.stockQuantity<=0">
+                {{ p.name }} ({{ p.price }}) — stanje: {{ p.stockQuantity }}
               </option>
             </select>
             <button class="btn" type="button" (click)="addProductToCart()">Dodaj</button>

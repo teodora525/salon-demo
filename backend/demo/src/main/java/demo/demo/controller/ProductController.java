@@ -24,6 +24,11 @@ public class ProductController {
         return productService.getAllActive();
     }
 
+    @GetMapping("/deactivated")
+    public List<Product> getDeactivated() {
+        return productService.getAllDeactivated();
+    }
+
     @GetMapping("/{id}")
     public Product getById(@PathVariable UUID id) {
         return productService.getById(id);
@@ -48,5 +53,17 @@ public class ProductController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deactivate(@PathVariable UUID id) {
         productService.deactivate(id);
+    }
+
+    @PostMapping("/{id}/reactivate")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void reactivate(@PathVariable UUID id) {
+        productService.reactivate(id);
+    }
+
+    @DeleteMapping("/{id}/hard")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void hardDelete(@PathVariable UUID id) {
+        productService.hardDelete(id);
     }
 }

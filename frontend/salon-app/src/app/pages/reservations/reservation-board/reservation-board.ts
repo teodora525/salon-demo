@@ -100,9 +100,9 @@ export class ReservationBoard implements OnInit, OnDestroy {
   paymentReservation?: ReservationDto;
 
   allProducts: Product[] = [];
-  productPickId?: number;
+  productPickId?: string;
 
-  cart: { productId: number; name: string; unitPrice: number; qty: number; stock: number }[] = [];
+  cart: { productId: string; name: string; unitPrice: number; qty: number; stock: number }[] = [];
 
   payMethod: 'CASH' | 'CARD' = 'CASH';
 
@@ -988,7 +988,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
       return;
     }
 
-    if (p.quantity <= 0) {
+    if (p.stockQuantity <= 0) {
       alert('Proizvod nije na stanju.');
       return;
     }
@@ -998,7 +998,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
       name: p.name,
       unitPrice: p.price,
       qty: 1,
-      stock: p.quantity
+      stock: p.stockQuantity
     });
   }
 
@@ -1037,7 +1037,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
     const req: CheckoutRequest = {
       reservationId: this.paymentReservation.id,
       paymentMethod: this.payMethod,
-      products: this.cart.map(x => ({ productId: x.productId, qty: x.qty }))
+      products: this.cart.map(x => ({ productId: x.productId, quantity: x.qty }))
     };
 
     this.checkoutService.checkout(req).subscribe({

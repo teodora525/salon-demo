@@ -5,7 +5,7 @@ import { Observable } from 'rxjs';
 export type CheckoutRequest = {
   reservationId: number;
   paymentMethod: 'CASH' | 'CARD';
-  products: { productId: number; qty: number }[];
+  products: { productId: string; quantity: number }[];
 };
 
 export type CheckoutResponse = {

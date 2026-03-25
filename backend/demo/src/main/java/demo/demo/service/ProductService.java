@@ -24,6 +24,11 @@ public class ProductService {
     }
 
     @Transactional(readOnly = true)
+    public List<Product> getAllDeactivated() {
+        return productRepository.findByActiveFalse();
+    }
+
+    @Transactional(readOnly = true)
     public Product getById(UUID id) {
         return productRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Product", id));
@@ -46,8 +51,16 @@ public class ProductService {
     @Transactional
     public Product update(UUID id, ProductRequest request) {
         Product product = getById(id);
+        
+        if (!product.getCode().equals(request.getCode()) && productRepository.existsByCode(request.getCode())) {
+            throw new BusinessRuleException("Product code already exists: " + request.getCode());
+        }
+        
+        product.setCode(request.getCode());
         product.setName(request.getName());
         product.setPrice(request.getPrice());
+        product.setStockQuantity(request.getStockQuantity());
+        
         return productRepository.save(product);
     }
 
@@ -67,5 +80,18 @@ public class ProductService {
         Product product = getById(id);
         product.setActive(false);
         productRepository.save(product);
+    }
+
+    @Transactional
+    public void reactivate(UUID id) {
+        Product product = getById(id);
+        product.setActive(true);
+        productRepository.save(product);
+    }
+
+    @Transactional
+    public void hardDelete(UUID id) {
+        Product product = getById(id);
+        productRepository.delete(product);
     }
 }

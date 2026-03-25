@@ -13,6 +13,8 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
 
     List<Product> findByActiveTrue();
 
+    List<Product> findByActiveFalse();
+
     Optional<Product> findByCode(String code);
 
     boolean existsByCode(String code);
