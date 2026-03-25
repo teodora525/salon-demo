@@ -33,4 +33,32 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
             @Param("employeeId") UUID employeeId,
             @Param("dayStart") LocalDateTime dayStart,
             @Param("dayEnd") LocalDateTime dayEnd);
+
+    @Query(value = """
+        SELECT e.id AS employee_id,
+               CONCAT(e.first_name, ' ', e.last_name) AS employee_name,
+               COUNT(a.id) AS total
+        FROM appointments a
+        JOIN employees e ON e.id = a.employee_id
+        WHERE a.status = 'COMPLETED'
+          AND a.start_time >= :from AND a.start_time < :to
+        GROUP BY e.id, employee_name
+        ORDER BY total DESC
+    """, nativeQuery = true)
+    List<Object[]> reservationCountByEmployee(@Param("from") LocalDateTime from,
+                                              @Param("to") LocalDateTime to);
+
+    @Query(value = """
+        SELECT s.id AS service_id,
+               s.name AS service_name,
+               COALESCE(SUM(a.service_price_at_booking), 0) AS total
+        FROM appointments a
+        JOIN services s ON s.id = a.service_id
+        WHERE a.status = 'COMPLETED'
+          AND a.start_time >= :from AND a.start_time < :to
+        GROUP BY s.id, s.name
+        ORDER BY total DESC
+    """, nativeQuery = true)
+    List<Object[]> revenueByService(@Param("from") LocalDateTime from,
+                                    @Param("to") LocalDateTime to);
 }

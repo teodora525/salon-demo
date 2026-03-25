@@ -2,10 +2,11 @@ package demo.demo.controller;
 
 import demo.demo.domain.Invoice;
 import demo.demo.domain.enums.PaymentMethod;
-import demo.demo.dto.AppointmentResponse;
+import demo.demo.dto.*;
 import demo.demo.repository.InvoiceRepository;
 import demo.demo.repository.ProductRepository;
 import demo.demo.service.AppointmentService;
+import demo.demo.service.ReportsService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
@@ -30,6 +31,7 @@ public class AdminReportController {
     private final InvoiceRepository invoiceRepository;
     private final ProductRepository productRepository;
     private final AppointmentService appointmentService;
+    private final ReportsService reportsService;
 
     /**
      * Financial summary for a date range — revenue split by CASH vs CREDIT CARD.
@@ -163,5 +165,56 @@ public class AdminReportController {
             @PathVariable UUID employeeId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         return appointmentService.getAppointmentsByEmployeeAndDate(employeeId, date);
+    }
+
+    // ================== REPORT ENDPOINTS (matching frontend) ==================
+
+    @GetMapping("/revenue/daily")
+    public List<DailyRevenueDto> dailyRevenue(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return reportsService.dailyRevenue(from, to);
+    }
+
+    @GetMapping("/reservations/by-employee")
+    public List<EmployeeReservationCountDto> reservationsByEmployee(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return reportsService.reservationsByEmployee(from, to);
+    }
+
+    @GetMapping("/revenue/by-service")
+    public List<ServiceRevenueDto> revenueByService(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return reportsService.revenueByService(from, to);
+    }
+
+    @GetMapping("/revenue/monthly")
+    public List<MonthlyRevenueDto> monthlyRevenue(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return reportsService.monthlyRevenue(from, to);
+    }
+
+    @GetMapping("/employees/performance")
+    public List<EmployeePerformanceDto> employeePerformance(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return reportsService.employeePerformance(from, to);
+    }
+
+    @GetMapping("/payments/methods")
+    public List<PaymentMethodStatsDto> paymentMethodStats(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return reportsService.paymentMethodStats(from, to);
+    }
+
+    @GetMapping("/kpi")
+    public KpiDto kpi(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return reportsService.kpi(from, to);
     }
 }

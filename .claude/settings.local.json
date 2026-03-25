@@ -1,7 +1,11 @@
 {
   "permissions": {
     "allow": [
-      "Bash(find /mnt/c/Users/lazar/Desktop/frizer_nov/backend/demo/src/main/java/demo/demo/enums -type f -name *.java)"
+      "Bash(find /mnt/c/Users/lazar/Desktop/frizer_nov/backend/demo/src/main/java/demo/demo/enums -type f -name *.java)",
+      "Bash(git ls-tree:*)",
+      "Bash(grep -r \"@GetMapping\\\\|@PostMapping\\\\|@RequestMapping\" /mnt/c/Users/lazar/Desktop/frizer_nov/backend/demo/src/main/java/demo/demo/controller/*.java)",
+      "Bash(grep -r \"daily\\\\|kpi\\\\|monthlyRevenue\\\\|paymentMethods\" /mnt/c/Users/lazar/Desktop/frizer_nov/backend/demo/src/main/java --include=*.java)",
+      "Bash(mvn compile:*)"
     ]
   }
 }

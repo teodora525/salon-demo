@@ -56,7 +56,7 @@ export class ReportsComponent {
   serviceChartData: any = { labels: [], datasets: [{ data: [], label: 'Prihod' }] };
   serviceChartOptions: any = { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } };
 
-  paymentChartData: any = { labels: ['Keš', 'Kartica'], datasets: [{ data: [0, 0] }] };
+  paymentChartData: any = { labels: ['Keš', 'Kartica'], datasets: [{ data: [0, 0], label: 'RSD' }] };
   paymentChartOptions: any = { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } };
 
   chartKey = 0;
@@ -170,7 +170,7 @@ export class ReportsComponent {
 
         this.paymentChartData = {
           labels: ['Keš', 'Kartica'],
-          datasets: [{ data: [cash, card] }]
+          datasets: [{ data: [cash, card], label: 'RSD' }]
         };
 
         this.chartKey++;

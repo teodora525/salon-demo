@@ -38,4 +38,105 @@ public interface InvoiceRepository extends JpaRepository<Invoice, UUID> {
     List<Object[]> findRevenueByService(
             @Param("from") LocalDateTime from,
             @Param("to") LocalDateTime to);
+
+    // ====== Report queries ======
+
+    @Query(value = """
+        SELECT CAST(i.invoice_date AS date) AS day,
+               COALESCE(SUM(i.total_amount), 0) AS total
+        FROM invoices i
+        WHERE i.invoice_date >= :from AND i.invoice_date < :to
+        GROUP BY day
+        ORDER BY day
+    """, nativeQuery = true)
+    List<Object[]> dailyRevenueNative(@Param("from") LocalDateTime from,
+                                      @Param("to") LocalDateTime to);
+
+    @Query(value = """
+        SELECT EXTRACT(YEAR FROM i.invoice_date) AS y,
+               EXTRACT(MONTH FROM i.invoice_date) AS m,
+               COALESCE(SUM(i.total_amount), 0) AS total
+        FROM invoices i
+        WHERE i.invoice_date >= :from AND i.invoice_date < :to
+        GROUP BY y, m
+        ORDER BY y, m
+    """, nativeQuery = true)
+    List<Object[]> monthlyRevenueNative(@Param("from") LocalDateTime from,
+                                        @Param("to") LocalDateTime to);
+
+    @Query(value = """
+        SELECT e.id AS employee_id,
+               CONCAT(e.first_name, ' ', e.last_name) AS employee_name,
+               COUNT(i.id) AS cnt,
+               COALESCE(SUM(i.total_amount), 0) AS revenue
+        FROM invoices i
+        JOIN appointments a ON a.id = i.appointment_id
+        JOIN employees e ON e.id = a.employee_id
+        WHERE i.invoice_date >= :from AND i.invoice_date < :to
+        GROUP BY e.id, employee_name
+        ORDER BY revenue DESC
+    """, nativeQuery = true)
+    List<Object[]> employeePerformanceNative(@Param("from") LocalDateTime from,
+                                             @Param("to") LocalDateTime to);
+
+    @Query(value = """
+        SELECT i.payment_method AS method,
+               COUNT(i.id) AS cnt,
+               COALESCE(SUM(i.total_amount), 0) AS total
+        FROM invoices i
+        WHERE i.invoice_date >= :from AND i.invoice_date < :to
+        GROUP BY i.payment_method
+        ORDER BY total DESC
+    """, nativeQuery = true)
+    List<Object[]> paymentMethodStatsNative(@Param("from") LocalDateTime from,
+                                            @Param("to") LocalDateTime to);
+
+    @Query(value = """
+        SELECT COALESCE(SUM(i.total_amount), 0) AS total_revenue,
+               COUNT(i.id) AS invoice_count,
+               COALESCE(AVG(i.total_amount), 0) AS avg_invoice
+        FROM invoices i
+        WHERE i.invoice_date >= :from AND i.invoice_date < :to
+    """, nativeQuery = true)
+    List<Object[]> kpiTotals(@Param("from") LocalDateTime from,
+                             @Param("to") LocalDateTime to);
+
+    @Query(value = """
+        SELECT ili.item_name AS service_name,
+               COALESCE(SUM(ili.subtotal), 0) AS revenue
+        FROM invoice_line_items ili
+        JOIN invoices i ON i.id = ili.invoice_id
+        WHERE i.invoice_date >= :from AND i.invoice_date < :to
+          AND ili.item_type = 'SERVICE'
+        GROUP BY ili.item_name
+        ORDER BY revenue DESC
+        LIMIT 1
+    """, nativeQuery = true)
+    List<Object[]> topService(@Param("from") LocalDateTime from,
+                              @Param("to") LocalDateTime to);
+
+    @Query(value = """
+        SELECT CONCAT(e.first_name, ' ', e.last_name) AS employee_name,
+               COALESCE(SUM(i.total_amount), 0) AS revenue
+        FROM invoices i
+        JOIN appointments a ON a.id = i.appointment_id
+        JOIN employees e ON e.id = a.employee_id
+        WHERE i.invoice_date >= :from AND i.invoice_date < :to
+        GROUP BY e.id, employee_name
+        ORDER BY revenue DESC
+        LIMIT 1
+    """, nativeQuery = true)
+    List<Object[]> topEmployee(@Param("from") LocalDateTime from,
+                               @Param("to") LocalDateTime to);
+
+    @Query(value = """
+        SELECT i.payment_method AS method,
+               COUNT(i.id) AS cnt,
+               COALESCE(SUM(i.total_amount), 0) AS total
+        FROM invoices i
+        WHERE i.invoice_date >= :from AND i.invoice_date < :to
+        GROUP BY i.payment_method
+    """, nativeQuery = true)
+    List<Object[]> paymentBreakdown(@Param("from") LocalDateTime from,
+                                    @Param("to") LocalDateTime to);
 }
