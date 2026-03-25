@@ -4,6 +4,7 @@ import { SalonHoursApiService } from '../../../services/salon-hours.service';
 import { EmployeeService } from '../../../services/employee.service';
 import { ServicesApiService } from '../../../services/service.service';
 import { ClientsService } from '../../../services/client.service';
+import { AdminShiftService } from '../../../services/admin-shift.service';
 
 import { ReservationDto } from '../../../models/reservation.model';
 import { SalonHoursDto } from '../../../models/salon-hours.model';
@@ -129,7 +130,9 @@ export class ReservationBoard implements OnInit, OnDestroy {
     private servicesApi: ServicesApiService,
     private clientService: ClientsService,
     private productService: ProductService,
-    private checkoutService: CheckoutService
+    private checkoutService: CheckoutService,
+    private adminShiftService: AdminShiftService,
+    private cdr: ChangeDetectorRef
   ) {}
 
   /* ========================= INIT ========================= */
@@ -168,57 +171,81 @@ export class ReservationBoard implements OnInit, OnDestroy {
   loadAll() {
     this.loading = true;
 
-    // this.salonHoursApi.getForDate(this.date).subscribe({
-    //   next: (h) => {
-    //     this.hours = h;
-    //
-    //     const st = this.salonStart();
-    //     const en = this.salonEnd();
-    //
-    //     this.slots = (h.open && st && en) ? this.buildSlots(st, en, this.slotMinutes) : [];
-    //     this.loadDeps();
-    //     this.updateNowLine();
-    //   },
-    //   error: () => (this.loading = false)
-    // });
-
-    this.salonHoursApi.getForDate(this.date).subscribe({
-      next: (h) => {
-        console.log('HOURS for', this.date, h);
-        this.hours = h;
+    this.adminShiftService.getDayView(this.date).subscribe({
+      next: (dayView) => {
+        // Build SalonHoursDto from day view
+        this.hours = {
+          open: dayView.salonOpen,
+          firstShiftStart:  dayView.firstShiftStart  ?? null,
+          firstShiftEnd:    dayView.firstShiftEnd    ?? null,
+          secondShiftStart: dayView.secondShiftStart ?? null,
+          secondShiftEnd:   dayView.secondShiftEnd   ?? null,
+          override: dayView.overridden,
+          date: this.date
+        };
 
         const st = this.salonStart();
         const en = this.salonEnd();
+        this.slots = (dayView.salonOpen && st && en) ? this.buildSlots(st, en, this.slotMinutes) : [];
 
-        console.log('GRID RANGE', st, '->', en);
+        // Build employee range map from shift assignments in the day view
+        this.employeeOffMap.clear();
+        this.employeeRangeMap.clear();
+        for (const es of dayView.employeeShifts ?? []) {
+          if (es.shiftType === 'NOT_WORKING') continue;
+          let start: string;
+          let end: string;
+          if (es.shiftType === 'FIRST_SHIFT') {
+            start = dayView.firstShiftStart  ?? '08:00';
+            end   = dayView.firstShiftEnd    ?? '14:00';
+          } else if (es.shiftType === 'SECOND_SHIFT') {
+            start = dayView.secondShiftStart ?? '14:00';
+            end   = dayView.secondShiftEnd   ?? '20:00';
+          } else { // BOTH_SHIFT
+            start = dayView.firstShiftStart  ?? '08:00';
+            end   = dayView.secondShiftEnd   ?? '20:00';
+          }
+          this._pendingRanges.set(es.employeeId, { start, end });
+        }
 
-        this.slots = (h.open && st && en) ? this.buildSlots(st, en, this.slotMinutes) : [];
-        this.loadDeps();
+        this.loadDeps(dayView.employeeShifts
+          .filter(e => e.shiftType !== 'NOT_WORKING')
+          .map(e => e.employeeId));
+
         this.updateNowLine();
       },
       error: () => (this.loading = false)
     });
-
   }
 
-  private loadDeps() {
+  private _pendingRanges = new Map<string, { start: string; end: string }>();
+
+  private loadDeps(workingEmpIds: string[]) {
     this.employeeService.getAll().subscribe(emps => {
-      this.employees = emps ?? [];
+      const workingSet = new Set(workingEmpIds);
+      this.employees = (emps ?? []).filter(e => workingSet.has(String(e.id)));
 
-      this.reloadEmployeeRanges().then(() => {
-        this.servicesApi.getAll().subscribe(svcs => {
-          this.services = svcs ?? [];
+      // Apply ranges to the numeric map that the grid uses
+      this.employeeRangeMap.clear();
+      this.employeeOffMap.clear();
+      for (const emp of this.employees) {
+        const range = this._pendingRanges.get(String(emp.id));
+        if (range && emp.id != null) {
+          this.employeeRangeMap.set(emp.id as number, range);
+          this.employeeOffMap.set(emp.id as number, false);
+        }
+      }
 
-          this.clientService.getAll().subscribe(cls => {
-            this.clients = cls ?? [];
-
-            this.reservationApi.getDay(this.date).subscribe(res => {
-              this.reservations = res ?? [];
-              this.blocks = this.computeBlocks();
-              this.loading = false;
-
-              setTimeout(() => this.updateNowLine(), 0);
-            });
+      this.servicesApi.getAll().subscribe(svcs => {
+        this.services = svcs ?? [];
+        this.clientService.getAll().subscribe(cls => {
+          this.clients = cls ?? [];
+          this.reservationApi.getDay(this.date).subscribe(res => {
+            this.reservations = res ?? [];
+            this.blocks = this.computeBlocks();
+            this.loading = false;
+            this.cdr.markForCheck();
+            setTimeout(() => this.updateNowLine(), 0);
           });
         });
       });
@@ -1068,8 +1095,12 @@ export class ReservationBoard implements OnInit, OnDestroy {
     return !this.isSlotInShift(emp, slotHHmm);
   }
 
-  // ✅ samo range-evi (BOTH fix)
+  // ✅ samo range-evi (BOTH fix) — legacy, kept for compatibility
   private reloadEmployeeRanges(): Promise<void> {
+    return Promise.resolve();
+  }
+
+  private _reloadEmployeeRangesOld(): Promise<void> {
     this.employeeOffMap.clear();
     this.employeeRangeMap.clear();
 
@@ -1091,10 +1122,10 @@ export class ReservationBoard implements OnInit, OnDestroy {
             let end   = (range?.end ?? '').toString();
 
             const missing = !start || !end;
-            const isBoth  = shift === 'BOTH';
+            const isBoth  = shift === 'BOTH_SHIFT';
 
             // OFF = ne radi
-            if (shift === 'OFF') {
+            if (shift === 'NOT_WORKING') {
               this.employeeOffMap.set(id, true);
               this.employeeRangeMap.delete(id);
               resolve();
@@ -1120,19 +1151,13 @@ export class ReservationBoard implements OnInit, OnDestroy {
   }
 
   refreshShiftsOnly() {
-    // samo smene/range, bez ponovnog učitavanja svega
-    this.loading = true;
-    this.reloadEmployeeRanges().then(() => {
-      this.blocks = this.computeBlocks(); // da se layout uskladi ako treba
-      this.loading = false;
-    });
+    this.loadAll();
   }
 
   @HostListener('window:focus')
   onWindowFocus() {
-    // kad se vratiš sa ShiftCalendar na tab gde je ReservationBoard
     if (this.employees?.length) {
-      this.refreshShiftsOnly();
+      this.loadAll();
     }
   }
 

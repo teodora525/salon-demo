@@ -1,167 +1,192 @@
-<div class="wrap">
-  <div class="header">
-    <div>
-      <h2>Mesečni pregled salona</h2>
-      <p>Klikni na dan za detaljan pregled i izmenu smena za taj datum.</p>
+<div class="overview-wrap">
+
+  <!-- ═══════════════════════════════ LEFT: CALENDAR ════════════════════════ -->
+  <div class="cal-side">
+
+    <!-- Header -->
+    <div class="cal-header">
+      <div class="cal-title-block">
+        <h2>Mesečni pregled</h2>
+        <p class="cal-subtitle">Klikni ili prevuci mišem da odabereš dane. Ctrl+klik za višestruki odabir.</p>
+      </div>
+      <div class="cal-nav">
+        <button class="btn btn-nav" (click)="prevMonth()">&#9664;</button>
+        <span class="month-label">{{ monthLabel() }}</span>
+        <button class="btn btn-nav" (click)="nextMonth()">&#9654;</button>
+      </div>
     </div>
 
-    <div class="controls">
-      <button class="btn" (click)="prevMonth()">&#9664; Prethodni</button>
-      <div class="month">{{ monthLabel() }}</div>
-      <button class="btn" (click)="nextMonth()">Sledeći &#9654;</button>
+    <!-- Legend -->
+    <div class="legend">
+      <span class="leg-item"><span class="leg-dot closed-dot"></span> Zatvoreno</span>
+      <span class="leg-item"><span class="leg-dot override-dot"></span> Izmenjeno</span>
+      <span class="leg-item"><span class="leg-dot under-dot"></span> Manjak radnika</span>
+      <span class="leg-item"><span class="leg-dot over-dot"></span> Višak radnika</span>
     </div>
-  </div>
 
-  <!-- CAPACITY LEGEND -->
-  <div class="legend">
-    <span class="legend-item">
-      <span class="dot cap-ok-dot"></span> Tačno popunjeno
-    </span>
-    <span class="legend-item">
-      <span class="dot cap-under-dot"></span> Manjak radnika (žuto)
-    </span>
-    <span class="legend-item">
-      <span class="dot cap-over-dot"></span> Višak radnika (crveno)
-    </span>
-    <span class="legend-item">
-      Max S1: <b>{{ capacity.maxWorkersShift1 }}</b> | Max S2: <b>{{ capacity.maxWorkersShift2 }}</b>
-    </span>
-  </div>
+    <div *ngIf="loading" class="loading-msg">Učitavanje…</div>
 
-  <div *ngIf="loading" class="loading">Učitavanje...</div>
+    <!-- Calendar grid -->
+    <div class="cal-grid" *ngIf="!loading">
+      <div class="dow-header">PON</div><div class="dow-header">UTO</div>
+      <div class="dow-header">SRE</div><div class="dow-header">ČET</div>
+      <div class="dow-header">PET</div><div class="dow-header">SUB</div>
+      <div class="dow-header">NED</div>
 
-  <!-- CALENDAR GRID -->
-  <div class="cal" *ngIf="!loading">
-    <div class="dow">PON</div><div class="dow">UTO</div><div class="dow">SRE</div>
-    <div class="dow">ČET</div><div class="dow">PET</div><div class="dow">SUB</div><div class="dow">NED</div>
+      <ng-container *ngFor="let row of weeks">
+        <div *ngFor="let c of row"
+             [class]="cellClass(c)"
+             (mousedown)="c.inMonth && onCellMousedown(c.iso, $event)"
+             (mouseenter)="c.inMonth && onCellMouseenter(c.iso)"
+             [style.user-select]="'none'">
 
-    <ng-container *ngFor="let row of weeks">
-      <div
-        *ngFor="let c of row"
-        class="cell"
-        [class.muted]="!c.inMonth"
-        [class.closed]="isClosedDay(c.iso)"
-        [class.overridden]="isOverriddenDay(c.iso)"
-        (click)="openDay(c)">
+          <div class="day-num">{{ dayNumber(c.iso) }}</div>
 
-        <div class="day-num">{{ dayNumber(c.iso) }}</div>
+          <ng-container *ngIf="c.inMonth && dayData[c.iso] as d">
+            <!-- Closed -->
+            <div class="day-status-pill closed-pill" *ngIf="!d.salonOpen">Zatvoreno</div>
 
-        <ng-container *ngIf="c.inMonth && getDayData(c.iso) as d">
-          <div class="status-pill"
-               [class.status-closed]="d.status === 'NOT_WORKING'"
-               [class.status-first]="d.status === 'FIRST_ONLY'"
-               [class.status-second]="d.status === 'SECOND_ONLY'"
-               [class.status-both]="d.status === 'BOTH'">
-            {{ getStatusLabel(d.status) }}
-          </div>
+            <!-- Open -->
+            <ng-container *ngIf="d.salonOpen">
+              <div class="shift-counts">
+                <span *ngIf="d.activeShifts === 'FIRST_SHIFT' || d.activeShifts === 'BOTH_SHIFT'"
+                      [class.under]="d.shift1Count < d.shift1Ideal"
+                      [class.over]="d.shift1Count > d.maxShift1">
+                  S1:{{ d.shift1Count }}/{{ d.shift1Ideal }}
+                </span>
+                <span *ngIf="d.activeShifts === 'SECOND_SHIFT' || d.activeShifts === 'BOTH_SHIFT'"
+                      [class.under]="d.shift2Count < d.shift2Ideal"
+                      [class.over]="d.shift2Count > d.maxShift2">
+                  S2:{{ d.shift2Count }}/{{ d.shift2Ideal }}
+                </span>
+              </div>
+              <div class="emp-pills">
+                <span *ngFor="let e of d.employeeShifts"
+                      class="emp-pill"
+                      [class.s1]="e.shiftType === 'FIRST_SHIFT'"
+                      [class.s2]="e.shiftType === 'SECOND_SHIFT'"
+                      [class.both]="e.shiftType === 'BOTH_SHIFT'"
+                      [class.off]="e.shiftType === 'NOT_WORKING'">
+                  {{ e.name.split(' ')[0] }}
+                </span>
+              </div>
+            </ng-container>
+          </ng-container>
 
-          <div class="cap-row" *ngIf="d.status !== 'NOT_WORKING'">
-            <span class="cap-badge" [ngClass]="getShift1Class(c.iso)"
-                  *ngIf="d.status !== 'SECOND_ONLY'">
-              S1: {{ d.shift1Count }}
-            </span>
-            <span class="cap-badge" [ngClass]="getShift2Class(c.iso)"
-                  *ngIf="d.status !== 'FIRST_ONLY'">
-              S2: {{ d.shift2Count }}
-            </span>
-          </div>
+        </div>
+      </ng-container>
+    </div><!-- /cal-grid -->
+  </div><!-- /cal-side -->
 
-          <div class="cell-workers" *ngIf="d.status !== 'NOT_WORKING'">
-            <div class="cell-worker" *ngFor="let w of getWorkersForCell(c.iso)">
-              <span class="cell-worker-name">{{ w.name }}</span>
-              <span class="cell-worker-shift">{{ w.shift }}</span>
-            </div>
-          </div>
+  <!-- ═══════════════════════════════ RIGHT: SIDE PANEL ════════════════════ -->
+  <div class="side-panel">
 
-          <div class="override-flag" *ngIf="isOverriddenDay(c.iso)">
-            izmenjeno
-          </div>
-        </ng-container>
+    <!-- Empty state -->
+    <ng-container *ngIf="selectedDates.length === 0">
+      <div class="panel-empty">
+        <div class="panel-empty-icon">&#128197;</div>
+        <div class="panel-empty-msg">Odaberi dane na kalendaru ili upiši opseg</div>
+        <div class="range-picker">
+          <label class="range-label">Od</label>
+          <input type="date" class="range-input" [(ngModel)]="rangeFrom" />
+          <label class="range-label">Do</label>
+          <input type="date" class="range-input" [(ngModel)]="rangeTo" />
+          <button class="btn btn-primary" style="margin-top:6px" (click)="applyRange()" [disabled]="!rangeFrom || !rangeTo">Odaberi</button>
+        </div>
       </div>
     </ng-container>
-  </div>
 
-  <!-- MODAL: DAY DETAIL -->
-  <div class="overlay" *ngIf="modalOpen" (click)="closeModal()">
-    <div class="modal" (click)="$event.stopPropagation()">
-      <div class="modal-header">
-        <h3>{{ modalDateIso }}</h3>
-        <button class="close-btn" (click)="closeModal()">&#10005;</button>
-      </div>
+    <!-- Filled state -->
+    <ng-container *ngIf="selectedDates.length > 0">
+    <div class="panel-header">
+      <span class="panel-title">{{ panelTitle() }}</span>
+      <button class="btn-icon" (click)="clearSelection()" title="Zatvori">✕</button>
+    </div>
 
-      <!-- Day status toggle -->
-      <div class="section">
-        <label>Status dana</label>
-        <div class="status-toggle">
-          <button
-            *ngFor="let opt of dayStatusOptions"
-            class="status-btn"
-            [class.active]="modalDayStatus === opt.value"
-            (click)="modalDayStatus = opt.value; onModalStatusChange()">
-            {{ opt.label }}
-          </button>
+    <!-- Salon status section -->
+    <div class="panel-section">
+      <div class="section-label">Status salona</div>
+      <div class="status-options">
+        <label *ngFor="let o of shiftOptions" class="status-opt"
+               [class.active]="!panelIsReset && panelSalonStatus === o.value">
+          <input type="radio" [value]="o.value" name="salonStatus"
+                 [checked]="!panelIsReset && panelSalonStatus === o.value"
+                 (change)="setSalonStatus(o.value)"/>
+          {{ o.label }}
+        </label>
+        <div *ngIf="panelSalonMixed && !panelIsReset" class="mixed-hint">
+          (Različite vrednosti — odaberi novu da primenite na sve)
         </div>
       </div>
+    </div>
 
-      <!-- Capacity summary -->
-      <div class="section cap-summary" *ngIf="modalDayStatus !== 'NOT_WORKING'">
-        <div class="cap-card" [ngClass]="getModalShift1Class()"
-             *ngIf="modalDayStatus !== 'SECOND_ONLY'">
-          <div class="cap-label">Smena 1</div>
-          <div class="cap-val">{{ getModalShift1Count() }} / {{ capacity.maxWorkersShift1 }}</div>
-        </div>
-        <div class="cap-card" [ngClass]="getModalShift2Class()"
-             *ngIf="modalDayStatus !== 'FIRST_ONLY'">
-          <div class="cap-label">Smena 2</div>
-          <div class="cap-val">{{ getModalShift2Count() }} / {{ capacity.maxWorkersShift2 }}</div>
-        </div>
-      </div>
+    <!-- Employee section — only shown when salon is not closed -->
+    <div class="panel-section" *ngIf="panelSalonStatus !== 'NOT_WORKING' || panelSalonMixed">
+      <div class="section-label">Zaposleni</div>
 
-      <!-- Worker assignment table -->
-      <div class="section" *ngIf="modalDayStatus !== 'NOT_WORKING'">
-        <label>Raspored radnika</label>
-        <div class="worker-table">
-          <div class="worker-row worker-header">
-            <div class="worker-name">Radnik</div>
-            <div class="worker-shift">Smena</div>
-          </div>
-
-          <div class="worker-row"
-               *ngFor="let e of employees"
-               [class.conflict-row]="hasConflicts(e.id!)">
-            <div class="worker-name">
-              {{ e.firstName }} {{ e.lastName }}
-            </div>
-            <div class="worker-shift">
-              <select (change)="onModalWorkerChange(e.id!, ($any($event.target)).value)">
-                <option *ngFor="let opt of shiftOptions" [value]="opt.value"
-                        [selected]="opt.value === modalWorkers[e.id!]">
-                  {{ opt.label }}
-                </option>
-              </select>
-            </div>
-
-            <!-- Conflict warning -->
-            <div class="conflict-warn" *ngIf="hasConflicts(e.id!)">
-              <span class="conflict-icon">!</span>
-              {{ modalConflicts[e.id!].length }} postojeći termin(a) - biće označeni za ručno rešavanje
-            </div>
+      <ng-container *ngFor="let e of getPanelEmployees()">
+        <div class="emp-row">
+          <span class="emp-name">{{ e.name }}</span>
+          <div class="emp-btns">
+            <button *ngFor="let opt of empShiftOptions"
+                    class="emp-btn"
+                    [class.active]="panelEmpShifts[e.employeeId] === opt.value && !isEmpShiftMixed(e.employeeId)"
+                    (click)="setEmpShift(e.employeeId, opt.value)">
+              {{ opt.label }}
+            </button>
+            <span *ngIf="isEmpShiftMixed(e.employeeId)" class="mixed-emp">—</span>
           </div>
         </div>
-      </div>
+      </ng-container>
 
-      <!-- Global conflict warning -->
-      <div class="global-conflict" *ngIf="hasAnyConflicts()">
-        Pažnja: Postoje termini koji ostaju bez pokrivene smene. Neće biti obrisani, ali će biti
-        istaknuti crvenom bojom na tabli za ručno rešavanje.
-      </div>
+      <!-- Capacity warnings -->
+      <ng-container *ngIf="selectedDates.length === 1 && dayData[selectedDates[0]] as d">
+        <div class="capacity-warn" *ngIf="d.salonOpen && d.shift1Count > d.maxShift1">
+          ⚠ S1 prekoračen max ({{ d.shift1Count }}/{{ d.maxShift1 }})
+        </div>
+        <div class="capacity-warn" *ngIf="d.salonOpen && d.shift2Count > d.maxShift2">
+          ⚠ S2 prekoračen max ({{ d.shift2Count }}/{{ d.maxShift2 }})
+        </div>
+        <div class="capacity-info" *ngIf="d.salonOpen && d.shift1Count < d.shift1Ideal">
+          ℹ S1 ispod ideala ({{ d.shift1Count }}/{{ d.shift1Ideal }})
+        </div>
+        <div class="capacity-info" *ngIf="d.salonOpen && d.shift2Count < d.shift2Ideal">
+          ℹ S2 ispod ideala ({{ d.shift2Count }}/{{ d.shift2Ideal }})
+        </div>
+      </ng-container>
+    </div>
 
-      <div class="modal-actions">
-        <button class="btn" (click)="closeModal()">Odustani</button>
-        <button class="btn primary" (click)="saveModal()" [disabled]="saving">
-          {{ saving ? 'Čuvam...' : 'Sačuvaj' }}
-        </button>
-      </div>
+    <!-- Panel actions -->
+    <div class="panel-actions">
+      <button class="btn btn-primary" (click)="save()" [disabled]="saving">
+        {{ saving ? 'Čuvanje…' : 'Sačuvaj' }}
+      </button>
+      <button class="btn btn-danger-outline" (click)="setReset()"
+              [class.active]="panelIsReset" [disabled]="saving">
+        Resetuj na podrazumevano
+      </button>
+    </div>
+
+    </ng-container><!-- /filled state -->
+  </div><!-- /side-panel -->
+
+</div><!-- /overview-wrap -->
+
+<!-- ═══════════════════════ CONFLICT MODAL ════════════════════════════════ -->
+<div class="modal-backdrop" *ngIf="conflictModalOpen">
+  <div class="modal">
+    <h3>Postoje rezervacije!</h3>
+    <p>
+      Na {{ conflictDates.length > 1 ? 'sledećim danima' : 'odabranom danu' }} postoje aktivne rezervacije:
+    </p>
+    <ul>
+      <li *ngFor="let d of conflictDates">{{ d }}</li>
+    </ul>
+    <p>Da li ipak želiš da označiš dane kao zatvorene?</p>
+    <div class="modal-footer">
+      <button class="btn btn-outline" (click)="closeConflictModal()">Odustani</button>
+      <button class="btn btn-link-blue" (click)="goToReservations()">Vidi rezervaciju</button>
+      <button class="btn btn-danger" (click)="proceedDespiteConflicts()">Ipak zatvori</button>
     </div>
   </div>
 </div>

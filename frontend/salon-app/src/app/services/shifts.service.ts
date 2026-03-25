@@ -13,10 +13,24 @@ export class ShiftsApiService {
     return this.http.get<ShiftAssignmentDto[]>(`${this.base}?dayOfWeek=${dayOfWeek}`);
   }
 
-  setShift(employeeId: number, dayOfWeek: DayOfWeek, shift: ShiftType): Observable<ShiftAssignmentDto> {
-    return this.http.put<ShiftAssignmentDto>(
-      `${this.base}/employee/${employeeId}?dayOfWeek=${dayOfWeek}&shift=${shift}`,
-      {}
-    );
+  setShift(employeeId: number | string, dayOfWeek: DayOfWeek, shift: ShiftType): Observable<any> {
+    return this.http.post<any>(`${this.base}/assignments`, {
+      employeeId,
+      dayOfWeek,
+      shiftType: shift
+    });
+  }
+
+  getAllAssignments(): Observable<any[]> {
+    return this.http.get<any[]>(`${this.base}/assignments`);
+  }
+
+  getAssignments(employeeId: string | number): Observable<any[]> {
+    return this.http.get<any[]>(`${this.base}/assignments/${employeeId}`);
+  }
+
+  getEffectiveShift(employeeId: number | string, date: string): Observable<ShiftType> {
+    // date in format YYYY-MM-DD
+    return this.http.get<ShiftType>(`${this.base}/effective/${employeeId}?date=${date}`, { responseType: 'text' as any });
   }
 }

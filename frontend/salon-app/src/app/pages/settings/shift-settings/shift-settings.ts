@@ -27,10 +27,10 @@ export class ShiftSettings implements OnInit {
   ];
 
   shiftOptions: { value: ShiftType; label: string }[] = [
-    { value: 'FIRST', label: 'Prva' },
-    { value: 'SECOND', label: 'Druga' },
-    { value: 'BOTH', label: 'Obe smene' },
-    { value: 'OFF', label: 'Ne radi' },
+    { value: 'FIRST_SHIFT', label: 'Prva' },
+    { value: 'SECOND_SHIFT', label: 'Druga' },
+    { value: 'BOTH_SHIFT', label: 'Obe smene' },
+    { value: 'NOT_WORKING', label: 'Ne radi' },
   ];
 
   // grid map: employeeId -> dayOfWeek -> shift
@@ -55,7 +55,7 @@ export class ShiftSettings implements OnInit {
         this.employees.forEach(e => {
           if (!e.id) return;
           this.grid[e.id] = {};
-          this.days.forEach(d => (this.grid[e.id!][d.key] = 'OFF'));
+          this.days.forEach(d => (this.grid[e.id!][d.key] = 'NOT_WORKING'));
         });
 
         // fetch shifts for all days (7 calls)
@@ -81,7 +81,7 @@ export class ShiftSettings implements OnInit {
   }
 
   getShift(empId: number, day: DayOfWeek): ShiftType {
-    return (this.grid[empId]?.[day] ?? 'OFF') as ShiftType;
+    return (this.grid[empId]?.[day] ?? 'NOT_WORKING') as ShiftType;
   }
 
   setLocal(empId: number, day: DayOfWeek, shift: ShiftType) {

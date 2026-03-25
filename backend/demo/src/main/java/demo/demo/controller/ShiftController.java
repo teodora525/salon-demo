@@ -34,10 +34,13 @@ public class ShiftController {
     // --- Shift Assignments (weekly recurring) ---
 
     @GetMapping("/assignments/{employeeId}")
-    public List<ShiftAssignment> getAssignments(@PathVariable UUID employeeId) {
+    public List<ShiftAssignment> getAssignments(@PathVariable(required=false) UUID employeeId) {
         return shiftAssignmentRepository.findByEmployeeId(employeeId);
     }
-
+    @GetMapping("/assignments")
+    public List<ShiftAssignment> getAllAssignments() {
+        return shiftAssignmentRepository.findAll();
+    }
     @PostMapping("/assignments")
     public ResponseEntity<ShiftAssignment> upsertAssignment(@RequestBody ShiftAssignmentRequest req) {
         Employee employee = employeeRepository.findById(req.getEmployeeId())
@@ -63,6 +66,13 @@ public class ShiftController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         return shiftOverrideRepository.findByEmployeeIdAndDateBetween(employeeId, from, to);
+    }
+
+    @GetMapping("/overrides")
+    public List<ShiftOverride> getAllOverrides(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return shiftOverrideRepository.findByDateBetween(from, to);
     }
 
     @PostMapping("/overrides")
@@ -97,3 +107,4 @@ public class ShiftController {
         return schedulingService.resolveEffectiveShift(employeeId, date);
     }
 }
+

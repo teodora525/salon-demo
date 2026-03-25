@@ -11,8 +11,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -28,6 +31,32 @@ public class SalonHoursController {
     @GetMapping
     public List<SalonWorkingHours> getAllWorkingHours() {
         return workingHoursRepository.findAll();
+    }
+
+    @GetMapping("/weekly")
+    public Map<String, SalonWorkingHours> getWeekly() {
+        Map<String, SalonWorkingHours> result = new LinkedHashMap<>();
+        for (SalonWorkingHours h : workingHoursRepository.findAll()) {
+            result.put(h.getDayOfWeek().name(), h);
+        }
+        return result;
+    }
+
+    @PutMapping("/weekly/{day}")
+    public ResponseEntity<SalonWorkingHours> updateWeeklyDay(
+            @PathVariable String day,
+            @RequestBody SalonWorkingHours body) {
+        DayOfWeek dayOfWeek = DayOfWeek.valueOf(day.toUpperCase());
+        SalonWorkingHours hours = workingHoursRepository.findByDayOfWeek(dayOfWeek)
+                .orElseGet(SalonWorkingHours::new);
+        hours.setDayOfWeek(dayOfWeek);
+        hours.setOpen(body.isOpen());
+        hours.setFirstShiftStart(body.getFirstShiftStart());
+        hours.setFirstShiftEnd(body.getFirstShiftEnd());
+        hours.setSecondShiftStart(body.getSecondShiftStart());
+        hours.setSecondShiftEnd(body.getSecondShiftEnd());
+        hours.setNote(body.getNote());
+        return ResponseEntity.ok(workingHoursRepository.save(hours));
     }
 
     @PostMapping

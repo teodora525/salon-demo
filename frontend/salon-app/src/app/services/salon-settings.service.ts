@@ -1,7 +1,6 @@
 import { Injectable } from '@angular/core';
 
-const STORAGE_KEY = 'salon_shift_config';
-
+// Kept for any legacy callers; new code should use AdminShiftService directly.
 export interface ShiftCapacityConfig {
   maxWorkersShift1: number;
   maxWorkersShift2: number;
@@ -9,18 +8,14 @@ export interface ShiftCapacityConfig {
 
 @Injectable({ providedIn: 'root' })
 export class SalonSettingsService {
+  private cached: ShiftCapacityConfig = { maxWorkersShift1: 3, maxWorkersShift2: 3 };
 
-  private defaults: ShiftCapacityConfig = { maxWorkersShift1: 3, maxWorkersShift2: 3 };
-
-  getCapacity(): ShiftCapacityConfig {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) return { ...this.defaults, ...JSON.parse(raw) };
-    } catch { /* ignore */ }
-    return { ...this.defaults };
+  /** Set from AdminShiftService after loading — used so legacy components can read it synchronously. */
+  setCapacityCache(cfg: ShiftCapacityConfig): void {
+    this.cached = cfg;
   }
 
-  saveCapacity(cfg: ShiftCapacityConfig): void {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+  getCapacity(): ShiftCapacityConfig {
+    return { ...this.cached };
   }
 }

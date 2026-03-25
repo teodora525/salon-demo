@@ -32,4 +32,10 @@ public class SalonConfiguration {
      */
     @Column(name = "admin_pin_hash", nullable = false, length = 100)
     private String adminPinHash;
+
+    @Column(name = "max_workers_shift1")
+    private Integer maxWorkersShift1;
+
+    @Column(name = "max_workers_shift2")
+    private Integer maxWorkersShift2;
 }

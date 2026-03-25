@@ -38,8 +38,8 @@ export class ShiftCalendar implements OnInit {
   // modal za jedan dan
   pickerOpen = false;
   pickedDateIso = '';
-  pickedShift: ShiftType = 'OFF';
-  pickedBaseShift: ShiftType = 'OFF'; // šta bi bilo po nedeljnom šablonu
+  pickedShift: ShiftType = 'NOT_WORKING';
+  pickedBaseShift: ShiftType = 'NOT_WORKING'; // šta bi bilo po nedeljnom šablonu
 
   // SETTINGS (iz weekly radnog vremena)
   worksSunday = false;
@@ -52,15 +52,15 @@ export class ShiftCalendar implements OnInit {
   };
 
   shiftOptions: { value: ShiftType; label: string }[] = [
-    { value: 'FIRST', label: 'Prva (08-14)' },
-    { value: 'SECOND', label: 'Druga (14-20)' },
-    { value: 'OFF', label: 'Ne radi' },
-    { value: 'BOTH', label: 'Obe smene' },
+    { value: 'FIRST_SHIFT', label: 'Prva (08-14)' },
+    { value: 'SECOND_SHIFT', label: 'Druga (14-20)' },
+    { value: 'NOT_WORKING', label: 'Ne radi' },
+    { value: 'BOTH_SHIFT', label: 'Obe smene' },
   ];
 
   selected = new Set<string>();   // set ISO datuma
   lastClickedIso = '';            // za SHIFT range
-  bulkShift: ShiftType = 'FIRST'; // šta primenjujemo
+  bulkShift: ShiftType = 'FIRST_SHIFT'; // šta primenjujemo
   errorMessage = '';
 
   constructor(
@@ -97,10 +97,10 @@ export class ShiftCalendar implements OnInit {
         };
 
         this.shiftOptions = [
-          { value: 'FIRST',  label: `Prva (${fss}-${fse})` },
-          { value: 'SECOND', label: `Druga (${sss}-${sse})` },
-          { value: 'OFF',    label: 'Ne radi' },
-          { value: 'BOTH',   label: `Obe smene (${fss}-${sse})` },
+          { value: 'FIRST_SHIFT',  label: `Prva (${fss}-${fse})` },
+          { value: 'SECOND_SHIFT', label: `Druga (${sss}-${sse})` },
+          { value: 'NOT_WORKING',    label: 'Ne radi' },
+          { value: 'BOTH_SHIFT',   label: `Obe smene (${fss}-${sse})` },
         ];
       }
     });
@@ -251,7 +251,7 @@ export class ShiftCalendar implements OnInit {
 
     // inicijalno uzmi override ako postoji, inače ćemo dohvatiti base
     const current = this.overrides[cell.iso];
-    this.pickedShift = current ?? 'OFF';
+    this.pickedShift = current ?? 'NOT_WORKING';
 
     // Postavi shiftOptions sa vremenima specifičnim za taj dan
     const dow = this.isoDow(cell.iso);
@@ -261,10 +261,10 @@ export class ShiftCalendar implements OnInit {
     const sss = dayH?.secondShiftStart ?? this.shiftTimes.secondStart;
     const sse = dayH?.secondShiftEnd   ?? this.shiftTimes.secondEnd;
     this.shiftOptions = [
-      { value: 'FIRST',  label: `Prva (${fss}-${fse})` },
-      { value: 'SECOND', label: `Druga (${sss}-${sse})` },
-      { value: 'OFF',    label: 'Ne radi' },
-      { value: 'BOTH',   label: `Obe smene (${fss}-${sse})` },
+      { value: 'FIRST_SHIFT',  label: `Prva (${fss}-${fse})` },
+      { value: 'SECOND_SHIFT', label: `Druga (${sss}-${sse})` },
+      { value: 'NOT_WORKING',    label: 'Ne radi' },
+      { value: 'BOTH_SHIFT',   label: `Obe smene (${fss}-${sse})` },
     ];
 
     // Izračunaj base shift iz template-a (po dayOfWeek)
@@ -272,7 +272,7 @@ export class ShiftCalendar implements OnInit {
     this.templateApi.getForDay(dayOfWeek).subscribe({
       next: (list) => {
         const found = (list ?? []).find(x => x.employeeId === this.employeeId);
-        this.pickedBaseShift = (found?.shift ?? 'OFF') as ShiftType;
+        this.pickedBaseShift = (found?.shift ?? 'NOT_WORKING') as ShiftType;
 
         // Ako nema override-a, prikazuj base u select-u da bude logično
         if (!current) this.pickedShift = this.pickedBaseShift;
@@ -280,7 +280,7 @@ export class ShiftCalendar implements OnInit {
         this.pickerOpen = true;
       },
       error: () => {
-        this.pickedBaseShift = 'OFF';
+        this.pickedBaseShift = 'NOT_WORKING';
         this.pickerOpen = true;
       }
     });
