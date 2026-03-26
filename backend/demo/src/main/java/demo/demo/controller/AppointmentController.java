@@ -2,6 +2,7 @@ package demo.demo.controller;
 
 import demo.demo.dto.AppointmentBookingRequest;
 import demo.demo.dto.AppointmentResponse;
+import demo.demo.dto.AppointmentUpdateRequest;
 import demo.demo.service.AppointmentService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +26,11 @@ public class AppointmentController {
     @PostMapping
     public ResponseEntity<AppointmentResponse> book(@Valid @RequestBody AppointmentBookingRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(appointmentService.bookAppointment(request));
+    }
+
+    @PutMapping("/{id}")
+    public AppointmentResponse update(@PathVariable UUID id, @Valid @RequestBody AppointmentUpdateRequest request) {
+        return appointmentService.updateAppointment(id, request);
     }
 
     @GetMapping("/{id}")

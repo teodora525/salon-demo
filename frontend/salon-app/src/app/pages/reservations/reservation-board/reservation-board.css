@@ -126,44 +126,41 @@ h2{
   border-radius: 14px;
 }
 
-/* ===== Board wrapper ===== */
-.board-wrap{
+/* ===== Board container (transparent, just provides gap) ===== */
+.board-container{
   margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
 
+/* ===== Each shift = its own card ===== */
+.shift-card{
   background: rgba(255,255,255,.84);
   border: 1px solid rgba(148,163,184,.35);
   border-radius: 18px;
   overflow: hidden;
 
-  box-shadow: var(--shadow-lg);
+  box-shadow:
+    0 8px 32px rgba(15,23,42,.10),
+    0 2px 8px rgba(15,23,42,.06);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
 }
 
-/* ===== Shift sections ===== */
+/* ===== Shift section label ===== */
 .shift-section-label{
   padding: 14px 16px 8px;
   font-size: 15px;
   font-weight: 950;
   letter-spacing: .2px;
   color: rgba(15,23,42,.88);
-  background: rgba(255,255,255,.60);
+  background: linear-gradient(180deg, rgba(255,255,255,.92), rgba(255,255,255,.60));
 }
 .shift-section-label .muted{
   margin-left: 8px;
   font-size: 13px;
   font-weight: 700;
-}
-
-.shift-divider{
-  padding: 0 16px;
-  background: rgba(255,255,255,.60);
-}
-.shift-divider-line{
-  height: 4px;
-  border-radius: 4px;
-  background: linear-gradient(90deg, rgba(139,92,246,.35), rgba(236,72,153,.25), rgba(16,185,129,.25));
-  margin: 16px 0 8px;
 }
 
 /* grid container */
@@ -206,8 +203,8 @@ h2{
 
 /* time column */
 .time{
-  height: 22px;
   padding: 0 10px;
+  box-sizing: border-box;
 
   border-bottom: 1px solid rgba(148,163,184,.22);
   color: rgba(15,23,42,.85);
@@ -223,7 +220,7 @@ h2{
 
 /* slots */
 .slot{
-  height: 22px;
+  box-sizing: border-box;
   border-bottom: 1px solid rgba(148,163,184,.18);
   border-left: 1px solid rgba(148,163,184,.18);
   cursor: pointer;
@@ -244,13 +241,13 @@ h2{
 .block{
   z-index: 3;
   position: relative;
-  margin: 2px;
+  margin: 2px 8px;
 
   border-radius: 16px;
   padding: 8px 10px;
 
-  border: 1px solid rgba(148,163,184,.45);
-  background: rgba(139,92,246,.10);
+  border: 1px solid #c4a8de;
+  background: #e8d5f5;
 
   box-shadow: 0 12px 26px rgba(15,23,42,.14);
   cursor: grab;
@@ -260,13 +257,14 @@ h2{
 .block:hover{
   transform: translateY(-1px);
   box-shadow: 0 18px 38px rgba(15,23,42,.16);
-  border-color: rgba(139,92,246,.35);
+  border-color: rgba(160,120,200,.90);
 }
 .block:active{ cursor: grabbing; transform: translateY(0); }
+.block.dragging{ visibility: hidden; }
 
 .b-title{ font-weight: 950; color: rgba(15,23,42,.92); }
-.b-sub{ font-size: 12px; font-weight: 800; color: rgba(15,23,42,.72); margin-top: 2px; }
-.b-time{ font-size: 12px; font-weight: 900; color: rgba(15,23,42,.70); margin-top: 6px; }
+.b-sub{ font-size: 12px; font-weight: 800; color: rgba(15,23,42,.65); margin-top: 2px; }
+.b-time{ font-size: 12px; font-weight: 900; color: rgba(15,23,42,.60); margin-top: 6px; }
 
 /* ===== PAID ===== */
 .block.paid{
@@ -607,7 +605,7 @@ label{
 /* ===== Responsive ===== */
 @media (max-width: 900px){
   .topbar{ flex-direction: column; align-items: flex-start; }
-  .board-wrap{ overflow-x: auto; }
+  .shift-card{ overflow-x: auto; }
   .grid.header, .grid.body{ min-width: 980px; }
   .modal-grid{ grid-template-columns: 1fr; }
   .new-client{ grid-template-columns: 1fr; }

@@ -11,6 +11,15 @@ export interface BookingRequest {
   note?: string;
 }
 
+export interface UpdateRequest {
+  clientId: string;
+  employeeId: string;
+  serviceId: string;
+  startTime: string;
+  durationMinutes: number;
+  note?: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class ReservationApiService {
   private baseUrl = '/api/appointments';
@@ -27,6 +36,10 @@ export class ReservationApiService {
 
   create(req: BookingRequest): Observable<ReservationDto> {
     return this.http.post<ReservationDto>(this.baseUrl, req);
+  }
+
+  update(id: string, req: UpdateRequest): Observable<ReservationDto> {
+    return this.http.put<ReservationDto>(`${this.baseUrl}/${id}`, req);
   }
 
   cancel(id: string): Observable<ReservationDto> {

@@ -260,13 +260,8 @@
   </div>
 
   <!-- BOARD -->
-  <div class="board-wrap" *ngIf="!loading && hours?.open">
-    <ng-container *ngFor="let section of shiftSections; let si = index">
-
-      <!-- Divider between shifts -->
-      <div class="shift-divider" *ngIf="si > 0">
-        <div class="shift-divider-line"></div>
-      </div>
+  <div class="board-container" *ngIf="!loading && hours?.open">
+    <div class="shift-card" *ngFor="let section of shiftSections">
 
       <!-- Shift section label -->
       <div class="shift-section-label">
@@ -297,17 +292,17 @@
         <!-- Time column -->
         <div class="time"
              *ngFor="let t of section.slots; let i = index"
-             [class.major]="i % 2 === 0"
+             [class.major]="i % 4 === 0"
              [style.grid-column]="'1'"
              [style.grid-row]="(i + 1)">
-          {{ i % 2 === 0 ? t : '' }}
+          {{ i % 4 === 0 ? t : '' }}
         </div>
 
         <!-- Slots -->
         <ng-container *ngFor="let e of employees; let c = index">
           <div class="slot"
                *ngFor="let t of section.slots; let r = index"
-               [class.major]="r % 2 === 0"
+               [class.major]="r % 4 === 0"
                [class.off]="isEmployeeDisabledInShift(e, section.shift)"
                [style.grid-column]="(c + 2)"
                [style.grid-row]="(r + 1)"
@@ -324,6 +319,7 @@
                [ngStyle]="blockStyle(b)"
                [class.paid]="b.reservation.status === 'COMPLETED'"
                [class.completed]="b.reservation.status === 'PENDING_PAYMENT'"
+               [class.dragging]="draggingId === b.reservation.id"
                draggable="true"
                (dragstart)="onDragStart(b, $event)"
                (dragend)="onDragEnd()"
@@ -342,6 +338,6 @@
         </ng-container>
 
       </div>
-    </ng-container>
+    </div>
   </div>
 </div>

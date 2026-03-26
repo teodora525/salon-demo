@@ -5,7 +5,9 @@
       "Bash(git ls-tree:*)",
       "Bash(grep -r \"@GetMapping\\\\|@PostMapping\\\\|@RequestMapping\" /mnt/c/Users/lazar/Desktop/frizer_nov/backend/demo/src/main/java/demo/demo/controller/*.java)",
       "Bash(grep -r \"daily\\\\|kpi\\\\|monthlyRevenue\\\\|paymentMethods\" /mnt/c/Users/lazar/Desktop/frizer_nov/backend/demo/src/main/java --include=*.java)",
-      "Bash(mvn compile:*)"
+      "Bash(mvn compile:*)",
+      "Bash(ls /mnt/c/Users/lazar/Desktop/frizer_nov/backend/demo/mvnw* /mnt/c/Users/lazar/Desktop/frizer_nov/backend/demo/gradlew*)",
+      "Bash(ls /mnt/c/Users/lazar/Desktop/frizer_nov/backend/demo/pom.xml /mnt/c/Users/lazar/Desktop/frizer_nov/backend/demo/build.gradle*)"
     ]
   }
 }

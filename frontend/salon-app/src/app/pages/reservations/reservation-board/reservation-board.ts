@@ -1,5 +1,5 @@
 import {Component, OnInit, OnDestroy, HostListener, ChangeDetectionStrategy, ChangeDetectorRef} from '@angular/core';
-import { ReservationApiService, BookingRequest } from '../../../services/reservation.service';
+import { ReservationApiService, BookingRequest, UpdateRequest } from '../../../services/reservation.service';
 import { SalonHoursApiService } from '../../../services/salon-hours.service';
 import { EmployeeService } from '../../../services/employee.service';
 import { ServicesApiService } from '../../../services/service.service';
@@ -15,6 +15,7 @@ import { Client, Gender } from '../../../models/client.model';
 import { ProductService } from '../../../services/product.service';
 import { CheckoutService, CheckoutRequest } from '../../../services/checkout.service';
 import { Product } from '../../../models/product.model';
+import { forkJoin } from 'rxjs';
 
 type Block = {
   reservation: ReservationDto;
@@ -258,7 +259,12 @@ export class ReservationBoard implements OnInit, OnDestroy {
   private _pendingRanges = new Map<string, { start: string; end: string }>();
 
   private loadDeps(workingEmpIds: string[]) {
-    this.employeeService.getAll().subscribe(emps => {
+    forkJoin({
+      emps: this.employeeService.getAll(),
+      svcs: this.servicesApi.getAll(),
+      cls: this.clientService.getAll(),
+      res: this.reservationApi.getDay(this.date)
+    }).subscribe(({ emps, svcs, cls, res }) => {
       const workingSet = new Set(workingEmpIds);
       this.employees = (emps ?? []).filter(e => workingSet.has(String(e.id)));
 
@@ -273,19 +279,13 @@ export class ReservationBoard implements OnInit, OnDestroy {
         }
       }
 
-      this.servicesApi.getAll().subscribe(svcs => {
-        this.services = svcs ?? [];
-        this.clientService.getAll().subscribe(cls => {
-          this.clients = cls ?? [];
-          this.reservationApi.getDay(this.date).subscribe(res => {
-            this.reservations = res ?? [];
-            this.blocks = this.computeBlocks();
-            this.loading = false;
-            this.cdr.markForCheck();
-            setTimeout(() => this.updateNowLine(), 0);
-          });
-        });
-      });
+      this.services = svcs ?? [];
+      this.clients = cls ?? [];
+      this.reservations = res ?? [];
+      this.blocks = this.computeBlocks();
+      this.loading = false;
+      this.cdr.markForCheck();
+      setTimeout(() => this.updateNowLine(), 0);
     });
   }
 
@@ -531,24 +531,17 @@ export class ReservationBoard implements OnInit, OnDestroy {
 
     const doSave = (finalClientId: string) => {
       if (this.editId) {
-        // For existing appointment: use reassign (handles employee + time change)
-        this.reservationApi.reassign(this.editId, this.employeeId!, this.startIso).subscribe({
-          next: () => {
-            // If duration changed, adjust it
-            const orig = this.currentReservation;
-            if (orig) {
-              const origDur = orig.totalDurationMinutes ?? this.diffMinutes(orig.startTime, orig.endTime);
-              const delta = this.durationMin - origDur;
-              if (delta !== 0) {
-                this.reservationApi.adjustDuration(this.editId!, delta).subscribe({
-                  next: () => this.reloadDay(),
-                  error: (err) => { alert(err?.error?.message ?? 'Greška pri promeni trajanja'); this.reloadDay(); }
-                });
-                return;
-              }
-            }
-            this.reloadDay();
-          },
+        const updateReq: UpdateRequest = {
+          clientId: finalClientId,
+          employeeId: this.employeeId!,
+          serviceId: this.serviceId!,
+          startTime: this.startIso,
+          durationMinutes: this.durationMin,
+          note: this.note?.trim() || undefined
+        };
+
+        this.reservationApi.update(this.editId, updateReq).subscribe({
+          next: () => this.reloadDay(),
           error: (err) => alert(err?.error?.message ?? 'Greška pri čuvanju termina')
         });
       } else {
@@ -616,6 +609,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
       next: (res) => {
         this.reservations = res ?? [];
         this.blocks = this.computeBlocks();
+        this.cdr.markForCheck();
         setTimeout(() => this.updateNowLine(), 0);
       }
     });
@@ -626,13 +620,19 @@ export class ReservationBoard implements OnInit, OnDestroy {
   onDragStart(b: Block, ev: DragEvent) {
     if (this.resizingId) return;
 
-    this.draggingId = b.reservation.id;
     ev.dataTransfer?.setData('text/plain', String(b.reservation.id));
     if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'move';
+
+    // Delay hiding so the browser captures the drag ghost image first
+    setTimeout(() => {
+      this.draggingId = b.reservation.id;
+      this.cdr.markForCheck();
+    });
   }
 
   onDragEnd() {
     this.draggingId = undefined;
+    this.cdr.markForCheck();
   }
 
   allowDrop(ev: DragEvent) {

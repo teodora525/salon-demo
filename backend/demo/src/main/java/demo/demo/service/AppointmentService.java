@@ -8,6 +8,7 @@ import demo.demo.domain.enums.AppointmentStatus;
 import demo.demo.dto.AppointmentBookingRequest;
 import demo.demo.dto.AppointmentConflictInfo;
 import demo.demo.dto.AppointmentResponse;
+import demo.demo.dto.AppointmentUpdateRequest;
 import demo.demo.exception.BusinessRuleException;
 import demo.demo.exception.ResourceNotFoundException;
 import demo.demo.repository.AppointmentRepository;
@@ -120,7 +121,7 @@ public class AppointmentService {
         LocalDateTime dayStart = date.atStartOfDay();
         LocalDateTime dayEnd = date.plusDays(1).atStartOfDay();
 
-        return appointmentRepository.findByStartTimeBetween(dayStart, dayEnd).stream()
+        return appointmentRepository.findByStartTimeBetweenEager(dayStart, dayEnd).stream()
                 .map(appt -> toResponse(appt, Collections.emptyList()))
                 .toList();
     }
@@ -140,6 +141,51 @@ public class AppointmentService {
         return appointmentRepository.findByClientIdOrderByStartTimeDesc(clientId).stream()
                 .map(appt -> toResponse(appt, Collections.emptyList()))
                 .toList();
+    }
+
+    /**
+     * Full update of a SCHEDULED appointment (client, employee, service, time, duration, note).
+     */
+    @Transactional
+    public AppointmentResponse updateAppointment(UUID appointmentId, AppointmentUpdateRequest request) {
+        Appointment appointment = appointmentRepository.findById(appointmentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Appointment", appointmentId));
+
+        if (appointment.getStatus() != AppointmentStatus.SCHEDULED) {
+            throw new BusinessRuleException(
+                    "Only SCHEDULED appointments can be updated. Current status: " + appointment.getStatus());
+        }
+
+        Employee employee = employeeRepository.findById(request.getEmployeeId())
+                .orElseThrow(() -> new ResourceNotFoundException("Employee", request.getEmployeeId()));
+        if (!employee.isActive()) throw new BusinessRuleException("Employee is not active");
+
+        Client client = clientRepository.findById(request.getClientId())
+                .orElseThrow(() -> new ResourceNotFoundException("Client", request.getClientId()));
+        if (!client.isActive()) throw new BusinessRuleException("Client is not active");
+
+        Service service = serviceRepository.findById(request.getServiceId())
+                .orElseThrow(() -> new ResourceNotFoundException("Service", request.getServiceId()));
+        if (!service.isActive()) throw new BusinessRuleException("Service is not active");
+
+        schedulingService.validateShiftCoverage(employee.getId(), request.getStartTime());
+
+        appointment.setClient(client);
+        appointment.setEmployee(employee);
+        appointment.setService(service);
+        appointment.setStartTime(request.getStartTime());
+        appointment.setBaseDurationMinutes(service.getBaseDurationMinutes());
+        appointment.setServicePriceAtBooking(service.getPrice());
+        appointment.setNote(request.getNote());
+
+        // Adjust duration if the requested duration differs from the service base
+        int requestedDuration = request.getDurationMinutes() > 0
+                ? request.getDurationMinutes()
+                : service.getBaseDurationMinutes();
+        appointment.setAdjustmentMinutes(requestedDuration - service.getBaseDurationMinutes());
+
+        Appointment saved = appointmentRepository.save(appointment);
+        return toResponse(saved, Collections.emptyList());
     }
 
     /**

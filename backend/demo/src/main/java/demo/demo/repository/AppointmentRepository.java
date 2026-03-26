@@ -21,6 +21,15 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
 
     List<Appointment> findByStartTimeBetween(LocalDateTime from, LocalDateTime to);
 
+    @Query("SELECT a FROM Appointment a " +
+           "JOIN FETCH a.client " +
+           "JOIN FETCH a.employee " +
+           "JOIN FETCH a.service " +
+           "WHERE a.startTime >= :from AND a.startTime < :to")
+    List<Appointment> findByStartTimeBetweenEager(
+            @Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to);
+
     List<Appointment> findByStatus(AppointmentStatus status);
 
     Optional<Appointment> findByUniqueConfirmToken(String token);
