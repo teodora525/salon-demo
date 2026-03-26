@@ -214,7 +214,7 @@ h2{
 
   background: rgba(255,255,255,.66);
   display:flex;
-  align-items:center;
+  align-items:flex-start; /* Aligns text to the top so it matches the reservation block */
 }
 .time.major{ border-bottom: 2px solid rgba(148,163,184,.35); }
 
@@ -233,17 +233,17 @@ h2{
 /* off slots */
 .slot.off{
   background: rgba(241,245,249,.75);
-  cursor: not-allowed;
+  cursor: pointer;
 }
-.slot.off:hover{ background: rgba(241,245,249,.75); }
+.slot.off:hover{ background: rgba(139,92,246,.06); }
 
 /* ===== Reservation blocks ===== */
 .block{
   z-index: 3;
   position: relative;
-  margin: 2px 8px;
+  margin: 0px 0px; /* Completely removed horizontal margin to cover empty areas */
 
-  border-radius: 16px;
+  border-radius: 8px; /* slightly smaller radius to look better against sharp lines */
   padding: 8px 10px;
 
   border: 1px solid #c4a8de;

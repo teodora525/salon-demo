@@ -292,7 +292,7 @@
         <!-- Time column -->
         <div class="time"
              *ngFor="let t of section.slots; let i = index"
-             [class.major]="i % 4 === 0"
+             [class.major]="i % 4 === 3"
              [style.grid-column]="'1'"
              [style.grid-row]="(i + 1)">
           {{ i % 4 === 0 ? t : '' }}
@@ -302,13 +302,13 @@
         <ng-container *ngFor="let e of employees; let c = index">
           <div class="slot"
                *ngFor="let t of section.slots; let r = index"
-               [class.major]="r % 4 === 0"
+               [class.major]="r % 4 === 3"
                [class.off]="isEmployeeDisabledInShift(e, section.shift)"
                [style.grid-column]="(c + 2)"
                [style.grid-row]="(r + 1)"
-               (click)="isEmployeeDisabledInShift(e, section.shift) ? null : openCreate(e, t)"
-               (dragover)="isEmployeeDisabledInShift(e, section.shift) ? null : allowDrop($event)"
-               (drop)="isEmployeeDisabledInShift(e, section.shift) ? null : onDropToSlot(e, t, $event)">
+               (click)="openCreate(e, t)"
+               (dragover)="allowDrop($event)"
+               (drop)="onDropToSlot(e, t, $event)">
           </div>
         </ng-container>
 

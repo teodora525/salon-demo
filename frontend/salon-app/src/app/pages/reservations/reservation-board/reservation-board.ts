@@ -838,7 +838,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
   blockStyle(b: Block) {
     const baseCol = b.colIndex + 2;
 
-    const gapPx = 6;
+    const gapPx = 2; // Reduced gap to avoid clicking the empty slots beneath
     const laneCount = b.laneCount || 1;
     const widthPct = 100 / laneCount;
     const leftPct = b.laneIndex * widthPct;
