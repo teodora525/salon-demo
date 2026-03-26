@@ -8,14 +8,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+import java.util.List;
 import java.util.Map;
 
 /**
- * Low-level client for the external smsGate API.
+ * Low-level client for SMSGate (android-sms-gateway).
  *
- * Sends a POST to {sms.gateway.base-url}/send with:
- *   Header: Authorization: Bearer {SMSGATE_TOKEN}
- *   Body:   { "to": "+381...", "message": "..." }
+ * Sends a POST to {sms.gateway.base-url}/message with:
+ *   Header: Authorization: Basic {base64(username:password)}
+ *   Body:   { "phoneNumbers": ["+381..."], "message": "..." }
  */
 @Service
 public class SmsGatewayService {
@@ -28,13 +31,16 @@ public class SmsGatewayService {
     @Value("${sms.gateway.base-url}")
     private String baseUrl;
 
-    @Value("${sms.gateway.token}")
-    private String token;
+    @Value("${sms.gateway.username:}")
+    private String username;
+
+    @Value("${sms.gateway.password:}")
+    private String password;
 
     private final RestTemplate restTemplate = new RestTemplate();
 
     /**
-     * Sends an SMS via the gateway. Returns true if successful, false otherwise.
+     * Sends an SMS via SMSGate. Returns true if successful, false otherwise.
      * Does nothing and returns true if SMS is disabled.
      */
     public boolean send(String phoneNumber, String message) {
@@ -47,10 +53,13 @@ public class SmsGatewayService {
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.set("Authorization", "Bearer " + token);
+
+        String credentials = username + ":" + password;
+        String encoded = Base64.getEncoder().encodeToString(credentials.getBytes(StandardCharsets.UTF_8));
+        headers.set("Authorization", "Basic " + encoded);
 
         Map<String, Object> body = Map.of(
-                "to", normalizedPhone,
+                "phoneNumbers", List.of(normalizedPhone),
                 "message", message
         );
 
@@ -58,7 +67,7 @@ public class SmsGatewayService {
 
         try {
             ResponseEntity<String> response = restTemplate.postForEntity(
-                    baseUrl + "/send", entity, String.class);
+                    baseUrl + "/message", entity, String.class);
 
             if (response.getStatusCode().is2xxSuccessful()) {
                 log.info("SMS sent successfully to {}", normalizedPhone);

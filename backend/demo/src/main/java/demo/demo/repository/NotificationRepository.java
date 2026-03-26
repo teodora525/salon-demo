@@ -2,6 +2,7 @@ package demo.demo.repository;
 
 import demo.demo.domain.Notification;
 import demo.demo.domain.enums.NotificationStatus;
+import demo.demo.domain.enums.NotificationType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -13,7 +14,7 @@ import java.util.UUID;
 @Repository
 public interface NotificationRepository extends JpaRepository<Notification, UUID> {
 
-    Optional<Notification> findByAppointmentId(UUID appointmentId);
+    Optional<Notification> findByAppointmentIdAndNotificationType(UUID appointmentId, NotificationType type);
 
     List<Notification> findByStatusAndScheduledTimeBetween(
             NotificationStatus status, LocalDateTime from, LocalDateTime to);

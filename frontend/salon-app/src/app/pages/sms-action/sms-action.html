@@ -1,0 +1,122 @@
+<div class="sms-page">
+  <div class="sms-card">
+
+    <!-- Logo / Header -->
+    <div class="sms-header">
+      <div class="sms-logo">Studio Ivana Kika</div>
+    </div>
+
+    <!-- Loading -->
+    <div *ngIf="loading" class="sms-status">
+      <div class="sms-spinner"></div>
+      <p>Učitavanje...</p>
+    </div>
+
+    <!-- Error -->
+    <div *ngIf="!loading && error && !appointment" class="sms-status">
+      <div class="sms-icon sms-icon--error">!</div>
+      <p class="sms-error-text">{{ error }}</p>
+    </div>
+
+    <!-- Appointment loaded -->
+    <ng-container *ngIf="!loading && appointment">
+
+      <!-- Already handled -->
+      <div *ngIf="isAlreadyHandled && !done" class="sms-status">
+        <div class="sms-icon" [class.sms-icon--ok]="action === 'confirm'" [class.sms-icon--cancel]="action === 'cancel'">
+          {{ action === 'confirm' ? '✓' : '✕' }}
+        </div>
+        <p class="sms-status-text">
+          {{ action === 'confirm' ? 'Vaš dolazak je već potvrđen.' : 'Ovaj termin je već otkazan.' }}
+        </p>
+      </div>
+
+      <!-- Closed (completed/no-show) -->
+      <div *ngIf="isClosed && !isAlreadyHandled && !done" class="sms-status">
+        <div class="sms-icon sms-icon--muted">—</div>
+        <p class="sms-status-text">Ovaj termin više nije aktivan.</p>
+      </div>
+
+      <!-- Success state -->
+      <div *ngIf="done" class="sms-status">
+        <div class="sms-icon" [class.sms-icon--ok]="action === 'confirm'" [class.sms-icon--cancel]="action === 'cancel'">
+          {{ action === 'confirm' ? '✓' : '✕' }}
+        </div>
+        <p class="sms-status-text" *ngIf="action === 'confirm'">
+          Hvala! Vaš dolazak je uspešno potvrđen.
+        </p>
+        <p class="sms-status-text" *ngIf="action === 'cancel'">
+          Vaš termin je uspešno otkazan.
+        </p>
+      </div>
+
+      <!-- Appointment details -->
+      <div class="sms-details">
+        <div class="sms-detail-row">
+          <span class="sms-detail-label">Usluga</span>
+          <span class="sms-detail-value">{{ appointment.serviceName }}</span>
+        </div>
+        <div class="sms-detail-row">
+          <span class="sms-detail-label">Datum</span>
+          <span class="sms-detail-value">{{ formatDate(appointment.startTime) }}</span>
+        </div>
+        <div class="sms-detail-row">
+          <span class="sms-detail-label">Vreme</span>
+          <span class="sms-detail-value">{{ formatTime(appointment.startTime) }} – {{ formatTime(appointment.endTime) }}</span>
+        </div>
+        <div class="sms-detail-row">
+          <span class="sms-detail-label">Trajanje</span>
+          <span class="sms-detail-value">{{ appointment.totalDurationMinutes }} min</span>
+        </div>
+      </div>
+
+      <!-- Action button (only if not already done/closed) -->
+      <div *ngIf="!done && !isAlreadyHandled && !isClosed" class="sms-actions">
+        <div *ngIf="error" class="sms-inline-error">{{ error }}</div>
+
+        <button
+          *ngIf="action === 'confirm'"
+          class="sms-btn sms-btn--confirm"
+          [disabled]="actionLoading"
+          (click)="openModal()">
+          {{ actionLoading ? 'Potvrđivanje...' : 'Potvrdi dolazak' }}
+        </button>
+
+        <button
+          *ngIf="action === 'cancel'"
+          class="sms-btn sms-btn--cancel"
+          [disabled]="actionLoading"
+          (click)="openModal()">
+          {{ actionLoading ? 'Otkazivanje...' : 'Otkaži termin' }}
+        </button>
+      </div>
+    </ng-container>
+  </div>
+</div>
+
+<!-- Confirmation modal -->
+<div *ngIf="showModal" class="sms-overlay" (click)="closeModal()">
+  <div class="sms-modal" (click)="$event.stopPropagation()">
+    <p class="sms-modal-text" *ngIf="action === 'confirm'">
+      Da li ste sigurni da želite da potvrdite dolazak?
+    </p>
+    <p class="sms-modal-text" *ngIf="action === 'cancel'">
+      Da li ste sigurni da želite da otkažete termin?
+    </p>
+    <div class="sms-modal-actions">
+      <button class="sms-btn sms-btn--ghost" (click)="closeModal()">Nazad</button>
+      <button
+        *ngIf="action === 'confirm'"
+        class="sms-btn sms-btn--confirm"
+        (click)="performAction()">
+        Da, potvrdi
+      </button>
+      <button
+        *ngIf="action === 'cancel'"
+        class="sms-btn sms-btn--cancel"
+        (click)="performAction()">
+        Da, otkaži
+      </button>
+    </div>
+  </div>
+</div>

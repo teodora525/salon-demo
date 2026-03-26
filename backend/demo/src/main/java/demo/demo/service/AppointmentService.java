@@ -7,6 +7,7 @@ import demo.demo.domain.Service;
 import demo.demo.domain.enums.AppointmentStatus;
 import demo.demo.dto.AppointmentBookingRequest;
 import demo.demo.dto.AppointmentConflictInfo;
+import demo.demo.dto.AppointmentPublicResponse;
 import demo.demo.dto.AppointmentResponse;
 import demo.demo.dto.AppointmentUpdateRequest;
 import demo.demo.exception.BusinessRuleException;
@@ -331,20 +332,62 @@ public class AppointmentService {
      * Called when the client clicks the link in their SMS reminder.
      */
     @Transactional
-    public AppointmentResponse confirmArrival(String token) {
+    public AppointmentPublicResponse confirmArrival(String token) {
         Appointment appointment = appointmentRepository.findByUniqueConfirmToken(token)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment", "token=" + token));
 
         if (appointment.getStatus() != AppointmentStatus.SCHEDULED
                 && appointment.getStatus() != AppointmentStatus.CONFIRMED) {
             throw new BusinessRuleException(
-                    "Only SCHEDULED appointments can be confirmed. Current status: "
-                            + appointment.getStatus());
+                    "Termin ne može biti potvrđen jer ima status: " + appointment.getStatus());
         }
 
         appointment.setStatus(AppointmentStatus.CONFIRMED);
         Appointment saved = appointmentRepository.save(appointment);
-        return toResponse(saved, Collections.emptyList());
+        return toPublicResponse(saved);
+    }
+
+    /**
+     * Returns public appointment details by token (no sensitive data).
+     * Used by the client-facing confirm/cancel pages.
+     */
+    @Transactional(readOnly = true)
+    public AppointmentPublicResponse getAppointmentByToken(String token) {
+        Appointment appointment = appointmentRepository.findByUniqueConfirmToken(token)
+                .orElseThrow(() -> new ResourceNotFoundException("Appointment", "token=" + token));
+        return toPublicResponse(appointment);
+    }
+
+    /**
+     * Cancels an appointment via the SMS token.
+     * Called when the client clicks the cancel link in their SMS.
+     */
+    @Transactional
+    public AppointmentPublicResponse cancelByToken(String token) {
+        Appointment appointment = appointmentRepository.findByUniqueConfirmToken(token)
+                .orElseThrow(() -> new ResourceNotFoundException("Appointment", "token=" + token));
+
+        if (appointment.getStatus() == AppointmentStatus.COMPLETED
+                || appointment.getStatus() == AppointmentStatus.CANCELLED) {
+            throw new BusinessRuleException(
+                    "Termin ne može biti otkazan jer ima status: " + appointment.getStatus());
+        }
+
+        appointment.setStatus(AppointmentStatus.CANCELLED);
+        Appointment saved = appointmentRepository.save(appointment);
+        return toPublicResponse(saved);
+    }
+
+    private AppointmentPublicResponse toPublicResponse(Appointment appt) {
+        AppointmentPublicResponse r = new AppointmentPublicResponse();
+        r.setClientName(appt.getClient().getFirstName() + " " + appt.getClient().getLastName());
+        r.setEmployeeName(appt.getEmployee().getFullName());
+        r.setServiceName(appt.getService().getName());
+        r.setStartTime(appt.getStartTime());
+        r.setEndTime(appt.calculateEndTime());
+        r.setTotalDurationMinutes(appt.getTotalDuration());
+        r.setStatus(appt.getStatus());
+        return r;
     }
 
     private AppointmentResponse toResponse(Appointment appt, List<AppointmentConflictInfo> conflicts) {
