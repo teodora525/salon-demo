@@ -9,6 +9,9 @@
 # Ignore environment variable files
 .env
 .env.local
+
+# Ignore sensitive files
+nginx/.htpasswd
 # Ignore log files
 *.log
 # Ignore node_modules directory
