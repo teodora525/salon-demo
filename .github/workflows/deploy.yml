@@ -30,12 +30,8 @@ jobs:
 
             cd frontend/salon-app
             npm ci
-            npm run build
+            npx ng build --configuration production
             cd ../..
-
-            cd salon-demo
-            ./mvnw clean package -DskipTests
-            cd ..
 
             docker compose up -d --build
           '"
