@@ -1,6 +1,7 @@
 package demo.demo.controller;
 
 import demo.demo.dto.AppointmentBookingRequest;
+import demo.demo.dto.AppointmentPublicResponse;
 import demo.demo.dto.AppointmentResponse;
 import demo.demo.dto.AppointmentUpdateRequest;
 import demo.demo.service.AppointmentService;
@@ -13,7 +14,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -93,17 +93,30 @@ public class AppointmentController {
         return appointmentService.reschedule(id, startTime);
     }
 
+    // ── Public SMS token endpoints (no admin auth) ──────────────────────
+
     /**
-     * Public SMS confirmation endpoint.
-     * Called when the client clicks the link in their reminder SMS.
-     * URL: GET /api/appointments/confirm/{token}
+     * Returns appointment details by SMS token (public, read-only).
+     * Used by the confirm/cancel frontend pages to display info before action.
      */
-    @GetMapping("/confirm/{token}")
-    public ResponseEntity<Map<String, String>> confirmArrival(@PathVariable String token) {
-        appointmentService.confirmArrival(token);
-        return ResponseEntity.ok(Map.of(
-                "status", "confirmed",
-                "message", "Hvala! Vaš dolazak je potvrđen."
-        ));
+    @GetMapping("/token/{token}")
+    public AppointmentPublicResponse getByToken(@PathVariable String token) {
+        return appointmentService.getAppointmentByToken(token);
+    }
+
+    /**
+     * Confirms the client's arrival via the SMS confirmation token.
+     */
+    @PostMapping("/confirm/{token}")
+    public AppointmentPublicResponse confirmArrival(@PathVariable String token) {
+        return appointmentService.confirmArrival(token);
+    }
+
+    /**
+     * Cancels the appointment via the SMS token.
+     */
+    @PostMapping("/cancel/{token}")
+    public AppointmentPublicResponse cancelByToken(@PathVariable String token) {
+        return appointmentService.cancelByToken(token);
     }
 }

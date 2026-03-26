@@ -25,7 +25,7 @@ import {SalonMonthlyOverview} from './pages/settings/salon-monthly-overview/salo
 import { ClientHistoryModalComponent } from './pages/clients/client-history-modal/client-history-modal';
 import { EmployeeVacationModalComponent } from './pages/employees/employee-vacation-modal/employee-vacation-modal';
 import {ReportsComponent} from './pages/reports/reports';
-
+import {SmsActionComponent} from './pages/sms-action/sms-action';
 
 import { BaseChartDirective, provideCharts, withDefaultRegisterables } from 'ng2-charts';
 
@@ -48,8 +48,8 @@ import { BaseChartDirective, provideCharts, withDefaultRegisterables } from 'ng2
     SalonMonthlyOverview,
     ClientHistoryModalComponent,
     EmployeeVacationModalComponent,
-    ReportsComponent
-
+    ReportsComponent,
+    SmsActionComponent
   ],
   imports: [
     BrowserModule,

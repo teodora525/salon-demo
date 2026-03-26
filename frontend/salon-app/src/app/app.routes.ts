@@ -12,6 +12,7 @@ import {ReservationBoard} from './pages/reservations/reservation-board/reservati
 import {Settings} from './pages/settings/settings';
 import {SalonWorkingTimeComponent} from './pages/settings/salon-working-time/salon-working-time';
 import {ReportsComponent} from './pages/reports/reports';
+import {SmsActionComponent} from './pages/sms-action/sms-action';
 
 const routes: Routes = [
   { path: '', redirectTo: 'reservations', pathMatch: 'full' },
@@ -32,15 +33,9 @@ const routes: Routes = [
   { path: 'settings/working-time', component: SalonWorkingTimeComponent},
   { path: 'reports', component: ReportsComponent },
 
-
-
-
-
-
-
-
-
-
+  // Public SMS action pages (no auth)
+  { path: 'confirm/:token', component: SmsActionComponent, data: { action: 'confirm', hideNavbar: true } },
+  { path: 'cancel/:token', component: SmsActionComponent, data: { action: 'cancel', hideNavbar: true } },
 ];
 
 @NgModule({

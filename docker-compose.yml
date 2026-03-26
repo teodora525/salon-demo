@@ -32,8 +32,9 @@ services:
       ADMIN_PIN: ${ADMIN_PIN:-1234}
       SMS_ENABLED: ${SMS_ENABLED:-false}
       SMSGATE_BASE_URL: ${SMSGATE_BASE_URL:-}
-      SMSGATE_TOKEN: ${SMSGATE_TOKEN:-}
-      CONFIRMATION_BASE_URL: ${CONFIRMATION_BASE_URL:-https://studioivanakika-app.rs/confirm}
+      SMSGATE_USERNAME: ${SMSGATE_USERNAME:-}
+      SMSGATE_PASSWORD: ${SMSGATE_PASSWORD:-}
+      APP_BASE_URL: ${APP_BASE_URL:-https://studioivanakika-app.rs}
     networks:
       - appnet
 
