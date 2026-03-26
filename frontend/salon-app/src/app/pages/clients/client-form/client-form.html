@@ -1,7 +1,7 @@
 <div class="container">
   <div class="header">
     <div>
-      <div class="title">{{ id ? 'Izmeni klijenta' : 'Novi klijent' }}</div>
+      <div class="title">{{ id ? 'Izmeni klijenta' + (clientFullName ? ': ' + clientFullName : '') : 'Novi klijent' }}</div>
       <div class="subtitle">Unesi osnovne podatke o klijentu</div>
     </div>
   </div>
@@ -14,7 +14,7 @@
         <div class="grid">
           <div class="field">
             <label>Ime</label>
-            <input class="input" formControlName="name" placeholder="npr. Teodora" />
+            <input class="input" formControlName="firstName" placeholder="npr. Teodora" />
             <small class="hint">Obavezno</small>
           </div>
 
@@ -40,13 +40,13 @@
 
           <div class="field">
             <label>Datum rođenja</label>
-            <input class="input" type="date" formControlName="birthDate" />
+            <input class="input" type="date" formControlName="dateOfBirth" />
             <small class="hint">Opcionalno</small>
           </div>
 
           <div class="field field-full">
             <label>Napomena</label>
-            <textarea class="input" rows="3" formControlName="note" placeholder="npr. alergija, preferencije..."></textarea>
+            <textarea class="input" rows="3" formControlName="hairdresserNotes" placeholder="npr. alergija, preferencije..."></textarea>
             <small class="hint">Opcionalno</small>
           </div>
         </div>

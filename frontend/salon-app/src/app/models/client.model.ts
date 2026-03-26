@@ -1,11 +1,11 @@
 export interface Client {
-  id?: number;
-  name: string;
+  id?: string;
+  firstName: string;
   lastName: string;
   gender: Gender;
   phoneNumber: string;
-  birthDate?: string; // YYYY-MM-DD
-  note?: string;
+  dateOfBirth?: string; // YYYY-MM-DD
+  hairdresserNotes?: string;
   active?: boolean;
 }
 

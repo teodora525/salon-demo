@@ -33,5 +33,9 @@ jobs:
             npm run build
             cd ../..
 
+            cd salon-demo
+            ./mvnw clean package -DskipTests
+            cd ..
+
             docker compose up -d --build
           '"

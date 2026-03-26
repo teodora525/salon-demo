@@ -1,9 +1,10 @@
-import {Component, OnInit, OnDestroy, ElementRef, ViewChild, HostListener, ChangeDetectionStrategy, ChangeDetectorRef} from '@angular/core';
-import { ReservationApiService } from '../../../services/reservation.service';
+import {Component, OnInit, OnDestroy, HostListener, ChangeDetectionStrategy, ChangeDetectorRef} from '@angular/core';
+import { ReservationApiService, BookingRequest, UpdateRequest } from '../../../services/reservation.service';
 import { SalonHoursApiService } from '../../../services/salon-hours.service';
 import { EmployeeService } from '../../../services/employee.service';
 import { ServicesApiService } from '../../../services/service.service';
 import { ClientsService } from '../../../services/client.service';
+import { AdminShiftService } from '../../../services/admin-shift.service';
 
 import { ReservationDto } from '../../../models/reservation.model';
 import { SalonHoursDto } from '../../../models/salon-hours.model';
@@ -14,10 +15,11 @@ import { Client, Gender } from '../../../models/client.model';
 import { ProductService } from '../../../services/product.service';
 import { CheckoutService, CheckoutRequest } from '../../../services/checkout.service';
 import { Product } from '../../../models/product.model';
+import { forkJoin } from 'rxjs';
 
 type Block = {
   reservation: ReservationDto;
-  employeeId: number;
+  employeeId: string;
   colIndex: number;
   rowStart: number;
   rowSpan: number;
@@ -26,6 +28,16 @@ type Block = {
 
   laneIndex: number;
   laneCount: number;
+
+  shiftKey: 'FIRST' | 'SECOND';
+};
+
+type ShiftSection = {
+  shift: 'FIRST' | 'SECOND';
+  label: string;
+  startTime: string;
+  endTime: string;
+  slots: string[];
 };
 
 @Component({
@@ -36,8 +48,6 @@ type Block = {
   standalone: false
 })
 export class ReservationBoard implements OnInit, OnDestroy {
-
-  @ViewChild('gridBody') gridBodyRef?: ElementRef<HTMLDivElement>;
 
   /* ===== BASIC STATE ===== */
   loading = false;
@@ -54,8 +64,11 @@ export class ReservationBoard implements OnInit, OnDestroy {
   reservations: ReservationDto[] = [];
   blocks: Block[] = [];
 
-  employeeRangeMap = new Map<number, { start: string; end: string }>(); // "HH:mm"
-  employeeOffMap = new Map<number, boolean>();
+  shiftSections: ShiftSection[] = [];
+  employeeShiftTypeMap = new Map<string, string>(); // employeeId -> ShiftType
+
+  employeeRangeMap = new Map<string, { start: string; end: string }>(); // "HH:mm"
+  employeeOffMap = new Map<string, boolean>();
 
   services: SalonService[] = [];
   clients: Client[] = [];
@@ -63,11 +76,11 @@ export class ReservationBoard implements OnInit, OnDestroy {
 
   /* ===== MODAL STATE ===== */
   formOpen = false;
-  editId?: number;
+  editId?: string;
 
-  employeeId?: number;
-  clientId?: number;
-  serviceId?: number;
+  employeeId?: string;
+  clientId?: string;
+  serviceId?: string;
 
   startIso = '';
   endIso = '';
@@ -76,7 +89,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
 
   clientMode: 'EXISTING' | 'NEW' = 'EXISTING';
   newClient: Partial<Client> = {
-    name: '',
+    firstName: '',
     lastName: '',
     phoneNumber: '',
     gender: undefined
@@ -99,21 +112,22 @@ export class ReservationBoard implements OnInit, OnDestroy {
   paymentReservation?: ReservationDto;
 
   allProducts: Product[] = [];
-  productPickId?: number;
+  productPickId?: string;
 
-  cart: { productId: number; name: string; unitPrice: number; qty: number; stock: number }[] = [];
+  cart: { productId: string; name: string; unitPrice: number; qty: number; stock: number }[] = [];
 
   payMethod: 'CASH' | 'CARD' = 'CASH';
 
   /* ===== NOW LINE ===== */
   nowLineTopPx: number | null = null;
+  nowLineShift: 'FIRST' | 'SECOND' | null = null;
   private nowTimer?: any;
 
   /* ===== DRAG & DROP ===== */
-  draggingId?: number;
+  draggingId?: string;
 
   /* ===== RESIZE STATE ===== */
-  resizingId?: number;
+  resizingId?: string;
   private resizeStartY = 0;
   private resizeOrigStartIso = '';
   private resizeOrigEndIso = '';
@@ -129,7 +143,9 @@ export class ReservationBoard implements OnInit, OnDestroy {
     private servicesApi: ServicesApiService,
     private clientService: ClientsService,
     private productService: ProductService,
-    private checkoutService: CheckoutService
+    private checkoutService: CheckoutService,
+    private adminShiftService: AdminShiftService,
+    private cdr: ChangeDetectorRef
   ) {}
 
   /* ========================= INIT ========================= */
@@ -168,60 +184,108 @@ export class ReservationBoard implements OnInit, OnDestroy {
   loadAll() {
     this.loading = true;
 
-    // this.salonHoursApi.getForDate(this.date).subscribe({
-    //   next: (h) => {
-    //     this.hours = h;
-    //
-    //     const st = this.salonStart();
-    //     const en = this.salonEnd();
-    //
-    //     this.slots = (h.open && st && en) ? this.buildSlots(st, en, this.slotMinutes) : [];
-    //     this.loadDeps();
-    //     this.updateNowLine();
-    //   },
-    //   error: () => (this.loading = false)
-    // });
-
-    this.salonHoursApi.getForDate(this.date).subscribe({
-      next: (h) => {
-        console.log('HOURS for', this.date, h);
-        this.hours = h;
+    this.adminShiftService.getDayView(this.date).subscribe({
+      next: (dayView) => {
+        // Build SalonHoursDto from day view
+        this.hours = {
+          open: dayView.salonOpen,
+          firstShiftStart:  dayView.firstShiftStart  ?? null,
+          firstShiftEnd:    dayView.firstShiftEnd    ?? null,
+          secondShiftStart: dayView.secondShiftStart ?? null,
+          secondShiftEnd:   dayView.secondShiftEnd   ?? null,
+          override: dayView.overridden,
+          date: this.date
+        };
 
         const st = this.salonStart();
         const en = this.salonEnd();
+        this.slots = (dayView.salonOpen && st && en) ? this.buildSlots(st, en, this.slotMinutes) : [];
 
-        console.log('GRID RANGE', st, '->', en);
+        // Build shift sections
+        this.shiftSections = [];
+        if (dayView.salonOpen) {
+          if (dayView.firstShiftStart && dayView.firstShiftEnd) {
+            this.shiftSections.push({
+              shift: 'FIRST',
+              label: 'Smena 1',
+              startTime: dayView.firstShiftStart,
+              endTime: dayView.firstShiftEnd,
+              slots: this.buildSlots(dayView.firstShiftStart, dayView.firstShiftEnd, this.slotMinutes)
+            });
+          }
+          if (dayView.secondShiftStart && dayView.secondShiftEnd) {
+            this.shiftSections.push({
+              shift: 'SECOND',
+              label: 'Smena 2',
+              startTime: dayView.secondShiftStart,
+              endTime: dayView.secondShiftEnd,
+              slots: this.buildSlots(dayView.secondShiftStart, dayView.secondShiftEnd, this.slotMinutes)
+            });
+          }
+        }
 
-        this.slots = (h.open && st && en) ? this.buildSlots(st, en, this.slotMinutes) : [];
-        this.loadDeps();
+        // Build employee shift type map
+        this.employeeShiftTypeMap.clear();
+        this.employeeOffMap.clear();
+        this.employeeRangeMap.clear();
+        for (const es of dayView.employeeShifts ?? []) {
+          this.employeeShiftTypeMap.set(es.employeeId, es.shiftType);
+          if (es.shiftType === 'NOT_WORKING') continue;
+          let start: string;
+          let end: string;
+          if (es.shiftType === 'FIRST_SHIFT') {
+            start = dayView.firstShiftStart  ?? '08:00';
+            end   = dayView.firstShiftEnd    ?? '14:00';
+          } else if (es.shiftType === 'SECOND_SHIFT') {
+            start = dayView.secondShiftStart ?? '14:00';
+            end   = dayView.secondShiftEnd   ?? '20:00';
+          } else { // BOTH_SHIFT
+            start = dayView.firstShiftStart  ?? '08:00';
+            end   = dayView.secondShiftEnd   ?? '20:00';
+          }
+          this._pendingRanges.set(es.employeeId, { start, end });
+        }
+
+        this.loadDeps(dayView.employeeShifts
+          .filter(e => e.shiftType !== 'NOT_WORKING')
+          .map(e => e.employeeId));
+
         this.updateNowLine();
       },
       error: () => (this.loading = false)
     });
-
   }
 
-  private loadDeps() {
-    this.employeeService.getAll().subscribe(emps => {
-      this.employees = emps ?? [];
+  private _pendingRanges = new Map<string, { start: string; end: string }>();
 
-      this.reloadEmployeeRanges().then(() => {
-        this.servicesApi.getAll().subscribe(svcs => {
-          this.services = svcs ?? [];
+  private loadDeps(workingEmpIds: string[]) {
+    forkJoin({
+      emps: this.employeeService.getAll(),
+      svcs: this.servicesApi.getAll(),
+      cls: this.clientService.getAll(),
+      res: this.reservationApi.getDay(this.date)
+    }).subscribe(({ emps, svcs, cls, res }) => {
+      const workingSet = new Set(workingEmpIds);
+      this.employees = (emps ?? []).filter(e => workingSet.has(String(e.id)));
 
-          this.clientService.getAll().subscribe(cls => {
-            this.clients = cls ?? [];
+      // Apply ranges to the numeric map that the grid uses
+      this.employeeRangeMap.clear();
+      this.employeeOffMap.clear();
+      for (const emp of this.employees) {
+        const range = this._pendingRanges.get(String(emp.id));
+        if (range && emp.id != null) {
+          this.employeeRangeMap.set(emp.id, range);
+          this.employeeOffMap.set(emp.id, false);
+        }
+      }
 
-            this.reservationApi.getDay(this.date).subscribe(res => {
-              this.reservations = res ?? [];
-              this.blocks = this.computeBlocks();
-              this.loading = false;
-
-              setTimeout(() => this.updateNowLine(), 0);
-            });
-          });
-        });
-      });
+      this.services = svcs ?? [];
+      this.clients = cls ?? [];
+      this.reservations = res ?? [];
+      this.blocks = this.computeBlocks();
+      this.loading = false;
+      this.cdr.markForCheck();
+      setTimeout(() => this.updateNowLine(), 0);
     });
   }
 
@@ -243,7 +307,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
 
     this.note = '';
     this.clientMode = 'EXISTING';
-    this.newClient = { name: '', lastName: '', phoneNumber: '', gender: undefined };
+    this.newClient = { firstName: '', lastName: '', phoneNumber: '', gender: undefined };
 
     // ✅ reset search state
     this.clientQuery = '';
@@ -267,7 +331,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
 
     this.startIso = r.startTime;
     this.endIso = r.endTime;
-    this.durationMin = Math.max(15, this.diffMinutes(r.startTime, r.endTime));
+    this.durationMin = Math.max(15, r.totalDurationMinutes ?? this.diffMinutes(r.startTime, r.endTime));
 
     this.note = r.note ?? '';
     this.clientMode = 'EXISTING';
@@ -309,7 +373,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
   setClientMode(mode: 'EXISTING' | 'NEW') {
     this.clientMode = mode;
     if (mode === 'EXISTING') {
-      this.newClient = { name: '', lastName: '', phoneNumber: '', gender: undefined };
+      this.newClient = { firstName: '', lastName: '', phoneNumber: '', gender: undefined };
     } else {
       this.clientId = undefined;
 
@@ -333,7 +397,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
 
     this.filteredClients = (this.clients ?? [])
       .filter(c => {
-        const text = `${c.name} ${c.lastName} ${c.phoneNumber ?? ''}`.toLowerCase();
+        const text = `${c.firstName} ${c.lastName} ${c.phoneNumber ?? ''}`.toLowerCase();
         return text.includes(q);
       })
       .slice(0, 10);
@@ -352,7 +416,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
 
   pickClient(c: Client) {
     this.clientId = c.id!;
-    this.clientQuery = `${c.name} ${c.lastName} (${c.phoneNumber ?? ''})`;
+    this.clientQuery = `${c.firstName} ${c.lastName} (${c.phoneNumber ?? ''})`;
     this.showClientDropdown = false;
     this.filteredClients = [];
   }
@@ -368,7 +432,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
     if (!this.clientId) return '';
     const c = this.clients.find(x => x.id === this.clientId);
     if (!c) return '';
-    return `${c.name} ${c.lastName} (${c.phoneNumber ?? ''})`;
+    return `${c.firstName} ${c.lastName} (${c.phoneNumber ?? ''})`;
   }
 
   /* ========================= ✅ SERVICE SEARCH (single) ========================= */
@@ -379,7 +443,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
     this.filteredServices = (this.services ?? [])
       .filter(s => {
         if (!q) return true;
-        const text = `${s.name} ${s.duration} ${s.price}`.toLowerCase();
+        const text = `${s.name} ${s.baseDurationMinutes} ${s.price}`.toLowerCase();
         return text.includes(q);
       })
       .slice(0, 10);
@@ -395,10 +459,10 @@ export class ReservationBoard implements OnInit, OnDestroy {
     this.serviceId = s.id;
 
     // label u inputu
-    this.serviceQuery = `${s.name} (${s.duration} min)`;
+    this.serviceQuery = `${s.name} (${s.baseDurationMinutes} min)`;
 
     // isto ponašanje kao stari select
-    const dur = this.snapToStep(s.duration ?? 15, 15);
+    const dur = this.snapToStep(s.baseDurationMinutes ?? 15, 15);
     this.durationMin = dur;
     this.endIso = this.addMinutes(this.startIso, dur);
 
@@ -420,17 +484,17 @@ export class ReservationBoard implements OnInit, OnDestroy {
     if (!this.serviceId) return '';
     const s = this.services.find(x => x.id === this.serviceId);
     if (!s) return '';
-    return `${s.name} (${s.duration} min)`;
+    return `${s.name} (${s.baseDurationMinutes} min)`;
   }
 
   /* ========================= SERVICE / DURATION ========================= */
 
   onServiceChange(value: string) {
-    const id = Number(value);
-    this.serviceId = isNaN(id) ? undefined : id;
+    const id = value;
+    this.serviceId = id ? id : undefined;
 
     const svc = this.services.find(s => s.id === this.serviceId);
-    const dur = this.snapToStep(svc?.duration ?? 15, 15);
+    const dur = this.snapToStep(svc?.baseDurationMinutes ?? 15, 15);
 
     this.durationMin = dur;
     this.endIso = this.addMinutes(this.startIso, dur);
@@ -465,25 +529,36 @@ export class ReservationBoard implements OnInit, OnDestroy {
       return;
     }
 
-    const doSave = (finalClientId: number) => {
-      const dto: ReservationDto = {
-        employeeId: this.employeeId!,
-        clientId: finalClientId,
-        serviceId: this.serviceId!,
-        startTime: this.startIso,
-        endTime: this.endIso,
-        status: this.editId ? (this.editStatus ?? 'SCHEDULED') : 'SCHEDULED',
-        note: this.note?.trim() || undefined
-      };
+    const doSave = (finalClientId: string) => {
+      if (this.editId) {
+        const updateReq: UpdateRequest = {
+          clientId: finalClientId,
+          employeeId: this.employeeId!,
+          serviceId: this.serviceId!,
+          startTime: this.startIso,
+          durationMinutes: this.durationMin,
+          note: this.note?.trim() || undefined
+        };
 
-      const req = this.editId
-        ? this.reservationApi.update(this.editId, dto)
-        : this.reservationApi.create(dto);
+        this.reservationApi.update(this.editId, updateReq).subscribe({
+          next: () => this.reloadDay(),
+          error: (err) => alert(err?.error?.message ?? 'Greška pri čuvanju termina')
+        });
+      } else {
+        // New appointment
+        const bookingReq: BookingRequest = {
+          clientId: finalClientId,
+          employeeId: this.employeeId!,
+          serviceId: this.serviceId!,
+          startTime: this.startIso,
+          note: this.note?.trim() || undefined
+        };
 
-      req.subscribe({
-        next: () => this.reloadDay(),
-        error: (err) => alert(err?.error?.message ?? 'Greška pri čuvanju termina')
-      });
+        this.reservationApi.create(bookingReq).subscribe({
+          next: () => this.reloadDay(),
+          error: (err) => alert(err?.error?.message ?? 'Greška pri čuvanju termina')
+        });
+      }
     };
 
     if (this.clientMode === 'EXISTING') {
@@ -493,7 +568,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
     }
 
     // NEW client
-    const name = (this.newClient.name || '').trim();
+    const name = (this.newClient.firstName || '').trim();
     const lastName = (this.newClient.lastName || '').trim();
     const phone = (this.newClient.phoneNumber || '').trim();
     const gender = this.newClient.gender;
@@ -502,7 +577,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
       return alert('Popuni ime, prezime, telefon i pol za novog klijenta.');
     }
 
-    this.clientService.create({ name, lastName, phoneNumber: phone, gender }).subscribe({
+    this.clientService.create({ firstName: name, lastName, phoneNumber: phone, gender }).subscribe({
       next: (created: any) => {
         const id = created?.id;
         if (!id) return alert('Klijent kreiran, ali nema id.');
@@ -522,7 +597,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
     if (!this.editId) return;
     if (!confirm('Obrisati termin?')) return;
 
-    this.reservationApi.delete(this.editId).subscribe({
+    this.reservationApi.cancel(this.editId).subscribe({
       next: () => this.reloadDay(),
       error: (err) => alert(err?.error?.message ?? 'Greška pri brisanju')
     });
@@ -534,6 +609,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
       next: (res) => {
         this.reservations = res ?? [];
         this.blocks = this.computeBlocks();
+        this.cdr.markForCheck();
         setTimeout(() => this.updateNowLine(), 0);
       }
     });
@@ -544,13 +620,19 @@ export class ReservationBoard implements OnInit, OnDestroy {
   onDragStart(b: Block, ev: DragEvent) {
     if (this.resizingId) return;
 
-    this.draggingId = b.reservation.id;
     ev.dataTransfer?.setData('text/plain', String(b.reservation.id));
     if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'move';
+
+    // Delay hiding so the browser captures the drag ghost image first
+    setTimeout(() => {
+      this.draggingId = b.reservation.id;
+      this.cdr.markForCheck();
+    });
   }
 
   onDragEnd() {
     this.draggingId = undefined;
+    this.cdr.markForCheck();
   }
 
   allowDrop(ev: DragEvent) {
@@ -561,27 +643,15 @@ export class ReservationBoard implements OnInit, OnDestroy {
   onDropToSlot(emp: Employee, slotHHmm: string, ev: DragEvent) {
     ev.preventDefault();
 
-    const id = Number(ev.dataTransfer?.getData('text/plain'));
+    const id = ev.dataTransfer?.getData('text/plain');
     if (!id) return;
 
     const r = this.reservations.find(x => x.id === id);
     if (!r) return;
 
     const newStart = `${this.date}T${slotHHmm}:00`;
-    const dur = Math.max(15, this.diffMinutes(r.startTime, r.endTime));
-    const newEnd = this.addMinutes(newStart, dur);
 
-    const dto: ReservationDto = {
-      employeeId: emp.id!,
-      clientId: r.clientId,
-      serviceId: r.serviceId,
-      startTime: newStart,
-      endTime: this.clampEndToSalon(newStart, newEnd),
-      status: r.status ?? 'SCHEDULED',
-      note: r.note ?? undefined
-    };
-
-    this.reservationApi.update(id, dto).subscribe({
+    this.reservationApi.reassign(id, emp.id!, newStart).subscribe({
       next: () => this.reloadDay(),
       error: (err) => alert(err?.error?.message ?? 'Greška pri premeštanju termina')
     });
@@ -646,17 +716,11 @@ export class ReservationBoard implements OnInit, OnDestroy {
       return;
     }
 
-    const dto: ReservationDto = {
-      employeeId: r.employeeId,
-      clientId: r.clientId,
-      serviceId: r.serviceId,
-      startTime: r.startTime,
-      endTime: newEnd,
-      status: r.status ?? 'SCHEDULED',
-      note: r.note ?? undefined
-    };
+    const origDur = this.diffMinutes(this.resizeOrigStartIso, this.resizeOrigEndIso);
+    const newDur = this.diffMinutes(r.startTime, newEnd);
+    const minutesDelta = newDur - origDur;
 
-    this.reservationApi.update(id, dto).subscribe({
+    this.reservationApi.adjustDuration(id, minutesDelta).subscribe({
       next: () => {
         this.resizingId = undefined;
         this.reloadDay();
@@ -682,28 +746,56 @@ export class ReservationBoard implements OnInit, OnDestroy {
 
   /* ========================= BLOCK LAYOUT (lanes) ========================= */
 
+  private getShiftForTime(isoTime: string): 'FIRST' | 'SECOND' {
+    if (this.shiftSections.length === 1) return this.shiftSections[0].shift;
+    const hhmm = isoTime.substring(11, 16);
+    const firstSection = this.shiftSections.find(s => s.shift === 'FIRST');
+    if (firstSection && hhmm < firstSection.endTime) return 'FIRST';
+    return 'SECOND';
+  }
+
+  getBlocksForShift(shift: 'FIRST' | 'SECOND'): Block[] {
+    return this.blocks.filter(b => b.shiftKey === shift);
+  }
+
+  isEmployeeDisabledInShift(emp: Employee, shift: 'FIRST' | 'SECOND'): boolean {
+    const st = this.employeeShiftTypeMap.get(String(emp.id));
+    if (!st || st === 'NOT_WORKING') return true;
+    if (st === 'BOTH_SHIFT') return false;
+    if (st === 'FIRST_SHIFT' && shift === 'FIRST') return false;
+    if (st === 'SECOND_SHIFT' && shift === 'SECOND') return false;
+    return true;
+  }
+
   private computeBlocks(): Block[] {
-    const empIndex = new Map<number, number>();
+    const empIndex = new Map<string, number>();
     this.employees.forEach((e, i) => empIndex.set(e.id!, i));
 
-    const byEmp = new Map<number, ReservationDto[]>();
+    // Group by employee AND shift
+    const byEmpShift = new Map<string, ReservationDto[]>();
     for (const r of this.reservations) {
-      if (!byEmp.has(r.employeeId)) byEmp.set(r.employeeId, []);
-      byEmp.get(r.employeeId)!.push(r);
+      const shiftKey = this.getShiftForTime(r.startTime);
+      const key = `${r.employeeId}::${shiftKey}`;
+      if (!byEmpShift.has(key)) byEmpShift.set(key, []);
+      byEmpShift.get(key)!.push(r);
     }
 
     const result: Block[] = [];
 
-    for (const [empId, list] of byEmp) {
+    for (const [key, list] of byEmpShift) {
+      const [empId, shiftKey] = key.split('::') as [string, 'FIRST' | 'SECOND'];
       const col = empIndex.get(empId);
       if (col === undefined) continue;
+
+      const section = this.shiftSections.find(s => s.shift === shiftKey);
+      if (!section) continue;
 
       const lanes: { endIso: string }[] = [];
       list.sort((a, b) => a.startTime.localeCompare(b.startTime));
 
       for (const r of list) {
         const startHHmm = r.startTime.substring(11, 16);
-        const row = this.slots.indexOf(startHHmm);
+        const row = section.slots.indexOf(startHHmm);
         if (row < 0) continue;
 
         const span = Math.max(1, Math.round(this.diffMinutes(r.startTime, r.endTime) / this.slotMinutes));
@@ -728,13 +820,15 @@ export class ReservationBoard implements OnInit, OnDestroy {
           labelTop: r.clientName ?? `Klijent #${r.clientId}`,
           labelBottom: r.serviceName ?? `Usluga #${r.serviceId}`,
           laneIndex,
-          laneCount: 1
+          laneCount: 1,
+          shiftKey
         });
       }
 
-      const maxLane = Math.max(1, ...result.filter(x => x.employeeId === empId).map(x => x.laneIndex + 1));
+      // Lane counts per employee+shift
+      const maxLane = Math.max(1, ...result.filter(x => x.employeeId === empId && x.shiftKey === shiftKey).map(x => x.laneIndex + 1));
       for (const b of result) {
-        if (b.employeeId === empId) b.laneCount = maxLane;
+        if (b.employeeId === empId && b.shiftKey === shiftKey) b.laneCount = maxLane;
       }
     }
 
@@ -744,7 +838,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
   blockStyle(b: Block) {
     const baseCol = b.colIndex + 2;
 
-    const gapPx = 6;
+    const gapPx = 2; // Reduced gap to avoid clicking the empty slots beneath
     const laneCount = b.laneCount || 1;
     const widthPct = 100 / laneCount;
     const leftPct = b.laneIndex * widthPct;
@@ -760,41 +854,26 @@ export class ReservationBoard implements OnInit, OnDestroy {
   /* ========================= NOW LINE ========================= */
 
   private updateNowLine() {
-    const st = this.salonStart();
-    const en = this.salonEnd();
+    this.nowLineShift = null;
+    this.nowLineTopPx = null;
 
-    if (!this.hours?.open || !st || !en) {
-      this.nowLineTopPx = null;
-      return;
-    }
-    if (this.date !== this.today()) {
-      this.nowLineTopPx = null;
-      return;
-    }
+    if (!this.hours?.open || this.date !== this.today()) return;
 
-    const startM = this.timeToMin(st);
-    const endM = this.timeToMin(en);
     const nowM = this.getNowMinutesInTZ('Europe/Belgrade');
 
-    if (nowM < startM || nowM > endM) {
-      this.nowLineTopPx = null;
-      return;
+    for (const section of this.shiftSections) {
+      const startM = this.timeToMin(section.startTime);
+      const endM = this.timeToMin(section.endTime);
+
+      if (nowM >= startM && nowM <= endM) {
+        this.nowLineShift = section.shift;
+        const minutesFromStart = nowM - startM;
+        const pxPerMinute = this.rowHeightPx / this.slotMinutes;
+        this.nowLineTopPx = minutesFromStart * pxPerMinute;
+        break;
+      }
     }
-
-    const bodyEl = this.gridBodyRef?.nativeElement;
-    if (!bodyEl || !this.slots?.length) {
-      const minutesFromStart = nowM - startM;
-      const pxPerMinute = this.rowHeightPx / this.slotMinutes;
-      this.nowLineTopPx = minutesFromStart * pxPerMinute;
-      return;
-    }
-
-    const bodyRect = bodyEl.getBoundingClientRect();
-    const rowH = bodyRect.height / this.slots.length;
-    const minutesFromStart = nowM - startM;
-    const slotsFromStart = minutesFromStart / this.slotMinutes;
-
-    this.nowLineTopPx = slotsFromStart * rowH;
+    this.cdr.markForCheck();
   }
 
   /* ========================= TIME HELPERS ========================= */
@@ -889,7 +968,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
   getSelectedEmployeeName(): string {
     if (!this.employeeId) return '';
     const emp = this.employees.find(e => e.id === this.employeeId);
-    return emp ? `${emp.name} ${emp.lastName}` : '';
+    return emp ? `${emp.firstName} ${emp.lastName}` : '';
   }
 
   getTimeRangeLabel(): string {
@@ -961,7 +1040,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
       return;
     }
 
-    if (p.quantity <= 0) {
+    if (p.stockQuantity <= 0) {
       alert('Proizvod nije na stanju.');
       return;
     }
@@ -971,7 +1050,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
       name: p.name,
       unitPrice: p.price,
       qty: 1,
-      stock: p.quantity
+      stock: p.stockQuantity
     });
   }
 
@@ -993,7 +1072,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
   }
 
   serviceAmount(): number {
-    return Number(this.paymentReservation?.servicePrice ?? 0);
+    return Number(this.paymentReservation?.servicePriceAtBooking ?? 0);
   }
 
   productsAmount(): number {
@@ -1008,14 +1087,14 @@ export class ReservationBoard implements OnInit, OnDestroy {
     if (!this.paymentReservation?.id) return;
 
     const req: CheckoutRequest = {
-      reservationId: this.paymentReservation.id,
-      paymentMethod: this.payMethod,
-      products: this.cart.map(x => ({ productId: x.productId, qty: x.qty }))
+      appointmentId: this.paymentReservation.id,
+      paymentMethod: this.payMethod === 'CARD' ? 'CREDIT_CARD' : 'CASH',
+      products: this.cart.map(x => ({ productId: x.productId, quantity: x.qty }))
     };
 
     this.checkoutService.checkout(req).subscribe({
       next: (resp) => {
-        alert(`Naplata uspešna. Račun #${resp.invoiceId} | Ukupno: ${resp.total}`);
+        alert(`Naplata uspešna. Račun #${resp.invoiceNumber} | Ukupno: ${resp.totalAmount}`);
         this.closePayment();
         this.reloadDay();
       },
@@ -1068,71 +1147,20 @@ export class ReservationBoard implements OnInit, OnDestroy {
     return !this.isSlotInShift(emp, slotHHmm);
   }
 
-  // ✅ samo range-evi (BOTH fix)
+  // ✅ samo range-evi (BOTH fix) — legacy, kept for compatibility
   private reloadEmployeeRanges(): Promise<void> {
-    this.employeeOffMap.clear();
-    this.employeeRangeMap.clear();
-
-    const salonStart = this.hours?.firstShiftStart ?? '08:00';
-    const salonEnd = this.hours?.secondShiftEnd ?? '20:00';
-
-    const checks = (this.employees ?? []).map(e => {
-      const id = e.id!;
-      return new Promise<void>((resolve) => {
-        this.reservationApi.getEmployeeRange(id, this.date).subscribe({
-          next: (range: any) => {
-            const salonStart = this.hours?.firstShiftStart ?? '08:00';
-            const salonEnd   = this.hours?.secondShiftEnd ?? '20:00';
-
-            const shift = String(range?.shift ?? range?.type ?? '').toUpperCase();
-
-            // uzmi šta backend šalje, ali ako nema -> fallback
-            let start = (range?.start ?? '').toString();
-            let end   = (range?.end ?? '').toString();
-
-            const missing = !start || !end;
-            const isBoth  = shift === 'BOTH';
-
-            // OFF = ne radi
-            if (shift === 'OFF') {
-              this.employeeOffMap.set(id, true);
-              this.employeeRangeMap.delete(id);
-              resolve();
-              return;
-            }
-
-            // BOTH ili missing => ceo salon raspon
-            if (isBoth || missing) {
-              start = salonStart;
-              end = salonEnd;
-            }
-
-            // ✅ ovde su start/end SIGURNO string
-            this.employeeRangeMap.set(id, { start, end });
-            this.employeeOffMap.set(id, false);
-            resolve();
-          },
-        });
-      });
-    });
-
-    return Promise.all(checks).then(() => void 0);
+    return Promise.resolve();
   }
 
+
   refreshShiftsOnly() {
-    // samo smene/range, bez ponovnog učitavanja svega
-    this.loading = true;
-    this.reloadEmployeeRanges().then(() => {
-      this.blocks = this.computeBlocks(); // da se layout uskladi ako treba
-      this.loading = false;
-    });
+    this.loadAll();
   }
 
   @HostListener('window:focus')
   onWindowFocus() {
-    // kad se vratiš sa ShiftCalendar na tab gde je ReservationBoard
     if (this.employees?.length) {
-      this.refreshShiftsOnly();
+      this.loadAll();
     }
   }
 

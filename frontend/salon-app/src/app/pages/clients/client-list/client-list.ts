@@ -58,12 +58,12 @@ export class ClientListComponent implements OnInit {
     this.router.navigate(['/clients/new']);
   }
 
-  edit(id?: number) {
+  edit(id?: string) {
     if (!id) return;
     this.router.navigate(['/clients', id]);
   }
 
-  remove(id?: number) {
+  remove(id?: string) {
     if (!id) return;
     if (!confirm('Deaktivirati klijenta?')) return;
 
@@ -100,7 +100,7 @@ export class ClientListComponent implements OnInit {
         this.genderFilter === 'ALL' ? true : c.gender === this.genderFilter;
 
       const hay =
-        `${c.name ?? ''} ${c.lastName ?? ''} ${c.phoneNumber ?? ''}`.toLowerCase();
+        `${c.firstName ?? ''} ${c.lastName ?? ''} ${c.phoneNumber ?? ''}`.toLowerCase();
 
       const matchesSearch = q ? hay.includes(q) : true;
 

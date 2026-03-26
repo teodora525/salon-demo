@@ -11,8 +11,12 @@ import { Product } from '../../../models/product.model';
   standalone: false
 })
 export class ProductForm implements OnInit {
-  id?: number;
+  id?: string;
   form: FormGroup;
+  tab: 'form' | 'history' = 'form';
+  deactivatedProducts: Product[] = [];
+  loadingHistory = false;
+  productToHardDelete?: Product;
 
   constructor(
     private fb: FormBuilder,
@@ -24,19 +28,76 @@ export class ProductForm implements OnInit {
       code: ['', [Validators.required, Validators.maxLength(30)]],
       name: ['', [Validators.required, Validators.minLength(2)]],
       price: [0, [Validators.required, Validators.min(0)]],
-      quantity: [0, [Validators.required, Validators.min(0)]],
+      stockQuantity: [0, [Validators.required, Validators.min(0)]],
     });
   }
 
   ngOnInit(): void {
     const idParam = this.route.snapshot.paramMap.get('id');
     if (idParam) {
-      this.id = Number(idParam);
+      this.id = idParam;
       this.service.getById(this.id).subscribe({
         next: (p) => this.form.patchValue(p),
         error: (err) => console.error(err),
       });
+    } else {
+      this.loadDeactivated();
     }
+  }
+
+  setTab(t: 'form' | 'history'): void {
+    this.tab = t;
+    if (t === 'history' && !this.loadingHistory) {
+      this.loadDeactivated();
+    }
+  }
+
+  loadDeactivated(): void {
+    this.loadingHistory = true;
+    this.service.getDeactivated().subscribe({
+      next: (data) => {
+        this.deactivatedProducts = data;
+        this.loadingHistory = false;
+      },
+      error: () => {
+        this.loadingHistory = false;
+      }
+    });
+  }
+
+  reactivate(product: Product): void {
+    if (!product.id) return;
+    this.service.reactivate(product.id).subscribe({
+      next: () => {
+        this.router.navigate(['/products']);
+      },
+      error: (err) => console.error(err),
+    });
+  }
+
+  confirmHardDelete(product: Product): void {
+    this.productToHardDelete = product;
+  }
+
+  cancelHardDelete(): void {
+    this.productToHardDelete = undefined;
+  }
+
+  hardDelete(): void {
+    const id = this.productToHardDelete?.id;
+    if (!id) return;
+    
+    this.service.hardDelete(id).subscribe({
+      next: () => {
+        this.deactivatedProducts = this.deactivatedProducts.filter(x => x.id !== id);
+        this.productToHardDelete = undefined;
+      },
+      error: (err) => {
+        alert('Prvo obrišite sve račune i usluge vezane za ovaj proizvod ukoliko ih ima, inače nećete moći da ga trajno obrišete.');
+        console.error(err);
+        this.productToHardDelete = undefined;
+      }
+    });
   }
 
   save(): void {
@@ -48,7 +109,7 @@ export class ProductForm implements OnInit {
     const payload: Product = {
       ...this.form.value,
       price: Number(this.form.value.price),
-      quantity: Number(this.form.value.quantity),
+      stockQuantity: Number(this.form.value.stockQuantity),
     };
 
     const req = this.id

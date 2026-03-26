@@ -8,7 +8,7 @@
     <div class="controls">
       <select class="select" [value]="employeeId" (change)="onEmployeeChange(($any($event.target)).value)">
         <option *ngFor="let e of employees" [value]="e.id">
-          {{ e.name }} {{ e.lastName }}
+          {{ e.firstName }} {{ e.lastName }}
         </option>
       </select>
 
@@ -68,17 +68,17 @@
         <!-- pill samo ako nije neradan dan -->
         <div class="pill"
               *ngIf="!isClosedBySalon(c.iso)"
-              [class.p1]="overrides[c.iso] === 'FIRST'"
-              [class.p2]="overrides[c.iso] === 'SECOND'"
-              [class.poff]="overrides[c.iso] === 'OFF'"
-              [class.pboth]="overrides[c.iso] === 'BOTH'">
+              [class.p1]="overrides[c.iso] === 'FIRST_SHIFT'"
+              [class.p2]="overrides[c.iso] === 'SECOND_SHIFT'"
+              [class.poff]="overrides[c.iso] === 'NOT_WORKING'"
+              [class.pboth]="overrides[c.iso] === 'BOTH_SHIFT'">
           {{
             overrides[c.iso]
-              ? (overrides[c.iso] === 'FIRST'
+              ? (overrides[c.iso] === 'FIRST_SHIFT'
                 ? 'Prva'
-                : overrides[c.iso] === 'SECOND'
+                : overrides[c.iso] === 'SECOND_SHIFT'
                   ? 'Druga'
-                  : overrides[c.iso] === 'BOTH'
+                  : overrides[c.iso] === 'BOTH_SHIFT'
                     ? 'Obe'
                     : 'Ne radi')
               : ''
@@ -99,7 +99,7 @@
       <p>
         Šablon:
         <b>
-          {{ pickedBaseShift === 'FIRST' ? 'Prva' : pickedBaseShift === 'SECOND' ? 'Druga' : 'Ne radi' }}
+          {{ pickedBaseShift === 'FIRST_SHIFT' ? 'Prva' : pickedBaseShift === 'SECOND_SHIFT' ? 'Druga' : 'Ne radi' }}
         </b>
       </p>
 

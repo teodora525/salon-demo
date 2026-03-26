@@ -1,4 +1,4 @@
-export type ShiftType = 'FIRST' | 'SECOND' | 'OFF' | 'BOTH';
+export type ShiftType = 'FIRST_SHIFT' | 'SECOND_SHIFT' | 'BOTH_SHIFT' | 'NOT_WORKING';
 
 export interface ShiftOverrideDto {
   id?: number;

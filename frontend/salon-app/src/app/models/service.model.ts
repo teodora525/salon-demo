@@ -1,9 +1,8 @@
 export interface SalonService {
-  id?: number;
+  id?: string;
   code: string;
   name: string;
-  duration: number;
+  baseDurationMinutes: number;
   price: number;
   active?: boolean;
-
 }

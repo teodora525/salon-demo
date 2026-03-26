@@ -1,6 +1,7 @@
 package demo.demo.dto;
 
 public class KpiDto {
+
     private double totalRevenue;
     private long invoiceCount;
     private double avgInvoice;

@@ -1,8 +1,8 @@
 package demo.demo.service;
 
 import demo.demo.dto.*;
+import demo.demo.repository.AppointmentRepository;
 import demo.demo.repository.InvoiceRepository;
-import demo.demo.repository.ReservationRepository;
 import org.springframework.stereotype.Service;
 
 import java.sql.Date;
@@ -14,24 +14,26 @@ import java.util.List;
 @Service
 public class ReportsService {
 
-    private final ReservationRepository reservationRepository;
+    private final AppointmentRepository appointmentRepository;
     private final InvoiceRepository invoiceRepository;
 
-    public ReportsService(ReservationRepository reservationRepository, InvoiceRepository invoiceRepository) {
-        this.reservationRepository = reservationRepository;
+    public ReportsService(AppointmentRepository appointmentRepository, InvoiceRepository invoiceRepository) {
+        this.appointmentRepository = appointmentRepository;
         this.invoiceRepository = invoiceRepository;
     }
 
     private LocalDateTime fromDT(LocalDate from) { return from.atStartOfDay(); }
     private LocalDateTime toExclusive(LocalDate to) { return to.plusDays(1).atStartOfDay(); }
 
-    // ====== (1) Promet po danu (iz Invoice – uključuje i proizvode) ======
-    public List<DailyRevenueDto> dailyRevenue(LocalDate from, LocalDate to) {
+    private void validateRange(LocalDate from, LocalDate to) {
         if (from == null || to == null) throw new IllegalArgumentException("from/to su obavezni");
         if (to.isBefore(from)) throw new IllegalArgumentException("to ne sme biti pre from");
+    }
 
+    // (1) Daily revenue from invoices
+    public List<DailyRevenueDto> dailyRevenue(LocalDate from, LocalDate to) {
+        validateRange(from, to);
         List<Object[]> rows = invoiceRepository.dailyRevenueNative(fromDT(from), toExclusive(to));
-
         List<DailyRevenueDto> out = new ArrayList<>();
         for (Object[] row : rows) {
             Object d = row[0];
@@ -39,24 +41,20 @@ public class ReportsService {
             if (d instanceof Date sd) day = sd.toLocalDate();
             else if (d instanceof LocalDate ld) day = ld;
             else throw new IllegalStateException("Unexpected date type: " + (d == null ? "null" : d.getClass()));
-
             Double total = (row[1] == null) ? 0.0 : ((Number) row[1]).doubleValue();
             out.add(new DailyRevenueDto(day, total));
         }
         return out;
     }
 
-    // ====== (2) Rezervacije po zaposlenom ======
+    // (2) Reservation count by employee (completed appointments)
     public List<EmployeeReservationCountDto> reservationsByEmployee(LocalDate from, LocalDate to) {
-        if (from == null || to == null) throw new IllegalArgumentException("from/to su obavezni");
-        if (to.isBefore(from)) throw new IllegalArgumentException("to ne sme biti pre from");
-
-        List<Object[]> rows = reservationRepository.reservationCountByEmployee(fromDT(from), toExclusive(to));
-
+        validateRange(from, to);
+        List<Object[]> rows = appointmentRepository.reservationCountByEmployee(fromDT(from), toExclusive(to));
         List<EmployeeReservationCountDto> out = new ArrayList<>();
         for (Object[] r : rows) {
             out.add(new EmployeeReservationCountDto(
-                    ((Number) r[0]).longValue(),
+                    r[0],
                     (String) r[1],
                     ((Number) r[2]).longValue()
             ));
@@ -64,17 +62,14 @@ public class ReportsService {
         return out;
     }
 
-    // ====== (3) Prihod po usluzi ======
+    // (3) Revenue by service (completed appointments)
     public List<ServiceRevenueDto> revenueByService(LocalDate from, LocalDate to) {
-        if (from == null || to == null) throw new IllegalArgumentException("from/to su obavezni");
-        if (to.isBefore(from)) throw new IllegalArgumentException("to ne sme biti pre from");
-
-        List<Object[]> rows = reservationRepository.revenueByService(fromDT(from), toExclusive(to));
-
+        validateRange(from, to);
+        List<Object[]> rows = appointmentRepository.revenueByService(fromDT(from), toExclusive(to));
         List<ServiceRevenueDto> out = new ArrayList<>();
         for (Object[] r : rows) {
             out.add(new ServiceRevenueDto(
-                    ((Number) r[0]).longValue(),
+                    r[0],
                     (String) r[1],
                     ((Number) r[2]).doubleValue()
             ));
@@ -82,13 +77,10 @@ public class ReportsService {
         return out;
     }
 
-    // ====== (4) Mesečni promet salona (preko Invoice.total) ======
+    // (4) Monthly revenue from invoices
     public List<MonthlyRevenueDto> monthlyRevenue(LocalDate from, LocalDate to) {
-        if (from == null || to == null) throw new IllegalArgumentException("from/to su obavezni");
-        if (to.isBefore(from)) throw new IllegalArgumentException("to ne sme biti pre from");
-
+        validateRange(from, to);
         List<Object[]> rows = invoiceRepository.monthlyRevenueNative(fromDT(from), toExclusive(to));
-
         List<MonthlyRevenueDto> out = new ArrayList<>();
         for (Object[] r : rows) {
             out.add(new MonthlyRevenueDto(
@@ -100,17 +92,14 @@ public class ReportsService {
         return out;
     }
 
-    // ====== (5) Učinak radnika (broj računa + prihod) preko Invoice ======
+    // (5) Employee performance (invoice count + revenue)
     public List<EmployeePerformanceDto> employeePerformance(LocalDate from, LocalDate to) {
-        if (from == null || to == null) throw new IllegalArgumentException("from/to su obavezni");
-        if (to.isBefore(from)) throw new IllegalArgumentException("to ne sme biti pre from");
-
+        validateRange(from, to);
         List<Object[]> rows = invoiceRepository.employeePerformanceNative(fromDT(from), toExclusive(to));
-
         List<EmployeePerformanceDto> out = new ArrayList<>();
         for (Object[] r : rows) {
             out.add(new EmployeePerformanceDto(
-                    ((Number) r[0]).longValue(),
+                    r[0],
                     (String) r[1],
                     ((Number) r[2]).longValue(),
                     ((Number) r[3]).doubleValue()
@@ -119,29 +108,27 @@ public class ReportsService {
         return out;
     }
 
-    // ====== (6) Keš vs kartica ======
+    // (6) Payment method stats
     public List<PaymentMethodStatsDto> paymentMethodStats(LocalDate from, LocalDate to) {
-        if (from == null || to == null) throw new IllegalArgumentException("from/to su obavezni");
-        if (to.isBefore(from)) throw new IllegalArgumentException("to ne sme biti pre from");
-
+        validateRange(from, to);
         List<Object[]> rows = invoiceRepository.paymentMethodStatsNative(fromDT(from), toExclusive(to));
-
         List<PaymentMethodStatsDto> out = new ArrayList<>();
         for (Object[] r : rows) {
+            String method = (String) r[0];
+            // Normalize CREDIT_CARD -> CARD for frontend display
+            if ("CREDIT_CARD".equalsIgnoreCase(method)) method = "CARD";
             out.add(new PaymentMethodStatsDto(
-                    (String) r[0],                  // CASH/CARD
-                    ((Number) r[1]).longValue(),     // cnt
-                    ((Number) r[2]).doubleValue()    // total
+                    method,
+                    ((Number) r[1]).longValue(),
+                    ((Number) r[2]).doubleValue()
             ));
         }
         return out;
     }
 
-
+    // (7) KPI
     public KpiDto kpi(LocalDate from, LocalDate to) {
-        if (from == null || to == null) throw new IllegalArgumentException("from/to su obavezni");
-        if (to.isBefore(from)) throw new IllegalArgumentException("to ne sme biti pre from");
-
+        validateRange(from, to);
         LocalDateTime f = fromDT(from);
         LocalDateTime t = toExclusive(to);
 
@@ -149,9 +136,9 @@ public class ReportsService {
         List<Object[]> totalsRows = invoiceRepository.kpiTotals(f, t);
         Object[] totals = totalsRows.isEmpty() ? new Object[]{0.0, 0L, 0.0} : totalsRows.get(0);
 
-        double totalRevenue = ((Number) totals[0]).doubleValue();
-        long invoiceCount   = ((Number) totals[1]).longValue();
-        double avgInvoice   = ((Number) totals[2]).doubleValue();
+        double totalRevenue = totals[0] == null ? 0.0 : ((Number) totals[0]).doubleValue();
+        long invoiceCount   = totals[1] == null ? 0L : ((Number) totals[1]).longValue();
+        double avgInvoice   = totals[2] == null ? 0.0 : ((Number) totals[2]).doubleValue();
 
         // top service
         List<Object[]> tsRows = invoiceRepository.topService(f, t);
@@ -173,7 +160,7 @@ public class ReportsService {
             double tot = ((Number) r[2]).doubleValue();
 
             if ("CASH".equalsIgnoreCase(m)) { cashCount = cnt; cashRevenue = tot; }
-            if ("CARD".equalsIgnoreCase(m)) { cardCount = cnt; cardRevenue = tot; }
+            if ("CREDIT_CARD".equalsIgnoreCase(m)) { cardCount = cnt; cardRevenue = tot; }
         }
 
         return new KpiDto(
@@ -183,7 +170,4 @@ public class ReportsService {
                 cashCount, cashRevenue, cardCount, cardRevenue
         );
     }
-
-
-
 }

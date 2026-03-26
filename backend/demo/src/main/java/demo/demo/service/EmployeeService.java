@@ -1,51 +1,69 @@
 package demo.demo.service;
 
 import demo.demo.domain.Employee;
-import org.springframework.stereotype.Service;
+import demo.demo.domain.enums.Role;
+import demo.demo.dto.EmployeeRequest;
+import demo.demo.exception.ResourceNotFoundException;
 import demo.demo.repository.EmployeeRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.UUID;
 
 @Service
+@RequiredArgsConstructor
 public class EmployeeService {
 
-    private final EmployeeRepository repo;
+    private final EmployeeRepository employeeRepository;
 
-    public EmployeeService(EmployeeRepository repo) {
-        this.repo = repo;
+    @Transactional(readOnly = true)
+    public List<Employee> getAllActive() {
+        return employeeRepository.findByActiveTrue();
     }
 
-    public List<Employee> findAll() {
-        return repo.findAllByActiveTrue();
+    @Transactional(readOnly = true)
+    public List<Employee> getByRole(Role role) {
+        return employeeRepository.findByRoleAndActiveTrue(role);
     }
 
-    public Employee create(Employee e) {
-        return repo.save(e);
+    @Transactional(readOnly = true)
+    public Employee getById(UUID id) {
+        return employeeRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Employee", id));
     }
 
-    public Employee update(Long id, Employee updated) {
-        Employee existing = findById(id);
-        existing.setName(updated.getName());
-        existing.setLastName(updated.getLastName());
-        existing.setPhoneNumber(updated.getPhoneNumber());
-        existing.setRole(updated.getRole());
-        existing.setSlava(updated.getSlava());
-        return repo.save(existing);
+    @Transactional
+    public Employee create(EmployeeRequest request) {
+        Employee employee = new Employee();
+        employee.setFirstName(request.getFirstName());
+        employee.setLastName(request.getLastName());
+        employee.setPhoneNumber(request.getPhoneNumber());
+        employee.setRole(request.getRole());
+        employee.setDateOfBirth(request.getDateOfBirth());
+        employee.setPatronSaintDay(request.getPatronSaintDay());
+        employee.setMaxConcurrentAppts(request.getMaxConcurrentAppts());
+        return employeeRepository.save(employee);
     }
 
-    public void delete(Long id) {
-        Employee e = repo.findById(id)
-                .orElseThrow(() -> new RuntimeException("Employee not found: " + id));
-
-        e.setActive(false);
-        repo.save(e);
+    @Transactional
+    public Employee update(UUID id, EmployeeRequest request) {
+        Employee employee = getById(id);
+        employee.setFirstName(request.getFirstName());
+        employee.setLastName(request.getLastName());
+        employee.setPhoneNumber(request.getPhoneNumber());
+        employee.setRole(request.getRole());
+        employee.setDateOfBirth(request.getDateOfBirth());
+        employee.setPatronSaintDay(request.getPatronSaintDay());
+        employee.setMaxConcurrentAppts(request.getMaxConcurrentAppts());
+        return employeeRepository.save(employee);
     }
 
-    public Employee findById(Long id) {
-        Employee e = repo.findById(id)
-                .orElseThrow(() -> new RuntimeException("Employee not found: " + id));
-        if (!e.isActive()) throw new RuntimeException("Employee is deactivated: " + id);
-        return e;
+    @Transactional
+    public void deactivate(UUID id) {
+        Employee employee = getById(id);
+        employee.setActive(false);
+        employeeRepository.save(employee);
     }
-
 }

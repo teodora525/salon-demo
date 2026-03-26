@@ -70,7 +70,7 @@
                 *ngFor="let c of filteredClients"
                 (mousedown)="pickClient(c)"
               >
-                <div class="ac-name">{{ c.name }} {{ c.lastName }}</div>
+                <div class="ac-name">{{ c.firstName }} {{ c.lastName }}</div>
                 <div class="ac-sub">{{ c.phoneNumber }}</div>
               </button>
             </div>
@@ -84,7 +84,7 @@
 
           <!-- NEW CLIENT -->
           <div class="new-client" *ngIf="clientMode==='NEW'">
-            <input class="select" [(ngModel)]="newClient.name" placeholder="Ime" />
+            <input class="select" [(ngModel)]="newClient.firstName" placeholder="Ime" />
             <input class="select" [(ngModel)]="newClient.lastName" placeholder="Prezime" />
 
             <select class="select" [(ngModel)]="newClient.gender">
@@ -119,7 +119,7 @@
                 (mousedown)="pickService(s)"
               >
                 <div class="ac-name">{{ s.name }}</div>
-                <div class="ac-sub">{{ s.duration }} min — {{ s.price }}</div>
+                <div class="ac-sub">{{ s.baseDurationMinutes }} min — {{ s.price }}</div>
               </button>
             </div>
 
@@ -156,13 +156,13 @@
 
       <div class="modal-actions">
         <button class="btn danger" *ngIf="editId" type="button"
-                [disabled]="currentReservation?.paid || currentReservation?.status==='COMPLETED'"
+                [disabled]="currentReservation?.status==='COMPLETED' || currentReservation?.status==='PENDING_PAYMENT' || currentReservation?.status==='CANCELLED'"
                 (click)="cancelReservation()">
           Otkaži termin
         </button>
 
         <button class="btn" *ngIf="editId" type="button"
-                [disabled]="currentReservation?.paid || currentReservation?.status==='CANCELED'"
+                [disabled]="currentReservation?.status==='COMPLETED' || currentReservation?.status==='PENDING_PAYMENT' || currentReservation?.status==='CANCELLED'"
                 (click)="completeAndPay()">
           Završi → Naplata
         </button>
@@ -206,8 +206,8 @@
           <div class="row">
             <select class="select" [(ngModel)]="productPickId">
               <option [ngValue]="undefined">Izaberi proizvod...</option>
-              <option *ngFor="let p of allProducts" [ngValue]="p.id" [disabled]="p.quantity<=0">
-                {{ p.name }} ({{ p.price }}) — stanje: {{ p.quantity }}
+              <option *ngFor="let p of allProducts" [ngValue]="p.id" [disabled]="p.stockQuantity<=0">
+                {{ p.name }} ({{ p.price }}) — stanje: {{ p.stockQuantity }}
               </option>
             </select>
             <button class="btn" type="button" (click)="addProductToCart()">Dodaj</button>
@@ -251,83 +251,93 @@
         <div class="spacer"></div>
         <button class="btn" type="button" (click)="closePayment()">Odustani</button>
         <button class="btn primary" type="button"
-                [disabled]="paymentReservation?.paid"
+                [disabled]="paymentReservation?.status === 'COMPLETED'"
                 (click)="confirmPayment()">
-          {{ paymentReservation?.paid ? 'Već naplaćeno' : 'Naplaćeno' }}
+          {{ paymentReservation?.status === 'COMPLETED' ? 'Već naplaćeno' : 'Naplaćeno' }}
         </button>
       </div>
     </div>
   </div>
 
   <!-- BOARD -->
-  <div class="board-wrap" *ngIf="!loading && hours?.open">
-    <div class="grid header"
-         [style.grid-template-columns]="'90px repeat(' + employees.length + ', minmax(180px, 1fr))'">
-      <div class="cell head">Vreme</div>
+  <div class="board-container" *ngIf="!loading && hours?.open">
+    <div class="shift-card" *ngFor="let section of shiftSections">
 
-      <!-- sivo samo ako je CEO DAN OFF -->
-      <div class="cell head"
-           *ngFor="let e of employees"
-           [class.off]="isEmployeeOff(e)">
-        {{ e.name }} {{ e.lastName }}
-      </div>
-    </div>
-
-    <div #gridBody class="grid body"
-         [style.grid-template-columns]="'90px repeat(' + employees.length + ', minmax(180px, 1fr))'"
-         [style.grid-template-rows]="'repeat(' + slots.length + ', 22px)'">
-
-      <!-- NOW LINE -->
-      <div class="now-line" *ngIf="nowLineTopPx !== null"
-           [style.top.px]="nowLineTopPx"></div>
-
-      <!-- time column: piši na 30min -->
-      <div class="time"
-           *ngFor="let t of slots; let i = index"
-           [class.major]="i % 2 === 0"
-           [style.grid-column]="'1'"
-           [style.grid-row]="(i + 1)">
-        {{ i % 2 === 0 ? t : '' }}
+      <!-- Shift section label -->
+      <div class="shift-section-label">
+        {{ section.label }}
+        <span class="muted">{{ section.startTime }} – {{ section.endTime }}</span>
       </div>
 
-      <!-- slotovi -->
-      <ng-container *ngFor="let e of employees; let c = index">
-        <div class="slot"
-             *ngFor="let t of slots; let r = index"
-             [class.major]="r % 2 === 0"
-             [class.off]="isSlotDisabled(e, t)"
-             [style.grid-column]="(c + 2)"
-             [style.grid-row]="(r + 1)"
-             (click)="isSlotDisabled(e, t) ? null : openCreate(e, t)"
-             (dragover)="isSlotDisabled(e, t) ? null : allowDrop($event)"
-             (drop)="isSlotDisabled(e, t) ? null : onDropToSlot(e, t, $event)">
+      <!-- Employee names header -->
+      <div class="grid header"
+           [style.grid-template-columns]="'90px repeat(' + employees.length + ', minmax(180px, 1fr))'">
+        <div class="cell head">Vreme</div>
+        <div class="cell head"
+             *ngFor="let e of employees"
+             [class.off]="isEmployeeDisabledInShift(e, section.shift)">
+          {{ e.firstName }} {{ e.lastName }}
         </div>
-      </ng-container>
+      </div>
 
-      <!-- blocks (ne prikazuj CANCELED) -->
-      <ng-container *ngFor="let b of blocks">
-        <div class="block"
-             *ngIf="b.reservation.status !== 'CANCELED'"
-             [ngStyle]="blockStyle(b)"
-             [class.paid]="b.reservation.paid"
-             [class.completed]="b.reservation.status === 'COMPLETED' && !b.reservation.paid"
-             draggable="true"
-             (dragstart)="onDragStart(b, $event)"
-             (dragend)="onDragEnd()"
-             (click)="$event.stopPropagation(); openEdit(b)">
+      <!-- Grid body for this shift -->
+      <div class="grid body"
+           [style.grid-template-columns]="'90px repeat(' + employees.length + ', minmax(180px, 1fr))'"
+           [style.grid-template-rows]="'repeat(' + section.slots.length + ', 22px)'">
 
-          <div class="b-title">{{ b.labelTop }}</div>
-          <div class="b-sub">{{ b.labelBottom }}</div>
-          <div class="b-time">
-            {{ b.reservation.startTime.substring(11,16) }}–{{ b.reservation.endTime.substring(11,16) }}
+        <!-- NOW LINE -->
+        <div class="now-line" *ngIf="nowLineShift === section.shift && nowLineTopPx !== null"
+             [style.top.px]="nowLineTopPx"></div>
+
+        <!-- Time column -->
+        <div class="time"
+             *ngFor="let t of section.slots; let i = index"
+             [class.major]="i % 4 === 3"
+             [style.grid-column]="'1'"
+             [style.grid-row]="(i + 1)">
+          {{ i % 4 === 0 ? t : '' }}
+        </div>
+
+        <!-- Slots -->
+        <ng-container *ngFor="let e of employees; let c = index">
+          <div class="slot"
+               *ngFor="let t of section.slots; let r = index"
+               [class.major]="r % 4 === 3"
+               [class.off]="isEmployeeDisabledInShift(e, section.shift)"
+               [style.grid-column]="(c + 2)"
+               [style.grid-row]="(r + 1)"
+               (click)="openCreate(e, t)"
+               (dragover)="allowDrop($event)"
+               (drop)="onDropToSlot(e, t, $event)">
           </div>
+        </ng-container>
 
-          <div class="resize-handle"
-               (mousedown)="startResize(b, $event)"
-               (click)="$event.stopPropagation()"></div>
-        </div>
-      </ng-container>
+        <!-- Blocks for this shift -->
+        <ng-container *ngFor="let b of getBlocksForShift(section.shift)">
+          <div class="block"
+               *ngIf="b.reservation.status !== 'CANCELLED'"
+               [ngStyle]="blockStyle(b)"
+               [class.paid]="b.reservation.status === 'COMPLETED'"
+               [class.completed]="b.reservation.status === 'PENDING_PAYMENT'"
+               [class.dragging]="draggingId === b.reservation.id"
+               draggable="true"
+               (dragstart)="onDragStart(b, $event)"
+               (dragend)="onDragEnd()"
+               (click)="$event.stopPropagation(); openEdit(b)">
 
+            <div class="b-title">{{ b.labelTop }}</div>
+            <div class="b-sub">{{ b.labelBottom }}</div>
+            <div class="b-time">
+              {{ b.reservation.startTime.substring(11,16) }}–{{ b.reservation.endTime.substring(11,16) }}
+            </div>
+
+            <div class="resize-handle"
+                 (mousedown)="startResize(b, $event)"
+                 (click)="$event.stopPropagation()"></div>
+          </div>
+        </ng-container>
+
+      </div>
     </div>
   </div>
 </div>

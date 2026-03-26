@@ -3,11 +3,11 @@ import { ClientHistoryItemDto } from '../../../models/client-history-item.model'
 import { ClientsService } from '../../../services/client.service';
 
 export interface ClientMini {
-  id: number;
-  name?: string | null;
+  id: string;
+  firstName?: string | null;
   lastName?: string | null;
   phoneNumber?: string | null;
-  note?: string | null;
+  hairdresserNotes?: string | null;
 }
 
 @Component({
@@ -68,9 +68,7 @@ export class ClientHistoryModalComponent implements OnChanges {
   }
 
   fullEmployee(it: ClientHistoryItemDto): string {
-    const n = it.employeeName ?? '';
-    const l = it.employeeLastName ?? '';
-    return (n + ' ' + l).trim() || '—';
+    return it.employeeName || '—';
   }
 
   fmtMoney(x: number | null | undefined): string {
@@ -83,7 +81,7 @@ export class ClientHistoryModalComponent implements OnChanges {
     const s = (status || '').toUpperCase();
     if (s === 'COMPLETED') return 'b ok';
     if (s === 'SCHEDULED') return 'b info';
-    if (s === 'CANCELED') return 'b bad';
+    if (s === 'CANCELLED') return 'b bad';
     if (s === 'NO_SHOW') return 'b warn';
     return 'b';
   }

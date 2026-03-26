@@ -1,26 +1,27 @@
-export type ReservationStatus = 'SCHEDULED' | 'CANCELED' | 'COMPLETED';
+export type ReservationStatus = 'SCHEDULED' | 'CONFIRMED' | 'PENDING_PAYMENT' | 'COMPLETED' | 'NO_SHOW' | 'CANCELLED';
 
 export interface ReservationDto {
-  id?: number;
+  id?: string;
 
-  clientId: number;
+  clientId: string;
   clientName?: string;
-  clientPhone?: string;
 
-  employeeId: number;
+  employeeId: string;
   employeeName?: string;
 
-  serviceId: number;
+  serviceId: string;
   serviceName?: string;
-  serviceDuration?: number;
 
   startTime: string; // ISO: YYYY-MM-DDTHH:mm:ss
   endTime: string;   // ISO
 
+  baseDurationMinutes?: number;
+  adjustmentMinutes?: number;
+  totalDurationMinutes?: number;
+  servicePriceAtBooking?: number;
+
   status?: ReservationStatus;
   note?: string;
-  servicePrice?: number;
-  paid?: boolean;
 
-
+  hasConflicts?: boolean;
 }

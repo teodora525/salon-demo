@@ -1,41 +1,78 @@
 package demo.demo.domain;
 
-import demo.demo.enums.Gender;
+import demo.demo.domain.enums.Gender;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
+import jakarta.validation.constraints.Pattern;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 
 @Getter
 @Setter
+@NoArgsConstructor
 @Entity
-@Table(name = "clients")
+@Table(name = "clients", indexes = {
+        @Index(name = "idx_client_phone", columnList = "phone_number"),
+        @Index(name = "idx_client_active", columnList = "active")
+})
 public class Client {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
-    private String name;
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
+
+    @Column(nullable = false, length = 50)
+    private String firstName;
+
+    @Column(nullable = false, length = 50)
     private String lastName;
-    @Enumerated(EnumType.STRING)
-    private Gender gender;
+
+    @Pattern(regexp = "^\\+?[1-9]\\d{1,14}$", message = "Phone number must be in E.164 format")
+    @Column(name = "phone_number", nullable = false, length = 20)
     private String phoneNumber;
-    private LocalDate birthDate;
+
+    @Column(length = 100)
+    private String email;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 10)
+    private Gender gender;
+
+    private LocalDate dateOfBirth;
+
     @Column(columnDefinition = "TEXT")
-    private String note;   // napomena
+    private String hairdresserNotes;
+
     @Column(nullable = false)
     private boolean active = true;
 
-    public Client(Long id, String name, String lastName, Gender gender, String phoneNumber, LocalDate birthDate, String note) {
-        this.id = id;
-        this.name = name;
-        this.lastName = lastName;
-        this.gender = gender;
-        this.phoneNumber = phoneNumber;
-        this.birthDate = birthDate;
-        this.note = note;
+    @Version
+    private Long version;
+
+    @JsonIgnore
+    @OneToMany(mappedBy = "client")
+    private List<Appointment> appointments = new ArrayList<>();
+
+    @Column(nullable = false, updatable = false)
+    private LocalDateTime createdAt;
+
+    private LocalDateTime updatedAt;
+
+    @PrePersist
+    protected void onCreate() {
+        this.createdAt = LocalDateTime.now();
+        this.updatedAt = this.createdAt;
     }
 
-    public Client() {}
+    @PreUpdate
+    protected void onUpdate() {
+        this.updatedAt = LocalDateTime.now();
+    }
 }

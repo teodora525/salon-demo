@@ -12,7 +12,8 @@ import {ClientsService} from '../../../services/client.service';
 })
 export class ClientFormComponent implements OnInit {
 
-  id?: number;
+  id?: string;
+  clientFullName = '';
   form!: FormGroup;
   genders: Gender[] = [Gender.MUSKI, Gender.ZENSKI];
 
@@ -23,21 +24,24 @@ export class ClientFormComponent implements OnInit {
     private router: Router
   ) {
     this.form = this.fb.group({
-      name: ['', Validators.required],
+      firstName: ['', Validators.required],
       lastName: ['', Validators.required],
       gender: ['MUSKI', Validators.required],
       phoneNumber: ['', Validators.required],
-      birthDate: [''],
-      note: ['']
+      dateOfBirth: [''],
+      hairdresserNotes: ['']
     });
   }
 
   ngOnInit(): void {
     const idParam = this.route.snapshot.paramMap.get('id');
     if (idParam) {
-      this.id = +idParam;
+      this.id = idParam;
       this.service.getById(this.id).subscribe({
-        next: (c) => this.form.patchValue(c as any),
+        next: (c) => {
+          this.form.patchValue(c as any);
+          this.clientFullName = `${c.firstName} ${c.lastName}`;
+        },
         error: () => {
           alert('Ne mogu da učitam klijenta');
           this.router.navigate(['/clients']);

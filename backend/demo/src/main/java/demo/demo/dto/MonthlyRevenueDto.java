@@ -1,6 +1,7 @@
 package demo.demo.dto;
 
 public class MonthlyRevenueDto {
+
     private Integer year;
     private Integer month;
     private Double total;

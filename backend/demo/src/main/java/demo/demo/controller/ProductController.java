@@ -1,37 +1,69 @@
 package demo.demo.controller;
 
 import demo.demo.domain.Product;
+import demo.demo.dto.ProductRequest;
+import demo.demo.service.ProductService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import demo.demo.service.ProductService;
 
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/products")
+@RequiredArgsConstructor
 public class ProductController {
 
-    private final ProductService service;
-
-    public ProductController(ProductService service) {
-        this.service = service;
-    }
+    private final ProductService productService;
 
     @GetMapping
-    public List<Product> all() { return service.findAll(); }
+    public List<Product> getAll() {
+        return productService.getAllActive();
+    }
+
+    @GetMapping("/deactivated")
+    public List<Product> getDeactivated() {
+        return productService.getAllDeactivated();
+    }
 
     @GetMapping("/{id}")
-    public Product one(@PathVariable Long id) { return service.findById(id); }
+    public Product getById(@PathVariable UUID id) {
+        return productService.getById(id);
+    }
 
     @PostMapping
-    public Product create(@RequestBody Product p) { return service.create(p); }
+    public ResponseEntity<Product> create(@Valid @RequestBody ProductRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(productService.create(request));
+    }
 
     @PutMapping("/{id}")
-    public Product update(@PathVariable Long id, @RequestBody Product p) { return service.update(id, p); }
+    public Product update(@PathVariable UUID id, @Valid @RequestBody ProductRequest request) {
+        return productService.update(id, request);
+    }
+
+    @PatchMapping("/{id}/stock")
+    public Product adjustStock(@PathVariable UUID id, @RequestParam int delta) {
+        return productService.adjustStock(id, delta);
+    }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable Long id) {
-        service.delete(id);
-        return ResponseEntity.noContent().build();
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deactivate(@PathVariable UUID id) {
+        productService.deactivate(id);
+    }
+
+    @PostMapping("/{id}/reactivate")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void reactivate(@PathVariable UUID id) {
+        productService.reactivate(id);
+    }
+
+    @DeleteMapping("/{id}/hard")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void hardDelete(@PathVariable UUID id) {
+        productService.hardDelete(id);
     }
 }

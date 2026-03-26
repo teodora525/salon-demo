@@ -1,69 +1,52 @@
 package demo.demo.controller;
 
 import demo.demo.domain.Client;
-import demo.demo.dto.ClientHistoryItemDto;
-import demo.demo.service.ClientHistoryService;
-import org.springframework.format.annotation.DateTimeFormat;
+import demo.demo.dto.ClientRequest;
+import demo.demo.service.ClientService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import demo.demo.service.ClientService;
 
-import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/clients")
+@RequiredArgsConstructor
 public class ClientController {
 
-    private final ClientService service;
-    private final ClientHistoryService historyService;
-
-
-    public ClientController(ClientService service, ClientHistoryService historyService) {
-        this.service = service;
-        this.historyService = historyService;
-    }
+    private final ClientService clientService;
 
     @GetMapping
-    public List<Client> all() {
-        return service.findAll();
+    public List<Client> getAll() {
+        return clientService.getAllActive();
     }
 
     @GetMapping("/{id}")
-    public Client one(@PathVariable Long id) {
-        return service.findById(id);
+    public Client getById(@PathVariable UUID id) {
+        return clientService.getById(id);
+    }
+
+    @GetMapping("/search")
+    public List<Client> search(@RequestParam String q) {
+        return clientService.search(q);
     }
 
     @PostMapping
-    public Client create(@RequestBody Client client) {
-        return service.create(client);
+    public ResponseEntity<Client> create(@Valid @RequestBody ClientRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(clientService.create(request));
     }
 
     @PutMapping("/{id}")
-    public Client update(@PathVariable Long id, @RequestBody Client client) {
-        return service.update(id, client);
+    public Client update(@PathVariable UUID id, @Valid @RequestBody ClientRequest request) {
+        return clientService.update(id, request);
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable Long id) {
-        service.delete(id);
-        return ResponseEntity.noContent().build();
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deactivate(@PathVariable UUID id) {
+        clientService.deactivate(id);
     }
-
-    @GetMapping("/{id}/history")
-    public List<ClientHistoryItemDto> history(
-            @PathVariable Long id,
-            @RequestParam(required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
-            LocalDateTime from,
-
-            @RequestParam(required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
-            LocalDateTime to,
-
-            @RequestParam(defaultValue = "ALL") String type
-    ) {
-        return historyService.getHistory(id, from, to, type);
-    }
-
 }

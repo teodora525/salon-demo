@@ -56,7 +56,7 @@ export class ReportsComponent {
   serviceChartData: any = { labels: [], datasets: [{ data: [], label: 'Prihod' }] };
   serviceChartOptions: any = { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } };
 
-  paymentChartData: any = { labels: ['Keš', 'Kartica'], datasets: [{ data: [0, 0] }] };
+  paymentChartData: any = { labels: ['Keš', 'Kartica'], datasets: [{ data: [0, 0], label: 'RSD' }] };
   paymentChartOptions: any = { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } };
 
   chartKey = 0;
@@ -65,9 +65,7 @@ export class ReportsComponent {
   locked = true;
   passwordInput = '';
   passwordError: string | null = null;
-
-
-  private OWNER_PIN = '0108';
+  passwordVerifying = false;
 
   constructor(private api: ReportsApiService, private pdf: ReportPdfService) {}
 
@@ -85,15 +83,21 @@ export class ReportsComponent {
       return;
     }
 
-    if (pin !== this.OWNER_PIN) {
-      this.passwordError = 'Pogrešna šifra.';
-      this.passwordInput = '';
-      return;
-    }
-
-    this.locked = false;
-    this.passwordInput = '';
-    this.load(); // tek sad učitaj izveštaje
+    this.passwordVerifying = true;
+    this.api.verifyAdminPin(pin).subscribe({
+      next: () => {
+        this.api.adminPin = pin;
+        this.locked = false;
+        this.passwordInput = '';
+        this.passwordVerifying = false;
+        this.load();
+      },
+      error: () => {
+        this.passwordError = 'Pogrešna šifra.';
+        this.passwordInput = '';
+        this.passwordVerifying = false;
+      }
+    });
   }
 
   lockAgain() {
@@ -166,7 +170,7 @@ export class ReportsComponent {
 
         this.paymentChartData = {
           labels: ['Keš', 'Kartica'],
-          datasets: [{ data: [cash, card] }]
+          datasets: [{ data: [cash, card], label: 'RSD' }]
         };
 
         this.chartKey++;

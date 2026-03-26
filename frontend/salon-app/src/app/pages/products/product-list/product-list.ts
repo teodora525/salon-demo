@@ -14,6 +14,11 @@ export class ProductList implements OnInit {
   products: Product[] = [];
   q = '';
 
+  sortField: keyof Product | '' = '';
+  sortDir: 'asc' | 'desc' = 'asc';
+
+  productToDeactivate?: Product;
+
   constructor(
     private service: ProductService,
     private router: Router
@@ -38,14 +43,46 @@ export class ProductList implements OnInit {
     this.q = value;
   }
 
+  sortBy(field: keyof Product): void {
+    if (this.sortField === field) {
+      if (this.sortDir === 'asc') {
+        this.sortDir = 'desc';
+      } else {
+        this.sortField = '';
+        this.sortDir = 'asc';
+      }
+    } else {
+      this.sortField = field;
+      this.sortDir = 'asc';
+    }
+  }
+
   get filtered(): Product[] {
     const s = this.q.trim().toLowerCase();
-    if (!s) return this.products;
+    let result = this.products;
+    
+    if (s) {
+      result = result.filter(p =>
+        (p.name ?? '').toLowerCase().includes(s) ||
+        (p.code ?? '').toLowerCase().includes(s)
+      );
+    }
 
-    return this.products.filter(p =>
-      (p.name ?? '').toLowerCase().includes(s) ||
-      (p.code ?? '').toLowerCase().includes(s)
-    );
+    if (this.sortField) {
+      result = [...result].sort((a, b) => {
+        let valA = a[this.sortField as keyof Product] as any;
+        let valB = b[this.sortField as keyof Product] as any;
+
+        if (typeof valA === 'string') valA = valA.toLowerCase();
+        if (typeof valB === 'string') valB = valB.toLowerCase();
+
+        if (valA < valB) return this.sortDir === 'asc' ? -1 : 1;
+        if (valA > valB) return this.sortDir === 'asc' ? 1 : -1;
+        return 0;
+      });
+    }
+
+    return result;
   }
 
   goAdd(): void {
@@ -57,15 +94,27 @@ export class ProductList implements OnInit {
     this.router.navigate(['/products', p.id]);
   }
 
-  remove(p: Product): void {
-    if (!p.id) return;
-    if (!confirm(`Deaktivirati proizvod "${p.name}"?`)) return;
+  confirmDeactivate(p: Product): void {
+    this.productToDeactivate = p;
+  }
 
-    this.service.delete(p.id).subscribe({
+  cancelDeactivate(): void {
+    this.productToDeactivate = undefined;
+  }
+
+  remove(): void {
+    const id = this.productToDeactivate?.id;
+    if (!id) return;
+
+    this.service.delete(id).subscribe({
       next: () => {
-        this.products = this.products.filter(x => x.id !== p.id);
+        this.products = this.products.filter(x => x.id !== id);
+        this.productToDeactivate = undefined;
       },
-      error: () => alert('Ne mogu da deaktiviram proizvod')
+      error: () => {
+        alert('Ne mogu da deaktiviram proizvod');
+        this.productToDeactivate = undefined;
+      }
     });
   }
 

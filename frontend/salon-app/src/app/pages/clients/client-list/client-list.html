@@ -68,7 +68,7 @@
           (click)="openHistory(c)"
           title="Klikni za karticu klijenta"
         >
-          <td><b>{{ c.name }}</b></td>
+          <td><b>{{ c.firstName }}</b></td>
           <td>{{ c.lastName }}</td>
 
           <td>
@@ -76,8 +76,8 @@
           </td>
 
           <td>{{ c.phoneNumber }}</td>
-          <td>{{ c.birthDate || '-' }}</td>
-          <td class="muted">{{ c.note || '-' }}</td>
+          <td>{{ c.dateOfBirth || '-' }}</td>
+          <td class="muted">{{ c.hairdresserNotes || '-' }}</td>
 
           <td>
             <div class="actions" (click)="$event.stopPropagation()">

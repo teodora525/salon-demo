@@ -21,11 +21,19 @@
   <table class="tbl" *ngIf="!loading">
     <thead>
     <tr>
-      <th>Šifra</th>
-      <th>Naziv</th>
-      <th>Cena</th>
-      <th>Količina</th>
-      <th class="right">Akcije</th>
+      <th (click)="sortBy('code')" class="sortable">Šifra
+        <span *ngIf="sortField === 'code'">{{ sortDir === 'asc' ? '▲' : '▼' }}</span>
+      </th>
+      <th (click)="sortBy('name')" class="sortable">Naziv
+        <span *ngIf="sortField === 'name'">{{ sortDir === 'asc' ? '▲' : '▼' }}</span>
+      </th>
+      <th (click)="sortBy('price')" class="sortable">Cena
+        <span *ngIf="sortField === 'price'">{{ sortDir === 'asc' ? '▲' : '▼' }}</span>
+      </th>
+      <th (click)="sortBy('stockQuantity')" class="sortable">Količina
+        <span *ngIf="sortField === 'stockQuantity'">{{ sortDir === 'asc' ? '▲' : '▼' }}</span>
+      </th>
+      <th></th>
     </tr>
     </thead>
 
@@ -34,11 +42,11 @@
       <td>{{ p.code }}</td>
       <td>{{ p.name }}</td>
       <td>{{ p.price | number:'1.2-2' }}</td>
-      <td>{{ p.quantity }}</td>
+      <td>{{ p.stockQuantity }}</td>
 
       <td class="right">
         <button class="btn" (click)="goEdit(p)">Uredi</button>
-        <button class="btn danger" (click)="remove(p)">Deaktiviraj</button>
+        <button class="btn danger" (click)="confirmDeactivate(p)">Deaktiviraj</button>
       </td>
     </tr>
 
@@ -47,4 +55,23 @@
     </tr>
     </tbody>
   </table>
+
+  <!-- DEACTIVATE MODAL -->
+  <div class="modal-backdrop" *ngIf="productToDeactivate" (click)="cancelDeactivate()">
+    <div class="modal" (click)="$event.stopPropagation()">
+      <div class="modal-title">
+        <div>
+          <b>Deaktivacija proizvoda</b>
+        </div>
+      </div>
+      <div class="modal-content">
+        Da li ste sigurni da želite da deaktivirate proizvod <b>"{{ productToDeactivate.name }}"</b>?
+      </div>
+      <div class="modal-actions">
+        <button class="btn" type="button" (click)="cancelDeactivate()">Odustani</button>
+        <button class="btn danger" type="button" (click)="remove()">Deaktiviraj</button>
+      </div>
+    </div>
+  </div>
+
 </div>

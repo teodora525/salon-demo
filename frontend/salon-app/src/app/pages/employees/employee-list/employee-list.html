@@ -47,22 +47,21 @@
           <th>Uloga</th>
           <th>Telefon</th>
           <th>Slava</th>
-          <th>Godišnji</th>
           <th>Akcije</th>
         </tr>
         </thead>
 
         <tbody>
         <tr *ngFor="let e of filteredEmployees">
-          <td>{{ e.name }}</td>
+          <td>{{ e.firstName }}</td>
           <td>{{ e.lastName }}</td>
           <td><span class="badge">{{ e.role }}</span></td>
           <td>{{ e.phoneNumber }}</td>
-          <td>{{ e.slava || '-' }}</td>
-          <td>{{ e.vacation || '-' }}</td>
+          <td>{{ e.patronSaintDay || '-' }}</td>
           <td>
             <div class="actions">
               <button class="btn" (click)="edit(e.id!)">Uredi</button>
+              <button class="btn" (click)="openVacations(e)">Godišnji</button>
               <button class="btn btn-danger" (click)="remove(e.id!)">Deaktiviraj</button>
             </div>
           </td>
@@ -77,3 +76,35 @@
     </div>
   </div>
 </div>
+
+<div class="modal-backdrop" *ngIf="pinModalOpen">
+  <div class="modal">
+    <h3>Godišnji odmori su zaključani</h3>
+    <p>Unesi šifru vlasnika da bi video godišnje odmore.</p>
+
+    <input
+      class="input"
+      type="password"
+      placeholder="Šifra"
+      [(ngModel)]="pinInput"
+      (keydown.enter)="confirmPin()"
+      autofocus
+    />
+
+    <div class="err" *ngIf="pinError">{{ pinError }}</div>
+
+    <div class="row">
+      <button class="btn primary" (click)="confirmPin()" [disabled]="pinVerifying">
+        {{ pinVerifying ? 'Proveravanje...' : 'Otključaj' }}
+      </button>
+    </div>
+  </div>
+</div>
+
+<app-employee-vacation-modal
+  *ngIf="vacationEmployee"
+  [open]="vacationModalOpen"
+  [employee]="vacationEmployee"
+  [adminPin]="confirmedPin"
+  (close)="vacationModalOpen = false">
+</app-employee-vacation-modal>

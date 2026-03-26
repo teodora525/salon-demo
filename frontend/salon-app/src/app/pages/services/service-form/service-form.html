@@ -1,10 +1,15 @@
 <div class="page">
   <div class="header">
     <h2>{{ id ? 'Izmeni uslugu' : 'Dodaj uslugu' }}</h2>
-    <p class="sub">Popuni podatke o usluzi i sačuvaj.</p>
+    <p class="sub">Popuni podatke o usluzi ili pregledaj istoriju.</p>
   </div>
 
-  <form class="card" [formGroup]="form" (ngSubmit)="save()">
+  <div class="tabs" *ngIf="!id" style="margin-bottom: 20px; border-bottom: 1px solid #ddd; padding-bottom: 16px; display: flex; gap: 10px;">
+    <button type="button" class="btn" [class.primary]="tab === 'form'" (click)="setTab('form')">Nova usluga</button>
+    <button type="button" class="btn" [class.primary]="tab === 'history'" (click)="setTab('history')">Istorija brisanja</button>
+  </div>
+
+  <form *ngIf="id || tab === 'form'" class="card" [formGroup]="form" (ngSubmit)="save()">
 
     <div class="grid">
       <!-- CODE -->
@@ -19,8 +24,8 @@
       <!-- DURATION -->
       <div class="field">
         <label>Trajanje (min) *</label>
-        <input type="number" formControlName="duration" min="1" max="600" />
-        <small class="err" *ngIf="f['duration'].touched && f['duration'].invalid">
+        <input type="number" formControlName="baseDurationMinutes" min="1" max="600" />
+        <small class="err" *ngIf="f['baseDurationMinutes'].touched && f['baseDurationMinutes'].invalid">
           Trajanje mora biti između 1 i 600.
         </small>
       </div>
@@ -52,4 +57,45 @@
     </div>
 
   </form>
+
+  <div *ngIf="!id && tab === 'history'" class="card">
+    <h3>Deaktivirane usluge</h3>
+    <div *ngIf="loadingHistory">Učitavanje...</div>
+    <div *ngIf="!loadingHistory && deactivatedServices.length === 0">Nema deaktiviranih usluga.</div>
+    <table class="tbl" *ngIf="!loadingHistory && deactivatedServices.length > 0">
+      <thead>
+        <tr>
+          <th>Šifra</th>
+          <th>Naziv</th>
+          <th>Trajanje (min)</th>
+          <th>Cena</th>
+          <th class="right"></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let s of deactivatedServices">
+          <td>{{ s.code }}</td>
+          <td>{{ s.name }}</td>
+          <td>{{ s.baseDurationMinutes }}</td>
+          <td>{{ s.price | number:'1.0-2' }}</td>
+          <td class="right">
+            <button class="btn" (click)="reactivate(s)">Aktiviraj</button>
+            <button class="btn danger" (click)="confirmHardDelete(s)">Obriši trajno</button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="modal-backdrop" *ngIf="serviceToHardDelete">
+  <div class="modal">
+    <h3>Potvrda trajnog brisanja</h3>
+    <p>Da li ste sigurni da želite trajno da obrišete uslugu: <strong>{{serviceToHardDelete.name}}</strong>?</p>
+    <p class="text-danger"><small>Ova akcija je nepovratna. Ako postoje vezani podaci, brisanje neće uspeti.</small></p>
+    <div class="modal-actions">
+      <button class="btn" (click)="cancelHardDelete()">Odustani</button>
+      <button class="btn danger" (click)="hardDelete()">Obriši trajno</button>
+    </div>
+  </div>
 </div>
