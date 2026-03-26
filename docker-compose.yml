@@ -33,7 +33,7 @@ services:
       SMS_ENABLED: ${SMS_ENABLED:-false}
       SMSGATE_BASE_URL: ${SMSGATE_BASE_URL:-}
       SMSGATE_TOKEN: ${SMSGATE_TOKEN:-}
-      CONFIRMATION_BASE_URL: ${CONFIRMATION_BASE_URL:-https://kika-salon.app/confirm}
+      CONFIRMATION_BASE_URL: ${CONFIRMATION_BASE_URL:-https://studioivanakika-app.rs/confirm}
     networks:
       - appnet
 
