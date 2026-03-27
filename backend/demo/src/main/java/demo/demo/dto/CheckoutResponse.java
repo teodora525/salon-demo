@@ -14,6 +14,7 @@ import java.util.UUID;
 @Setter
 public class CheckoutResponse {
     //
+    //
     private UUID invoiceId;
     private String invoiceNumber;
     private UUID appointmentId;
