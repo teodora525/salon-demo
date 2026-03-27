@@ -83,8 +83,6 @@ a:hover{ text-decoration: underline; }
   display:flex;
   align-items:flex-end;
   justify-content:space-between;
-  gap:16px;
-  margin-bottom: 18px;
 }
 
 .title{

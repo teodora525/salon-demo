@@ -981,6 +981,10 @@ export class ReservationBoard implements OnInit, OnDestroy {
     return `${yyyy}-${MM}-${dd}T${hh}:${mm}:00`;
   }
 
+  get isPastDate(): boolean {
+    return this.date < this.today();
+  }
+
   private today(): string {
     const d = new Date();
     const yyyy = d.getFullYear();

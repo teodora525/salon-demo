@@ -292,7 +292,7 @@
         <div class="cell head">Vreme</div>
         <div class="cell head"
              *ngFor="let e of employees"
-             [class.off]="isEmployeeDisabledInShift(e, section.shift)">
+             [class.off]="isEmployeeDisabledInShift(e, section.shift) || isPastDate">
           {{ e.firstName }} {{ e.lastName }}
         </div>
       </div>
@@ -320,12 +320,12 @@
           <div class="slot"
                *ngFor="let t of section.slots; let r = index"
                [class.major]="r % 4 === 3"
-               [class.off]="isEmployeeDisabledInShift(e, section.shift)"
+               [class.off]="isEmployeeDisabledInShift(e, section.shift) || isPastDate"
                [style.grid-column]="(c + 2)"
                [style.grid-row]="(r + 1)"
-               (click)="openCreate(e, t)"
-               (dragover)="allowDrop($event)"
-               (drop)="onDropToSlot(e, t, $event)">
+               (click)="isEmployeeDisabledInShift(e, section.shift) || isPastDate ? null : openCreate(e, t)"
+               (dragover)="isEmployeeDisabledInShift(e, section.shift) || isPastDate ? null : allowDrop($event)"
+               (drop)="isEmployeeDisabledInShift(e, section.shift) || isPastDate ? null : onDropToSlot(e, t, $event)">
           </div>
         </ng-container>
 

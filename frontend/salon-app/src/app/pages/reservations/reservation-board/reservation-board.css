@@ -233,9 +233,10 @@ h2{
 /* off slots */
 .slot.off{
   background: rgba(241,245,249,.75);
-  cursor: pointer;
+  cursor: not-allowed;
+  pointer-events: none;
 }
-.slot.off:hover{ background: rgba(139,92,246,.06); }
+.slot.off:hover{ background: rgba(241,245,249,.75); }
 
 /* ===== Reservation blocks ===== */
 .block{
