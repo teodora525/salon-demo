@@ -15,32 +15,55 @@
           <div class="field">
             <label>Ime</label>
             <input class="input" formControlName="firstName" placeholder="npr. Teodora" />
-            <small class="hint">Obavezno</small>
+            <small class="field-error" *ngIf="f['firstName'].touched && f['firstName'].invalid">
+              <span *ngIf="f['firstName'].errors?.['required']">Ime je obavezno.</span>
+              <span *ngIf="f['firstName'].errors?.['minlength']">Minimum 2 karaktera.</span>
+            </small>
           </div>
 
           <div class="field">
             <label>Prezime</label>
             <input class="input" formControlName="lastName" placeholder="npr. Nikolić" />
-            <small class="hint">Obavezno</small>
+            <small class="field-error" *ngIf="f['lastName'].touched && f['lastName'].invalid">
+              <span *ngIf="f['lastName'].errors?.['required']">Prezime je obavezno.</span>
+              <span *ngIf="f['lastName'].errors?.['minlength']">Minimum 2 karaktera.</span>
+            </small>
           </div>
 
           <div class="field">
             <label>Pol</label>
             <select class="input" formControlName="gender">
-              <option *ngFor="let g of genders" [value]="g">{{ g }}</option>
+              <option *ngFor="let g of genders" [value]="g">{{ genderLabel(g) }}</option>
             </select>
-            <small class="hint">MALE / FEMALE</small>
           </div>
 
           <div class="field">
             <label>Telefon</label>
-            <input class="input" formControlName="phoneNumber" placeholder="npr. 06x/xxx-xxxx" />
-            <small class="hint">Preporuka: samo cifre</small>
+            <input class="input" formControlName="phoneNumber" placeholder="npr. 0641234567 ili +381641234567"
+                   (input)="onPhoneInput($event)" />
+            <small class="field-error" *ngIf="f['phoneNumber'].touched && f['phoneNumber'].invalid">
+              <span *ngIf="f['phoneNumber'].errors?.['required']">Telefon je obavezan.</span>
+              <span *ngIf="f['phoneNumber'].errors?.['phoneFormat']">Format: +381xx..., 06x..., 011...</span>
+            </small>
+            <small class="hint" *ngIf="!f['phoneNumber'].touched || f['phoneNumber'].valid">Format: +381xx..., 06x..., 011...</small>
           </div>
 
           <div class="field">
             <label>Datum rođenja</label>
-            <input class="input" type="date" formControlName="dateOfBirth" />
+            <div style="display: flex; gap: 8px;">
+              <select class="input" formControlName="dobDay" style="flex: 1;">
+                <option [ngValue]="null">Dan</option>
+                <option *ngFor="let d of dobDays" [ngValue]="d">{{ d }}</option>
+              </select>
+              <select class="input" formControlName="dobMonth" style="flex: 1;">
+                <option [ngValue]="null">Mesec</option>
+                <option *ngFor="let m of dobMonths" [ngValue]="m.value">{{ m.label }}</option>
+              </select>
+              <select class="input" formControlName="dobYear" style="flex: 1;">
+                <option [ngValue]="null">Godina</option>
+                <option *ngFor="let y of dobYears" [ngValue]="y">{{ y }}</option>
+              </select>
+            </div>
             <small class="hint">Opcionalno</small>
           </div>
 

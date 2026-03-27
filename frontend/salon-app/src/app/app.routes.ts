@@ -9,8 +9,8 @@ import {ServiceForm} from './pages/services/service-form/service-form';
 import {ProductList} from './pages/products/product-list/product-list';
 import {ProductForm} from './pages/products/product-form/product-form';
 import {ReservationBoard} from './pages/reservations/reservation-board/reservation-board';
-import {Settings} from './pages/settings/settings';
 import {SalonWorkingTimeComponent} from './pages/settings/salon-working-time/salon-working-time';
+import {SalonMonthlyOverview} from './pages/settings/salon-monthly-overview/salon-monthly-overview';
 import {ReportsComponent} from './pages/reports/reports';
 import {SmsActionComponent} from './pages/sms-action/sms-action';
 
@@ -29,8 +29,8 @@ const routes: Routes = [
   { path: 'products/new', component: ProductForm },
   { path: 'products/:id', component: ProductForm },
   { path: 'reservations', component: ReservationBoard },
-  { path: 'settings', component: Settings },
-  { path: 'settings/working-time', component: SalonWorkingTimeComponent},
+  { path: 'monthly-overview', component: SalonMonthlyOverview },
+  { path: 'working-time', component: SalonWorkingTimeComponent},
   { path: 'reports', component: ReportsComponent },
 
   // Public SMS action pages (no auth)

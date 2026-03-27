@@ -5,12 +5,12 @@ export interface Employee {
   lastName: string;
   phoneNumber: string;
   role: EmployeeRole;
-  patronSaintDay?: string;  // YYYY-MM-DD
+  patronSaintDay?: string;  // e.g. "Sveti Nikola (19.12.)"
   active?: boolean;
 }
 
 export enum EmployeeRole {
-  ADMIN = 'ADMIN',
-  FRIZER = 'FRIZER',
-  POMOCNI_FRIZER = 'POMOCNI_FRIZER'
+  ADMINISTRATOR = 'ADMINISTRATOR',
+  HAIRDRESSER = 'HAIRDRESSER',
+  ASSISTANT_HAIRDRESSER = 'ASSISTANT_HAIRDRESSER'
 }

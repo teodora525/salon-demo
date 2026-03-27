@@ -10,6 +10,8 @@ import { VacationPeriod } from '../models/vacation.model';
 export class EmployeeService {
 
   private apiUrl = '/api/employees';
+  private adminUrl = '/api/admin/employees';
+  adminPin = '';
 
   constructor(private http: HttpClient) {}
 
@@ -23,19 +25,27 @@ export class EmployeeService {
     return this.http.get<Employee>(`${this.apiUrl}/${id}`);
   }
 
-  // ✅ kreiranje
-  create(employee: Employee): Observable<Employee> {
-    return this.http.post<Employee>(this.apiUrl, employee);
+  // ✅ kreiranje (admin)
+  create(employee: Employee, pin: string): Observable<Employee> {
+    return this.http.post<Employee>(this.adminUrl, employee, { headers: { 'X-Admin-PIN': pin } });
   }
 
-  // ✅ izmena
-  update(id: string, employee: Employee): Observable<Employee> {
-    return this.http.put<Employee>(`${this.apiUrl}/${id}`, employee);
+  // ✅ izmena (admin)
+  update(id: string, employee: Employee, pin: string): Observable<Employee> {
+    return this.http.put<Employee>(`${this.adminUrl}/${id}`, employee, { headers: { 'X-Admin-PIN': pin } });
   }
 
-  // ✅ brisanje
-  delete(id: string): Observable<void> {
-    return this.http.delete<void>(`${this.apiUrl}/${id}`);
+  // ✅ brisanje (admin)
+  delete(id: string, pin: string): Observable<void> {
+    return this.http.delete<void>(`${this.adminUrl}/${id}`, { headers: { 'X-Admin-PIN': pin } });
+  }
+
+  getDeactivated(pin: string): Observable<Employee[]> {
+    return this.http.get<Employee[]>(`${this.adminUrl}/deactivated`, { headers: { 'X-Admin-PIN': pin } });
+  }
+
+  reactivate(id: string, pin: string): Observable<void> {
+    return this.http.put<void>(`${this.adminUrl}/${id}/reactivate`, {}, { headers: { 'X-Admin-PIN': pin } });
   }
 
   verifyAdminPin(pin: string): Observable<void> {
@@ -56,9 +66,9 @@ export class EmployeeService {
 
   getRoles(): EmployeeRole[] {
     return [
-      EmployeeRole.ADMIN,
-      EmployeeRole.FRIZER,
-      EmployeeRole.POMOCNI_FRIZER
+      EmployeeRole.ADMINISTRATOR,
+      EmployeeRole.HAIRDRESSER,
+      EmployeeRole.ASSISTANT_HAIRDRESSER
     ];
   }
 }

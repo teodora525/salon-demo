@@ -115,6 +115,13 @@ input:focus{
   font-weight: 700;
 }
 
+/* validation red outline */
+input.ng-invalid.ng-touched,
+select.ng-invalid.ng-touched{
+  border-color: var(--danger) !important;
+  box-shadow: 0 0 0 3px rgba(239,68,68,.12) !important;
+}
+
 /* buttons */
 .actions{
   display:flex;

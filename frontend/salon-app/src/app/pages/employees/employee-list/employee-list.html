@@ -28,7 +28,7 @@
             (change)="onRoleChange(($any($event.target)).value)"
           >
             <option value="ALL">Sve uloge</option>
-            <option *ngFor="let r of roles" [value]="r">{{ r }}</option>
+            <option *ngFor="let r of roles" [value]="r">{{ roleLabel(r) }}</option>
           </select>
         </div>
 
@@ -55,7 +55,7 @@
         <tr *ngFor="let e of filteredEmployees">
           <td>{{ e.firstName }}</td>
           <td>{{ e.lastName }}</td>
-          <td><span class="badge">{{ e.role }}</span></td>
+          <td><span class="badge">{{ roleLabel(e.role) }}</span></td>
           <td>{{ e.phoneNumber }}</td>
           <td>{{ e.patronSaintDay || '-' }}</td>
           <td>
@@ -77,27 +77,27 @@
   </div>
 </div>
 
-<div class="modal-backdrop" *ngIf="pinModalOpen">
-  <div class="modal">
-    <h3>Godišnji odmori su zaključani</h3>
-    <p>Unesi šifru vlasnika da bi video godišnje odmore.</p>
+<div class="modal-backdrop" *ngIf="pinModalOpen" (click)="dismissPin()"></div>
+<div class="modal" *ngIf="pinModalOpen">
+  <h3>Admin šifra</h3>
+  <p>Unesi admin šifru za potvrdu.</p>
 
-    <input
-      class="input"
-      type="password"
-      placeholder="Šifra"
-      [(ngModel)]="pinInput"
-      (keydown.enter)="confirmPin()"
-      autofocus
-    />
+  <input
+    class="input"
+    type="password"
+    placeholder="Šifra"
+    [(ngModel)]="pinInput"
+    (keydown.enter)="confirmPin()"
+    autofocus
+  />
 
-    <div class="err" *ngIf="pinError">{{ pinError }}</div>
+  <div class="err" *ngIf="pinError">{{ pinError }}</div>
 
-    <div class="row">
-      <button class="btn primary" (click)="confirmPin()" [disabled]="pinVerifying">
-        {{ pinVerifying ? 'Proveravanje...' : 'Otključaj' }}
-      </button>
-    </div>
+  <div class="row">
+    <button class="btn btn-primary" (click)="confirmPin()" [disabled]="pinVerifying">
+      {{ pinVerifying ? 'Proveravanje...' : 'Potvrdi' }}
+    </button>
+    <button class="btn" (click)="dismissPin()">Otkaži</button>
   </div>
 </div>
 

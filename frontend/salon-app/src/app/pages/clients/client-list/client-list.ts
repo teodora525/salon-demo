@@ -2,6 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { Client, Gender } from '../../../models/client.model';
 import { ClientsService } from '../../../services/client.service';
+import { genderLabel } from '../../../shared/label-maps';
 
 @Component({
   selector: 'app-client-list',
@@ -31,6 +32,8 @@ export class ClientListComponent implements OnInit {
   q = '';
   genderFilter: Gender | 'ALL' = 'ALL';
   genders: Gender[] = [];
+
+  genderLabel = genderLabel;
 
   constructor(private service: ClientsService, private router: Router) {}
 

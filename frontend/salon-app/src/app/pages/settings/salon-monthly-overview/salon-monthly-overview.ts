@@ -92,7 +92,7 @@ export class SalonMonthlyOverview implements OnInit {
   }
 
   monthLabel(): string {
-    return this.view.toLocaleDateString('sr-RS', { month: 'long', year: 'numeric' });
+    return this.view.toLocaleDateString('sr-Latn-RS', { month: 'long', year: 'numeric' });
   }
 
   // ── Data loading ───────────────────────────────────────────────────────────

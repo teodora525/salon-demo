@@ -17,6 +17,12 @@ public class ClientService {
 
     private final ClientRepository clientRepository;
 
+    private String capitalize(String name) {
+        if (name == null || name.isBlank()) return name;
+        String trimmed = name.trim();
+        return trimmed.substring(0, 1).toUpperCase() + trimmed.substring(1).toLowerCase();
+    }
+
     @Transactional(readOnly = true)
     public List<Client> getAllActive() {
         return clientRepository.findByActiveTrue();
@@ -38,8 +44,8 @@ public class ClientService {
     @Transactional
     public Client create(ClientRequest request) {
         Client client = new Client();
-        client.setFirstName(request.getFirstName());
-        client.setLastName(request.getLastName());
+        client.setFirstName(capitalize(request.getFirstName()));
+        client.setLastName(capitalize(request.getLastName()));
         client.setPhoneNumber(request.getPhoneNumber());
         client.setEmail(request.getEmail());
         client.setGender(request.getGender());
@@ -51,8 +57,8 @@ public class ClientService {
     @Transactional
     public Client update(UUID id, ClientRequest request) {
         Client client = getById(id);
-        client.setFirstName(request.getFirstName());
-        client.setLastName(request.getLastName());
+        client.setFirstName(capitalize(request.getFirstName()));
+        client.setLastName(capitalize(request.getLastName()));
         client.setPhoneNumber(request.getPhoneNumber());
         client.setEmail(request.getEmail());
         client.setGender(request.getGender());

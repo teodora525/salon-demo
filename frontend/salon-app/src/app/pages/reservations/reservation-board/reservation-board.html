@@ -84,15 +84,28 @@
 
           <!-- NEW CLIENT -->
           <div class="new-client" *ngIf="clientMode==='NEW'">
-            <input class="select" [(ngModel)]="newClient.firstName" placeholder="Ime" />
-            <input class="select" [(ngModel)]="newClient.lastName" placeholder="Prezime" />
+            <div>
+              <input class="select" [class.invalid]="newClientErrors['firstName']" [(ngModel)]="newClient.firstName" placeholder="Ime" />
+              <div class="field-error" *ngIf="newClientErrors['firstName']">{{ newClientErrors['firstName'] }}</div>
+            </div>
+            <div>
+              <input class="select" [class.invalid]="newClientErrors['lastName']" [(ngModel)]="newClient.lastName" placeholder="Prezime" />
+              <div class="field-error" *ngIf="newClientErrors['lastName']">{{ newClientErrors['lastName'] }}</div>
+            </div>
 
-            <select class="select" [(ngModel)]="newClient.gender">
-              <option [ngValue]="undefined">Pol...</option>
-              <option *ngFor="let g of genders" [ngValue]="g">{{ g }}</option>
-            </select>
+            <div>
+              <select class="select" [class.invalid]="newClientErrors['gender']" [(ngModel)]="newClient.gender">
+                <option [ngValue]="undefined">Pol...</option>
+                <option *ngFor="let g of genders" [ngValue]="g">{{ genderLabel(g) }}</option>
+              </select>
+              <div class="field-error" *ngIf="newClientErrors['gender']">{{ newClientErrors['gender'] }}</div>
+            </div>
 
-            <input class="select" [(ngModel)]="newClient.phoneNumber" placeholder="Telefon" />
+            <div>
+              <input class="select" [class.invalid]="newClientErrors['phoneNumber']" [(ngModel)]="newClient.phoneNumber"
+                     placeholder="Telefon" (input)="onNewClientPhoneInput($event)" />
+              <div class="field-error" *ngIf="newClientErrors['phoneNumber']">{{ newClientErrors['phoneNumber'] }}</div>
+            </div>
           </div>
         </div>
 
@@ -152,6 +165,10 @@
           <label>Napomena</label>
           <input class="select" [(ngModel)]="note" placeholder="npr. farbanje, šišanje + fen..." />
         </div>
+      </div>
+
+      <div class="field-error" *ngIf="formError" style="padding: 0 14px 8px; font-size: 13px;">
+        {{ formError }}
       </div>
 
       <div class="modal-actions">
