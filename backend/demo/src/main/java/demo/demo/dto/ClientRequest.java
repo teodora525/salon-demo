@@ -19,7 +19,7 @@ public class ClientRequest {
     private String lastName;
 
     @NotBlank(message = "Phone number is required")
-    @Pattern(regexp = "^\\+?[1-9]\\d{1,14}$", message = "Phone number must be in E.164 format")
+    @Pattern(regexp = "^\\+?[0-9]{6,15}$", message = "Phone number must contain only digits (optionally starting with +)")
     private String phoneNumber;
 
     private String email;

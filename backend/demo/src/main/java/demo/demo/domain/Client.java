@@ -34,7 +34,7 @@ public class Client {
     @Column(nullable = false, length = 50)
     private String lastName;
 
-    @Pattern(regexp = "^\\+?[1-9]\\d{1,14}$", message = "Phone number must be in E.164 format")
+    @Pattern(regexp = "^\\+?[0-9]{6,15}$", message = "Phone number must contain only digits (optionally starting with +)")
     @Column(name = "phone_number", nullable = false, length = 20)
     private String phoneNumber;
 

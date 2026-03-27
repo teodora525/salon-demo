@@ -10,6 +10,6 @@ export interface Client {
 }
 
 export enum Gender {
-  MUSKI = 'MUSKI',
-  ZENSKI = 'ZENSKI',
+  MALE = 'MALE',
+  FEMALE = 'FEMALE',
 }

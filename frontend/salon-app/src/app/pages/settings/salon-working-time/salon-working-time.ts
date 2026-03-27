@@ -115,7 +115,7 @@ export class SalonWorkingTimeComponent implements OnInit {
           }
         });
 
-        this.employees = (res.emps as any[]).filter((e: any) => e.role !== 'ADMIN');
+        this.employees = res.emps as any[];
 
         this.order.forEach(d => this.assignments[d] = {});
         this.employees.forEach(emp => {
@@ -304,6 +304,7 @@ export class SalonWorkingTimeComponent implements OnInit {
           maxWorkersShift2: this.maxWorkersShift2
         });
         this.success = 'Sve je uspešno sačuvano.';
+        setTimeout(() => this.success = null, 10000);
         this.saving = false;
       },
       error: () => {

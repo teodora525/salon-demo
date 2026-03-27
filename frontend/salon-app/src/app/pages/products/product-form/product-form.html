@@ -12,21 +12,33 @@
       <div class="field">
         <label>Šifra *</label>
         <input type="text" formControlName="code" />
+        <small class="err" *ngIf="f['code'].touched && f['code'].invalid">
+          Šifra je obavezna (max 30).
+        </small>
       </div>
 
       <div class="field">
         <label>Cena *</label>
-        <input type="number" formControlName="price" min="0" />
+        <input type="number" formControlName="price" min="0" step="0.01" />
+        <small class="err" *ngIf="f['price'].touched && f['price'].invalid">
+          Cena mora biti 0 ili više.
+        </small>
       </div>
 
       <div class="field full">
         <label>Naziv *</label>
         <input type="text" formControlName="name" />
+        <small class="err" *ngIf="f['name'].touched && f['name'].invalid">
+          Naziv je obavezan (min 2).
+        </small>
       </div>
 
       <div class="field">
         <label>Količina *</label>
         <input type="number" formControlName="stockQuantity" min="0" />
+        <small class="err" *ngIf="f['stockQuantity'].touched && f['stockQuantity'].invalid">
+          Količina mora biti 0 ili više.
+        </small>
       </div>
     </div>
 

@@ -1,4 +1,5 @@
 import { Component } from '@angular/core';
+import { Router } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { ReportsApiService } from '../../services/reports.service';
 import {
@@ -11,6 +12,7 @@ import {
   KpiDto
 } from '../../models/reports.model';
 import { ReportPdfService } from '../../services/report-pdf.service';
+import { paymentMethodLabel } from '../../shared/label-maps';
 
 function isoToday(): string {
   const d = new Date();
@@ -67,7 +69,9 @@ export class ReportsComponent {
   passwordError: string | null = null;
   passwordVerifying = false;
 
-  constructor(private api: ReportsApiService, private pdf: ReportPdfService) {}
+  paymentMethodLabel = paymentMethodLabel;
+
+  constructor(private api: ReportsApiService, private pdf: ReportPdfService, private router: Router) {}
 
   ngOnInit() {
     // NE zovi load ovde, čekamo šifru
@@ -104,8 +108,10 @@ export class ReportsComponent {
     this.locked = true;
     this.passwordInput = '';
     this.passwordError = null;
-    // opciono: očisti podatke
-    // this.daily = []; this.byEmployee = []; ...
+  }
+
+  dismiss() {
+    this.router.navigate(['/']);
   }
 
   load() {

@@ -13,6 +13,8 @@ public interface EmployeeRepository extends JpaRepository<Employee, UUID> {
 
     List<Employee> findByActiveTrue();
 
+    List<Employee> findByActiveFalse();
+
     List<Employee> findByRoleAndActiveTrue(Role role);
 
     boolean existsByPhoneNumber(String phoneNumber);

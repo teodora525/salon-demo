@@ -26,7 +26,6 @@
   pointer-events: none;
   background:
     linear-gradient(180deg, rgba(255,255,255,.6), rgba(255,255,255,0) 52%),
-    radial-gradient(900px 320px at 10% 0%, var(--ring2), transparent 60%);
 }
 
 /* Header */

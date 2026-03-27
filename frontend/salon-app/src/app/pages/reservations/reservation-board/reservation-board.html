@@ -84,15 +84,28 @@
 
           <!-- NEW CLIENT -->
           <div class="new-client" *ngIf="clientMode==='NEW'">
-            <input class="select" [(ngModel)]="newClient.firstName" placeholder="Ime" />
-            <input class="select" [(ngModel)]="newClient.lastName" placeholder="Prezime" />
+            <div>
+              <input class="select" [class.invalid]="newClientErrors['firstName']" [(ngModel)]="newClient.firstName" placeholder="Ime" />
+              <div class="field-error" *ngIf="newClientErrors['firstName']">{{ newClientErrors['firstName'] }}</div>
+            </div>
+            <div>
+              <input class="select" [class.invalid]="newClientErrors['lastName']" [(ngModel)]="newClient.lastName" placeholder="Prezime" />
+              <div class="field-error" *ngIf="newClientErrors['lastName']">{{ newClientErrors['lastName'] }}</div>
+            </div>
 
-            <select class="select" [(ngModel)]="newClient.gender">
-              <option [ngValue]="undefined">Pol...</option>
-              <option *ngFor="let g of genders" [ngValue]="g">{{ g }}</option>
-            </select>
+            <div>
+              <select class="select" [class.invalid]="newClientErrors['gender']" [(ngModel)]="newClient.gender">
+                <option [ngValue]="undefined">Pol...</option>
+                <option *ngFor="let g of genders" [ngValue]="g">{{ genderLabel(g) }}</option>
+              </select>
+              <div class="field-error" *ngIf="newClientErrors['gender']">{{ newClientErrors['gender'] }}</div>
+            </div>
 
-            <input class="select" [(ngModel)]="newClient.phoneNumber" placeholder="Telefon" />
+            <div>
+              <input class="select" [class.invalid]="newClientErrors['phoneNumber']" [(ngModel)]="newClient.phoneNumber"
+                     placeholder="Telefon" (input)="onNewClientPhoneInput($event)" />
+              <div class="field-error" *ngIf="newClientErrors['phoneNumber']">{{ newClientErrors['phoneNumber'] }}</div>
+            </div>
           </div>
         </div>
 
@@ -152,6 +165,10 @@
           <label>Napomena</label>
           <input class="select" [(ngModel)]="note" placeholder="npr. farbanje, šišanje + fen..." />
         </div>
+      </div>
+
+      <div class="field-error" *ngIf="formError" style="padding: 0 14px 8px; font-size: 13px;">
+        {{ formError }}
       </div>
 
       <div class="modal-actions">
@@ -271,18 +288,18 @@
 
       <!-- Employee names header -->
       <div class="grid header"
-           [style.grid-template-columns]="'90px repeat(' + employees.length + ', minmax(180px, 1fr))'">
+           [style.grid-template-columns]="'110px repeat(' + employees.length + ', minmax(220px, 1fr))'">
         <div class="cell head">Vreme</div>
         <div class="cell head"
              *ngFor="let e of employees"
-             [class.off]="isEmployeeDisabledInShift(e, section.shift)">
+             [class.off]="isEmployeeDisabledInShift(e, section.shift) || isPastDate">
           {{ e.firstName }} {{ e.lastName }}
         </div>
       </div>
 
       <!-- Grid body for this shift -->
       <div class="grid body"
-           [style.grid-template-columns]="'90px repeat(' + employees.length + ', minmax(180px, 1fr))'"
+           [style.grid-template-columns]="'110px repeat(' + employees.length + ', minmax(220px, 1fr))'"
            [style.grid-template-rows]="'repeat(' + section.slots.length + ', 22px)'">
 
         <!-- NOW LINE -->
@@ -303,12 +320,12 @@
           <div class="slot"
                *ngFor="let t of section.slots; let r = index"
                [class.major]="r % 4 === 3"
-               [class.off]="isEmployeeDisabledInShift(e, section.shift)"
+               [class.off]="isEmployeeDisabledInShift(e, section.shift) || isPastDate"
                [style.grid-column]="(c + 2)"
                [style.grid-row]="(r + 1)"
-               (click)="openCreate(e, t)"
-               (dragover)="allowDrop($event)"
-               (drop)="onDropToSlot(e, t, $event)">
+               (click)="isEmployeeDisabledInShift(e, section.shift) || isPastDate ? null : openCreate(e, t)"
+               (dragover)="isEmployeeDisabledInShift(e, section.shift) || isPastDate ? null : allowDrop($event)"
+               (drop)="isEmployeeDisabledInShift(e, section.shift) || isPastDate ? null : onDropToSlot(e, t, $event)">
           </div>
         </ng-container>
 
@@ -320,15 +337,27 @@
                [class.paid]="b.reservation.status === 'COMPLETED'"
                [class.completed]="b.reservation.status === 'PENDING_PAYMENT'"
                [class.dragging]="draggingId === b.reservation.id"
+               [class.len-15]="b.rowSpan === 1"
+               [class.len-30]="b.rowSpan === 2"
+               [class.len-45]="b.rowSpan === 3"
+               [class.len-60]="b.rowSpan >= 4"
                draggable="true"
                (dragstart)="onDragStart(b, $event)"
                (dragend)="onDragEnd()"
                (click)="$event.stopPropagation(); openEdit(b)">
 
-            <div class="b-title">{{ b.labelTop }}</div>
-            <div class="b-sub">{{ b.labelBottom }}</div>
-            <div class="b-time">
-              {{ b.reservation.startTime.substring(11,16) }}–{{ b.reservation.endTime.substring(11,16) }}
+            <div class="block-content">
+              <div class="block-left">
+                <span class="b-title full-title">{{ b.labelTop }}</span>
+                <span class="b-title short-title">{{ b.labelTop.split(' ')[0] }}</span>
+                <span class="b-sub">{{ b.labelBottom }}</span>
+                <div class="b-time">
+                  {{ b.reservation.startTime.substring(11,16) }}–{{ b.reservation.endTime.substring(11,16) }}
+                </div>
+              </div>
+              <div class="block-right napomena-box" *ngIf="b.reservation.note" [title]="b.reservation.note">
+                {{ b.reservation.note }}
+              </div>
             </div>
 
             <div class="resize-handle"

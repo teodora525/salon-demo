@@ -18,6 +18,12 @@ public class EmployeeService {
 
     private final EmployeeRepository employeeRepository;
 
+    private String capitalize(String name) {
+        if (name == null || name.isBlank()) return name;
+        String trimmed = name.trim();
+        return trimmed.substring(0, 1).toUpperCase() + trimmed.substring(1).toLowerCase();
+    }
+
     @Transactional(readOnly = true)
     public List<Employee> getAllActive() {
         return employeeRepository.findByActiveTrue();
@@ -37,8 +43,8 @@ public class EmployeeService {
     @Transactional
     public Employee create(EmployeeRequest request) {
         Employee employee = new Employee();
-        employee.setFirstName(request.getFirstName());
-        employee.setLastName(request.getLastName());
+        employee.setFirstName(capitalize(request.getFirstName()));
+        employee.setLastName(capitalize(request.getLastName()));
         employee.setPhoneNumber(request.getPhoneNumber());
         employee.setRole(request.getRole());
         employee.setDateOfBirth(request.getDateOfBirth());
@@ -50,8 +56,8 @@ public class EmployeeService {
     @Transactional
     public Employee update(UUID id, EmployeeRequest request) {
         Employee employee = getById(id);
-        employee.setFirstName(request.getFirstName());
-        employee.setLastName(request.getLastName());
+        employee.setFirstName(capitalize(request.getFirstName()));
+        employee.setLastName(capitalize(request.getLastName()));
         employee.setPhoneNumber(request.getPhoneNumber());
         employee.setRole(request.getRole());
         employee.setDateOfBirth(request.getDateOfBirth());
@@ -60,10 +66,22 @@ public class EmployeeService {
         return employeeRepository.save(employee);
     }
 
+    @Transactional(readOnly = true)
+    public List<Employee> getAllDeactivated() {
+        return employeeRepository.findByActiveFalse();
+    }
+
     @Transactional
     public void deactivate(UUID id) {
         Employee employee = getById(id);
         employee.setActive(false);
+        employeeRepository.save(employee);
+    }
+
+    @Transactional
+    public void reactivate(UUID id) {
+        Employee employee = getById(id);
+        employee.setActive(true);
         employeeRepository.save(employee);
     }
 }

@@ -1,11 +1,14 @@
 <div class="panel">
   <div class="top-row">
     <h3 class="title">Radno vreme salona (nedeljni šablon)</h3>
-    <div class="max-workers-box">
-      <label>Max radnika S1:</label>
-      <input type="number" [(ngModel)]="maxWorkersShift1" min="1" max="20" class="num-input">
-      <label style="margin-left:10px">Max radnika S2:</label>
-      <input type="number" [(ngModel)]="maxWorkersShift2" min="1" max="20" class="num-input">
+    <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px;">
+      <div class="max-workers-box">
+        <label>Max radnika S1:</label>
+        <input type="number" [(ngModel)]="maxWorkersShift1" min="1" max="20" class="num-input">
+        <label style="margin-left:14px">Max radnika S2:</label>
+        <input type="number" [(ngModel)]="maxWorkersShift2" min="1" max="20" class="num-input">
+      </div>
+      <small style="color: #64748b; font-size: 11px;">Ovo služi samo kao vizuelno upozorenje u rasporedu radnika po smenama.</small>
     </div>
   </div>
 

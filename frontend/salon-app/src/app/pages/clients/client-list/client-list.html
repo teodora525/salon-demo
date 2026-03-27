@@ -30,7 +30,7 @@
           <option value="ALL">Svi</option>
           <!-- genders dolazi iz TS: this.genders = this.service.getGender(); -->
           <option *ngFor="let g of genders" [value]="g">
-            {{ g }}
+            {{ genderLabel(g) }}
           </option>
         </select>
 
@@ -72,7 +72,7 @@
           <td>{{ c.lastName }}</td>
 
           <td>
-            <span class="badge">{{ c.gender }}</span>
+            <span class="badge">{{ genderLabel(c.gender) }}</span>
           </td>
 
           <td>{{ c.phoneNumber }}</td>

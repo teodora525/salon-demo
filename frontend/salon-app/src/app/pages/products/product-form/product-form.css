@@ -282,6 +282,20 @@ input:focus{
   border-radius: 50% !important;
 }
 
+/* error */
+.err{
+  color: var(--danger);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* validation red outline */
+input.ng-invalid.ng-touched,
+select.ng-invalid.ng-touched{
+  border-color: var(--danger) !important;
+  box-shadow: 0 0 0 3px rgba(239,68,68,.12) !important;
+}
+
 /* responsive */
 @media (max-width: 760px){
   .grid{ grid-template-columns: 1fr; }

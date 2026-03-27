@@ -1,26 +1,26 @@
 
 <!-- LOCK MODAL -->
-<div class="modal-backdrop" *ngIf="locked">
-  <div class="modal">
-    <h3>Izveštaji su zaključani</h3>
-    <p>Unesi šifru vlasnika da bi video izveštaje.</p>
+<div class="modal-backdrop" *ngIf="locked" (click)="dismiss()"></div>
+<div class="modal" *ngIf="locked">
+  <h3>Admin šifra</h3>
+  <p>Unesi admin šifru za potvrdu.</p>
 
-    <input
-      class="input"
-      type="password"
-      placeholder="Šifra"
-      [(ngModel)]="passwordInput"
-      (keydown.enter)="unlock()"
-      autofocus
-    />
+  <input
+    class="input"
+    type="password"
+    placeholder="Šifra"
+    [(ngModel)]="passwordInput"
+    (keydown.enter)="unlock()"
+    autofocus
+  />
 
-    <div class="err" *ngIf="passwordError">{{ passwordError }}</div>
+  <div class="err" *ngIf="passwordError">{{ passwordError }}</div>
 
-    <div class="row">
-      <button class="btn primary" (click)="unlock()" [disabled]="passwordVerifying">
-        {{ passwordVerifying ? 'Proveravanje...' : 'Otključaj' }}
-      </button>
-    </div>
+  <div class="row">
+    <button class="btn btn-primary" (click)="unlock()" [disabled]="passwordVerifying">
+      {{ passwordVerifying ? 'Proveravanje...' : 'Potvrdi' }}
+    </button>
+    <button class="btn" (click)="dismiss()">Otkaži</button>
   </div>
 </div>
 
@@ -96,7 +96,7 @@
     <div class="card">
       <div class="card-head">
         <h3>Promet po danu</h3>
-        <div class="hint">COMPLETED rezervacije</div>
+        <div class="hint">Završene rezervacije</div>
       </div>
 
       <div class="chart-wrap" *ngIf="daily.length">
@@ -249,7 +249,7 @@
         </thead>
         <tbody>
         <tr *ngFor="let x of payments">
-          <td>{{ x.method }}</td>
+          <td>{{ paymentMethodLabel(x.method) }}</td>
           <td class="r">{{ x.count }}</td>
           <td class="r">{{ money(x.total) }}</td>
         </tr>

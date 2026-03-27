@@ -11,6 +11,7 @@ import { SalonHoursDto } from '../../../models/salon-hours.model';
 import { Employee } from '../../../models/employee.model';
 import { SalonService } from '../../../models/service.model';
 import { Client, Gender } from '../../../models/client.model';
+import { genderLabel } from '../../../shared/label-maps';
 
 import { ProductService } from '../../../services/product.service';
 import { CheckoutService, CheckoutRequest } from '../../../services/checkout.service';
@@ -96,6 +97,11 @@ export class ReservationBoard implements OnInit, OnDestroy {
   };
 
   genders = Object.values(Gender);
+  genderLabel = genderLabel;
+
+  /* ===== INLINE VALIDATION ===== */
+  formError = '';
+  newClientErrors: Record<string, string> = {};
 
   /* ✅ SEARCH: CLIENT */
   clientQuery = '';
@@ -308,6 +314,8 @@ export class ReservationBoard implements OnInit, OnDestroy {
     this.note = '';
     this.clientMode = 'EXISTING';
     this.newClient = { firstName: '', lastName: '', phoneNumber: '', gender: undefined };
+    this.formError = '';
+    this.newClientErrors = {};
 
     // ✅ reset search state
     this.clientQuery = '';
@@ -337,6 +345,8 @@ export class ReservationBoard implements OnInit, OnDestroy {
     this.clientMode = 'EXISTING';
     this.currentReservation = b.reservation;
     this.editStatus = b.reservation.status ?? 'SCHEDULED';
+    this.formError = '';
+    this.newClientErrors = {};
 
     // ✅ sync search labels
     this.clientQuery = this.selectedClientLabel();
@@ -359,6 +369,8 @@ export class ReservationBoard implements OnInit, OnDestroy {
     this.durationMin = 15;
     this.note = '';
     this.currentReservation = undefined;
+    this.formError = '';
+    this.newClientErrors = {};
 
     // ✅ reset search state
     this.clientQuery = '';
@@ -523,9 +535,30 @@ export class ReservationBoard implements OnInit, OnDestroy {
 
   /* ========================= SAVE ========================= */
 
+  onNewClientPhoneInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    input.value = input.value.replace(/[^0-9+]/g, '');
+    this.newClient.phoneNumber = input.value;
+  }
+
+  private capitalizeWord(value: string): string {
+    if (!value) return value;
+    return value.charAt(0).toUpperCase() + value.slice(1).toLowerCase();
+  }
+
   save() {
-    if (!this.employeeId || !this.serviceId || !this.startIso) {
-      alert('Nedostaju podaci.');
+    this.formError = '';
+    this.newClientErrors = {};
+
+    if (!this.serviceId) {
+      this.formError = 'Izaberi uslugu.';
+      this.cdr.markForCheck();
+      return;
+    }
+
+    if (!this.employeeId || !this.startIso) {
+      this.formError = 'Nedostaju podaci (zaposleni ili vreme).';
+      this.cdr.markForCheck();
       return;
     }
 
@@ -542,10 +575,12 @@ export class ReservationBoard implements OnInit, OnDestroy {
 
         this.reservationApi.update(this.editId, updateReq).subscribe({
           next: () => this.reloadDay(),
-          error: (err) => alert(err?.error?.message ?? 'Greška pri čuvanju termina')
+          error: (err) => {
+            this.formError = err?.error?.message ?? 'Greška pri čuvanju termina';
+            this.cdr.markForCheck();
+          }
         });
       } else {
-        // New appointment
         const bookingReq: BookingRequest = {
           clientId: finalClientId,
           employeeId: this.employeeId!,
@@ -556,31 +591,53 @@ export class ReservationBoard implements OnInit, OnDestroy {
 
         this.reservationApi.create(bookingReq).subscribe({
           next: () => this.reloadDay(),
-          error: (err) => alert(err?.error?.message ?? 'Greška pri čuvanju termina')
+          error: (err) => {
+            this.formError = err?.error?.message ?? 'Greška pri čuvanju termina';
+            this.cdr.markForCheck();
+          }
         });
       }
     };
 
     if (this.clientMode === 'EXISTING') {
-      if (!this.clientId) return alert('Izaberi klijenta.');
+      if (!this.clientId) {
+        this.formError = 'Izaberi klijenta.';
+        this.cdr.markForCheck();
+        return;
+      }
       doSave(this.clientId);
       return;
     }
 
-    // NEW client
-    const name = (this.newClient.firstName || '').trim();
-    const lastName = (this.newClient.lastName || '').trim();
+    // NEW client — validate fields
+    const firstName = this.capitalizeWord((this.newClient.firstName || '').trim());
+    const lastName = this.capitalizeWord((this.newClient.lastName || '').trim());
     const phone = (this.newClient.phoneNumber || '').trim();
     const gender = this.newClient.gender;
 
-    if (!name || !lastName || !phone || !gender) {
-      return alert('Popuni ime, prezime, telefon i pol za novog klijenta.');
+    let hasError = false;
+    if (!firstName || firstName.length < 2) { this.newClientErrors['firstName'] = 'Ime je obavezno (min 2).'; hasError = true; }
+    if (!lastName || lastName.length < 2) { this.newClientErrors['lastName'] = 'Prezime je obavezno (min 2).'; hasError = true; }
+    if (!phone) { this.newClientErrors['phoneNumber'] = 'Telefon je obavezan.'; hasError = true; }
+    else if (!/^\+?[0-9]{6,15}$/.test(phone)) { this.newClientErrors['phoneNumber'] = 'Format: +381xx..., 06x..., 011...'; hasError = true; }
+    if (!gender) { this.newClientErrors['gender'] = 'Izaberi pol.'; hasError = true; }
+
+    if (hasError) {
+      this.cdr.markForCheck();
+      return;
     }
 
-    this.clientService.create({ firstName: name, lastName, phoneNumber: phone, gender }).subscribe({
+    this.newClient.firstName = firstName;
+    this.newClient.lastName = lastName;
+
+    this.clientService.create({ firstName, lastName, phoneNumber: phone, gender: gender! }).subscribe({
       next: (created: any) => {
         const id = created?.id;
-        if (!id) return alert('Klijent kreiran, ali nema id.');
+        if (!id) {
+          this.formError = 'Klijent kreiran, ali nema id.';
+          this.cdr.markForCheck();
+          return;
+        }
         this.clientMode = 'EXISTING';
         this.clientId = id;
 
@@ -589,7 +646,10 @@ export class ReservationBoard implements OnInit, OnDestroy {
 
         doSave(id);
       },
-      error: (err) => alert(err?.error?.message ?? 'Greška pri kreiranju klijenta')
+      error: (err) => {
+        this.formError = err?.error?.message ?? 'Greška pri kreiranju klijenta';
+        this.cdr.markForCheck();
+      }
     });
   }
 
@@ -919,6 +979,10 @@ export class ReservationBoard implements OnInit, OnDestroy {
     const hh = String(d.getHours()).padStart(2, '0');
     const mm = String(d.getMinutes()).padStart(2, '0');
     return `${yyyy}-${MM}-${dd}T${hh}:${mm}:00`;
+  }
+
+  get isPastDate(): boolean {
+    return this.date < this.today();
   }
 
   private today(): string {

@@ -36,8 +36,8 @@ export class ClientsService {
 
   getGender(): Gender[] {
     return [
-      Gender.MUSKI,
-      Gender.ZENSKI,
+      Gender.MALE,
+      Gender.FEMALE,
     ];
   }
 
