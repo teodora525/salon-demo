@@ -288,7 +288,7 @@
 
       <!-- Employee names header -->
       <div class="grid header"
-           [style.grid-template-columns]="'90px repeat(' + employees.length + ', minmax(180px, 1fr))'">
+           [style.grid-template-columns]="'110px repeat(' + employees.length + ', minmax(220px, 1fr))'">
         <div class="cell head">Vreme</div>
         <div class="cell head"
              *ngFor="let e of employees"
@@ -299,7 +299,7 @@
 
       <!-- Grid body for this shift -->
       <div class="grid body"
-           [style.grid-template-columns]="'90px repeat(' + employees.length + ', minmax(180px, 1fr))'"
+           [style.grid-template-columns]="'110px repeat(' + employees.length + ', minmax(220px, 1fr))'"
            [style.grid-template-rows]="'repeat(' + section.slots.length + ', 22px)'">
 
         <!-- NOW LINE -->
@@ -348,9 +348,9 @@
 
             <div class="block-content">
               <div class="block-left">
-                <span class="b-title" *ngIf="b.rowSpan !== 2">{{ b.labelTop }}</span>
-                <span class="b-title" *ngIf="b.rowSpan === 2">{{ b.labelTop.split(' ')[0] }}</span>
-                <span class="b-sub" *ngIf="b.rowSpan >= 4">{{ b.labelBottom }}</span>
+                <span class="b-title full-title">{{ b.labelTop }}</span>
+                <span class="b-title short-title">{{ b.labelTop.split(' ')[0] }}</span>
+                <span class="b-sub">{{ b.labelBottom }}</span>
                 <div class="b-time">
                   {{ b.reservation.startTime.substring(11,16) }}–{{ b.reservation.endTime.substring(11,16) }}
                 </div>
