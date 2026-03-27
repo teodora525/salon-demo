@@ -115,7 +115,7 @@ export class SalonWorkingTimeComponent implements OnInit {
           }
         });
 
-        this.employees = (res.emps as any[]).filter((e: any) => e.role !== 'ADMINISTRATOR');
+        this.employees = res.emps as any[];
 
         this.order.forEach(d => this.assignments[d] = {});
         this.employees.forEach(emp => {
