@@ -337,15 +337,27 @@
                [class.paid]="b.reservation.status === 'COMPLETED'"
                [class.completed]="b.reservation.status === 'PENDING_PAYMENT'"
                [class.dragging]="draggingId === b.reservation.id"
+               [class.len-15]="b.rowSpan === 1"
+               [class.len-30]="b.rowSpan === 2"
+               [class.len-45]="b.rowSpan === 3"
+               [class.len-60]="b.rowSpan >= 4"
                draggable="true"
                (dragstart)="onDragStart(b, $event)"
                (dragend)="onDragEnd()"
                (click)="$event.stopPropagation(); openEdit(b)">
 
-            <div class="b-title">{{ b.labelTop }}</div>
-            <div class="b-sub">{{ b.labelBottom }}</div>
-            <div class="b-time">
-              {{ b.reservation.startTime.substring(11,16) }}–{{ b.reservation.endTime.substring(11,16) }}
+            <div class="block-content">
+              <div class="block-left">
+                <span class="b-title" *ngIf="b.rowSpan !== 2">{{ b.labelTop }}</span>
+                <span class="b-title" *ngIf="b.rowSpan === 2">{{ b.labelTop.split(' ')[0] }}</span>
+                <span class="b-sub" *ngIf="b.rowSpan >= 4">{{ b.labelBottom }}</span>
+                <div class="b-time">
+                  {{ b.reservation.startTime.substring(11,16) }}–{{ b.reservation.endTime.substring(11,16) }}
+                </div>
+              </div>
+              <div class="block-right napomena-box" *ngIf="b.reservation.note" [title]="b.reservation.note">
+                {{ b.reservation.note }}
+              </div>
             </div>
 
             <div class="resize-handle"
