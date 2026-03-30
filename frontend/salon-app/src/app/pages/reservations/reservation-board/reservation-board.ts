@@ -8,7 +8,7 @@ import { AdminShiftService } from '../../../services/admin-shift.service';
 
 import { ReservationDto } from '../../../models/reservation.model';
 import { SalonHoursDto } from '../../../models/salon-hours.model';
-import { Employee } from '../../../models/employee.model';
+import { Employee, EmployeeRole } from '../../../models/employee.model';
 import { SalonService } from '../../../models/service.model';
 import { Client, Gender } from '../../../models/client.model';
 import { genderLabel } from '../../../shared/label-maps';
@@ -272,7 +272,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
       res: this.reservationApi.getDay(this.date)
     }).subscribe(({ emps, svcs, cls, res }) => {
       const workingSet = new Set(workingEmpIds);
-      this.employees = (emps ?? []).filter(e => workingSet.has(String(e.id)));
+      this.employees = (emps ?? []).filter(e => workingSet.has(String(e.id)) && e.role !== EmployeeRole.ADMINISTRATOR);
 
       // Apply ranges to the numeric map that the grid uses
       this.employeeRangeMap.clear();

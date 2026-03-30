@@ -3,8 +3,8 @@
   background: rgba(255,255,255,0.85); box-shadow: 0 12px 30px rgba(0,0,0,0.1);
   border-radius: 12px; padding: 20px;
 }
-.top-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-.title { margin: 0; font-size: 20px; color: #1e293b; }
+.topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.topbar h2 { margin: 0; font-size: 20px; }
 .max-workers-box { background: #e0e7ff; padding: 14px 20px; border-radius: 10px; font-weight: 700; font-size: 16px; color: #1e3a8a; border: 1px solid #c7d2fe; display: flex; align-items: center; gap: 8px; }
 .num-input { width: 60px; text-align: center; border: 2px solid #a5b4fc; border-radius: 6px; padding: 6px; font-size: 16px; font-weight: bold; color: #1e3a8a; background: #fff; }
 .num-input:focus { outline: none; border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2); }

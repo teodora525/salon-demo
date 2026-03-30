@@ -3,7 +3,6 @@
     <div>
       <h2>Rezervacije</h2>
       <p class="sub" *ngIf="hours?.override">Specijalno radno vreme: {{ hours?.note || 'override' }}</p>
-      <p class="sub" *ngIf="hours && !hours.open">Salon je zatvoren za izabrani datum.</p>
     </div>
 
     <div class="actions date-nav">
@@ -21,6 +20,9 @@
   </div>
 
   <p *ngIf="loading">Učitavanje...</p>
+
+  <p class="day-notice" *ngIf="!loading && hours && !hours.open">Salon ne radi na izabrani dan.</p>
+  <p class="day-notice" *ngIf="!loading && hours?.open && employees.length === 0">Nema zaposlenih frizera za izabrani dan.</p>
 
   <!-- MODAL: CREATE/EDIT -->
   <div class="modal-backdrop" *ngIf="formOpen" (click)="closeForm()">
@@ -277,7 +279,7 @@
   </div>
 
   <!-- BOARD -->
-  <div class="board-container" *ngIf="!loading && hours?.open">
+  <div class="board-container" *ngIf="!loading && hours?.open && employees.length > 0">
     <div class="shift-card" *ngFor="let section of shiftSections">
 
       <!-- Shift section label -->

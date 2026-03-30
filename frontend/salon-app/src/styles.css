@@ -78,11 +78,28 @@ a:hover{ text-decoration: underline; }
   padding: 0 18px;
 }
 
-/* ===== Header ===== */
-.header{
+/* ===== Header / Topbar ===== */
+.header,
+.topbar{
   display:flex;
   align-items:flex-end;
   justify-content:space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.topbar h2,
+.header h2{
+  margin: 0 0 6px;
+  font-size: 28px;
+  font-weight: 900;
+  letter-spacing: -.3px;
+  line-height: 1.15;
+
+  background: linear-gradient(135deg, var(--brand), var(--accent));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 .title{

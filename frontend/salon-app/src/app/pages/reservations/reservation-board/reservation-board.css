@@ -41,6 +41,19 @@ h2{
   font-size: 13px;
 }
 
+.day-notice{
+  margin: 32px auto;
+  max-width: 500px;
+  text-align: center;
+  padding: 20px 28px;
+  border-radius: 14px;
+  background: rgba(255,255,255,.04);
+  border: 1px solid rgba(255,255,255,.08);
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+}
+
 .actions{
   display:flex;
   align-items:center;
