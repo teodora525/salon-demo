@@ -7,6 +7,7 @@ import { genderLabel } from '../../../shared/label-maps';
 @Component({
   selector: 'app-client-list',
   templateUrl: './client-list.html',
+  styleUrls: ['./client-list.css'],
   standalone: false,
 })
 export class ClientListComponent implements OnInit {

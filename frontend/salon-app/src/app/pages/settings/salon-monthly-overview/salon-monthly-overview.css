@@ -1,7 +1,14 @@
 /* ── Host / layout ─────────────────────────────────────────────────────── */
 :host {
   display: block;
-  padding: clamp(12px, 2vw, 24px);
+  min-height: calc(100vh - 64px);
+  padding: 28px 16px;
+
+  background:
+    radial-gradient(1200px 700px at 15% -10%, rgba(139,92,246,.22), transparent 55%),
+    radial-gradient(900px 600px at 90% 10%, rgba(236,72,153,.16), transparent 55%),
+    radial-gradient(900px 650px at 45% 110%, rgba(16,185,129,.12), transparent 55%),
+    linear-gradient(180deg, var(--bg), var(--bg2));
 }
 
 .overview-wrap {

@@ -1,4 +1,5 @@
-import {Component, OnInit} from '@angular/core';
+import {Component, OnInit, OnDestroy} from '@angular/core';
+import {Subscription} from 'rxjs';
 import {AbstractControl, FormBuilder, FormGroup, ValidatorFn, Validators} from '@angular/forms';
 import {ActivatedRoute, Router} from '@angular/router';
 import {Gender} from '../../../models/client.model';
@@ -21,9 +22,11 @@ function capitalize(value: string): string {
 @Component({
   selector: 'app-client-form',
   templateUrl: './client-form.html',
+  styleUrls: ['./client-form.css'],
   standalone: false
 })
-export class ClientFormComponent implements OnInit {
+export class ClientFormComponent implements OnInit, OnDestroy {
+  private dobSub?: Subscription;
 
   id?: string;
   clientFullName = '';
@@ -32,7 +35,14 @@ export class ClientFormComponent implements OnInit {
   genderLabel = genderLabel;
 
   // Date of birth dropdowns
-  dobDays: number[] = Array.from({length: 31}, (_, i) => i + 1);
+  get dobDays(): number[] {
+    const month: number | null = this.form?.get('dobMonth')?.value ?? null;
+    const year: number | null = this.form?.get('dobYear')?.value ?? null;
+    if (!month) return Array.from({length: 31}, (_, i) => i + 1);
+    // day 0 of next month = last day of this month; use leap year 2000 when year not set
+    const maxDay = new Date(year ?? 2000, month, 0).getDate();
+    return Array.from({length: maxDay}, (_, i) => i + 1);
+  }
   dobMonths = [
     {value: 1, label: 'Januar'}, {value: 2, label: 'Februar'}, {value: 3, label: 'Mart'},
     {value: 4, label: 'April'}, {value: 5, label: 'Maj'}, {value: 6, label: 'Jun'},
@@ -65,6 +75,15 @@ export class ClientFormComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    const clampDay = () => {
+      const day: number | null = this.form.get('dobDay')?.value ?? null;
+      if (day != null && day > this.dobDays.length) {
+        this.form.get('dobDay')!.setValue(null);
+      }
+    };
+    this.dobSub = this.form.get('dobMonth')!.valueChanges.subscribe(clampDay);
+    this.dobSub.add(this.form.get('dobYear')!.valueChanges.subscribe(clampDay));
+
     const idParam = this.route.snapshot.paramMap.get('id');
     if (idParam) {
       this.id = idParam;
@@ -86,6 +105,10 @@ export class ClientFormComponent implements OnInit {
         }
       });
     }
+  }
+
+  ngOnDestroy(): void {
+    this.dobSub?.unsubscribe();
   }
 
   onPhoneInput(event: Event): void {

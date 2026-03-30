@@ -73,13 +73,18 @@ a:hover{ text-decoration: underline; }
 
 /* ===== Layout container ===== */
 .container{
-  max-width: 1120px;
-  margin: 34px auto;
   padding: 0 18px;
 }
 
 /* ===== Header / Topbar ===== */
-.header,
+.topbar{
+  display:flex;
+  align-items:flex-end;
+  justify-content:space-between;
+  gap: 16px;
+  
+}
+
 .topbar{
   display:flex;
   align-items:flex-end;
@@ -341,6 +346,8 @@ input.input[type="number"]::-webkit-inner-spin-button{ -webkit-appearance: none;
   display:grid;
   grid-template-columns: 1fr 1fr;
 }
+
+.field-full{ grid-column: 1 / -1; }
 
 .field label{
   display:block;
