@@ -1,37 +1,25 @@
-name: Deploy to server
+name: Deploy to DigitalOcean
 
 on:
   push:
-    branches: ["main"]
+    branches:
+      - main
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Setup SSH
-        run: |
-          mkdir -p ~/.ssh
-          chmod 700 ~/.ssh
-          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id_ed25519
-          chmod 600 ~/.ssh/id_ed25519
-          ssh-keyscan -H "${{ secrets.DEPLOY_HOST }}" >> ~/.ssh/known_hosts
-
-      - name: Deploy over SSH
-        env:
-          HOST: ${{ secrets.DEPLOY_HOST }}
-          USER: ${{ secrets.DEPLOY_USER }}
-          PATH_ON_SERVER: ${{ secrets.DEPLOY_PATH }}
-        run: |
-          ssh "$USER@$HOST" "bash -lc '
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.DROPLET_HOST }}
+          username: ${{ secrets.DROPLET_USER }}
+          key: ${{ secrets.DROPLET_SSH_KEY }}
+          script: |
             set -e
-            cd \"$PATH_ON_SERVER\"
-            git fetch --all
-            git reset --hard origin/main
-
-            cd frontend/salon-app
-            npm ci
-            npx ng build --configuration production
-            cd ../..
-
-            docker compose up -d --build
-          '"
+            cd /root/salon-demo
+            git pull origin main
+            docker run --rm -v "$(pwd)/frontend/salon-app:/app" -w /app node:20-alpine sh -c "npm install && npm run build"
+            docker compose build backend
+            docker compose up -d
+            docker compose restart nginx
