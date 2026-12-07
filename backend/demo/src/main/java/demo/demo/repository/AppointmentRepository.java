@@ -19,6 +19,14 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
 
     List<Appointment> findByClientIdOrderByStartTimeDesc(UUID clientId);
 
+    @Query("SELECT a FROM Appointment a " +
+           "JOIN FETCH a.client " +
+           "JOIN FETCH a.employee " +
+           "JOIN FETCH a.service " +
+           "WHERE a.client.id = :clientId " +
+           "ORDER BY a.startTime DESC")
+    List<Appointment> findByClientIdOrderByStartTimeDescEager(@Param("clientId") UUID clientId);
+
     List<Appointment> findByStartTimeBetween(LocalDateTime from, LocalDateTime to);
 
     @Query("SELECT a FROM Appointment a " +

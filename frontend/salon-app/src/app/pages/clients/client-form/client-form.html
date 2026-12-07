@@ -74,8 +74,12 @@
           </div>
         </div>
 
+        <div class="error" *ngIf="errorMessage">{{ errorMessage }}</div>
+
         <div class="actions">
-          <button class="btn btn-primary" type="submit">Sačuvaj</button>
+          <button class="btn btn-primary" type="submit" [disabled]="saving">
+            {{ saving ? 'Čuvanje...' : 'Sačuvaj' }}
+          </button>
           <button class="btn" type="button" (click)="cancel()">Otkaži</button>
         </div>
 

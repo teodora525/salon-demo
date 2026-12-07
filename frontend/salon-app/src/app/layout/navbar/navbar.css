@@ -7,11 +7,11 @@
   justify-content:space-between;
 
   /* glassy */
-  background: rgba(255,255,255,.78);
+  background: rgba(255, 252, 248, .84);
   border-bottom: 1px solid var(--border);
   box-shadow: var(--shadow);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 
   position: sticky;
   top: 0;
@@ -25,9 +25,9 @@
   pointer-events:none;
   background: linear-gradient(
     90deg,
-    rgba(139,92,246,.10),
-    rgba(236,72,153,.08),
-    rgba(16,185,129,.06)
+    rgba(140, 74, 107, .09),
+    rgba(201, 138, 114, .09),
+    rgba(218, 184, 132, .07)
   );
   opacity: .55;
 }
@@ -64,12 +64,13 @@
 
 /* brand text with subtle gradient */
 .brand{
-  font-size: 20px;
-  font-weight: 900;
-  letter-spacing: -.2px;
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: .1px;
   line-height: 1;
 
-  background: linear-gradient(135deg, var(--brand), var(--accent));
+  background: var(--grad);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -108,7 +109,7 @@
 
 .nav-links li:hover{
   color: var(--brandDeep);
-  background: rgba(139,92,246,.10);
+  background: var(--brand-soft);
   transform: translateY(-1px);
 }
 
@@ -116,7 +117,7 @@
 .nav-links li.active{
   color: #fff;
   background: var(--grad);
-  box-shadow: 0 14px 34px rgba(139,92,246,.25);
+  box-shadow: 0 12px 28px rgba(140, 74, 107, .26);
   transform: translateY(-1px);
 }
 

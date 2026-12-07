@@ -16,6 +16,8 @@ export class ServiceForm implements OnInit {
   tab: 'form' | 'history' = 'form';
   deactivatedServices: SalonService[] = [];
   loadingHistory = false;
+  saving = false;
+  errorMessage = '';
   serviceToHardDelete?: SalonService;
 
   constructor(
@@ -113,13 +115,22 @@ export class ServiceForm implements OnInit {
       price: Number(this.form.value.price),
     };
 
+    this.saving = true;
+    this.errorMessage = '';
+
     const req = this.id
       ? this.service.update(this.id, payload)
       : this.service.create(payload);
 
     req.subscribe({
-      next: () => this.router.navigate(['/services']),
-      error: (err) => console.error(err),
+      next: () => {
+        this.saving = false;
+        this.router.navigate(['/services']);
+      },
+      error: (err) => {
+        this.saving = false;
+        this.errorMessage = err?.error?.message || 'Greška pri čuvanju usluge (proverite da li šifra već postoji).';
+      },
     });
   }
 

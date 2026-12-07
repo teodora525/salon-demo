@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { paymentMethodLabel } from '../shared/label-maps';
 
 import {
   DailyRevenueDto,
@@ -17,6 +18,16 @@ const SR_MONTHS = [
   'januar','februar','mart','april','maj','jun',
   'jul','avgust','septembar','oktobar','novembar','decembar'
 ];
+
+function asciiSr(input: string | null | undefined): string {
+  if (!input) return '';
+  return input
+    .replace(/č/g, 'c').replace(/Č/g, 'C')
+    .replace(/ć/g, 'c').replace(/Ć/g, 'C')
+    .replace(/đ/g, 'dj').replace(/Đ/g, 'Dj')
+    .replace(/š/g, 's').replace(/Š/g, 'S')
+    .replace(/ž/g, 'z').replace(/Ž/g, 'Z');
+}
 
 @Injectable({ providedIn: 'root' })
 export class ReportPdfService {
@@ -48,17 +59,17 @@ export class ReportPdfService {
     const W = doc.internal.pageSize.getWidth();
     const margin = 40;
 
-    const title = opts.salonName ? `${opts.salonName} — Izvestaji` : 'Izvestaji';
+    const title = asciiSr(opts.salonName ? `${opts.salonName} - Izvestaji` : 'Izvestaji');
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(18);
     doc.text(title, margin, 50);
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(11);
-    doc.text(`Period: ${opts.from} — ${opts.to}`, margin, 72);
+    doc.text(`Period: ${opts.from} - ${opts.to}`, margin, 72);
 
     if (opts.prevFrom && opts.prevTo) {
-      doc.text(`Prethodni period: ${opts.prevFrom} — ${opts.prevTo}`, margin, 88);
+      doc.text(`Prethodni period: ${opts.prevFrom} - ${opts.prevTo}`, margin, 88);
     }
 
     // KPI blok
@@ -74,8 +85,8 @@ export class ReportPdfService {
         ['Ukupan prihod', opts.money(k.totalRevenue)],
         ['Broj racuna', String(k.invoiceCount)],
         ['Prosek racuna', opts.money(k.avgInvoice)],
-        ['Top usluga', `${k.topServiceName} (${opts.money(k.topServiceRevenue)})`],
-        ['Top zaposleni', `${k.topEmployeeName} (${opts.money(k.topEmployeeRevenue)})`],
+        ['Top usluga', `${asciiSr(k.topServiceName)} (${opts.money(k.topServiceRevenue)})`],
+        ['Top zaposleni', `${asciiSr(k.topEmployeeName)} (${opts.money(k.topEmployeeRevenue)})`],
         ['Gotovina', `${opts.money(k.cashRevenue)} (${k.cashCount})`],
         ['Kartica', `${opts.money(k.cardRevenue)} (${k.cardCount})`],
       ];
@@ -152,8 +163,8 @@ export class ReportPdfService {
 
     // Tabele (detalji)
     addSection('Promet po danu', ['Datum', 'Ukupno'], opts.daily.map(x => [x.date, opts.money(x.total)]));
-    addSection('Rezervacije po zaposlenom', ['Zaposleni', 'Broj'], opts.byEmployee.map(x => [x.employeeName, String(x.count)]));
-    addSection('Prihod po usluzi', ['Usluga', 'Ukupno'], opts.byService.map(x => [x.serviceName, opts.money(x.totalRevenue)]));
+    addSection('Rezervacije po zaposlenom', ['Zaposleni', 'Broj'], opts.byEmployee.map(x => [asciiSr(x.employeeName), String(x.count)]));
+    addSection('Prihod po usluzi', ['Usluga', 'Ukupno'], opts.byService.map(x => [asciiSr(x.serviceName), opts.money(x.totalRevenue)]));
     addSection('Mesecni promet', ['Mesec', 'Ukupno'],
       opts.monthly.map(x => {
         const yy = Number((x as any).year);
@@ -161,11 +172,12 @@ export class ReportPdfService {
         const label = `${SR_MONTHS[(mm || 1) - 1]} ${yy}.`;
         return [label, opts.money((x as any).total)];
       })
-    );    addSection('Ucinak zaposlenih', ['Zaposleni', 'Usluga', 'Ukupno'], opts.performance.map(x => [x.employeeName, String(x.serviceCount), opts.money(x.revenue)]));
-    addSection('Nacini placanja', ['Metod', 'Broj', 'Ukupno'], opts.payments.map(x => [x.method, String(x.count), opts.money(x.total)]));
+    );
+    addSection('Ucinak zaposlenih', ['Zaposleni', 'Usluga', 'Ukupno'], opts.performance.map(x => [asciiSr(x.employeeName), String(x.serviceCount), opts.money(x.revenue)]));
+    addSection('Nacini placanja', ['Metod', 'Broj', 'Ukupno'], opts.payments.map(x => [asciiSr(paymentMethodLabel(x.method)), String(x.count), opts.money(x.total)]));
 
     // Footer
-    const printedAt = new Date().toLocaleString('sr-RS');
+    const printedAt = asciiSr(new Date().toLocaleString('sr-RS'));
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9);
     doc.text(`Generisano: ${printedAt}`, margin, doc.internal.pageSize.getHeight() - 30);
@@ -178,6 +190,7 @@ export class ReportPdfService {
     if (!w) {
       // ako popup blokira, fallback: download
       doc.save(`izvestaji_${opts.from}_do_${opts.to}.pdf`);
+      URL.revokeObjectURL(url);
       return;
     }
 
@@ -186,5 +199,6 @@ export class ReportPdfService {
       w.focus();
       w.print();
     });
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
   }
 }

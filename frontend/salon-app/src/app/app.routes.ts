@@ -36,6 +36,9 @@ const routes: Routes = [
   // Public SMS action pages (no auth)
   { path: 'confirm/:token', component: SmsActionComponent, data: { action: 'confirm', hideNavbar: true } },
   { path: 'cancel/:token', component: SmsActionComponent, data: { action: 'cancel', hideNavbar: true } },
+
+  // Fallback
+  { path: '**', redirectTo: 'reservations' },
 ];
 
 @NgModule({

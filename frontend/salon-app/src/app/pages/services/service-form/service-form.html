@@ -49,10 +49,12 @@
       </div>
     </div>
 
+    <div class="err" *ngIf="errorMessage" style="margin-top: 12px;">{{ errorMessage }}</div>
+
     <div class="actions">
       <button type="button" class="btn" (click)="cancel()">Otkaži</button>
-      <button type="submit" class="btn primary" [disabled]="form.invalid">
-        Sačuvaj
+      <button type="submit" class="btn primary" [disabled]="form.invalid || saving">
+        {{ saving ? 'Čuvanje...' : 'Sačuvaj' }}
       </button>
     </div>
 

@@ -47,13 +47,17 @@
 
         <tbody>
         <tr *ngFor="let it of items">
-          <td>{{ it.startTime | date:'dd.MM.yyyy HH:mm' }}</td>
-          <td><span class="pill">Usluga</span></td>
-          <td class="name">{{ it.serviceName }}</td>
-          <td>1</td>
-          <td>{{ fmtMoney(it.servicePriceAtBooking) }}</td>
-          <td>{{ fmtMoney(it.servicePriceAtBooking) }}</td>
-          <td>{{ it.employeeName }}</td>
+          <td>{{ it.date | date:'dd.MM.yyyy HH:mm' }}</td>
+          <td>
+            <span class="pill" [class.pill-product]="it.itemType === 'PRODUCT'">
+              {{ typeLabel(it.itemType) }}
+            </span>
+          </td>
+          <td class="name">{{ it.itemName }}</td>
+          <td>{{ it.quantity }}</td>
+          <td>{{ fmtMoney(it.unitPrice) }}</td>
+          <td>{{ fmtMoney(it.totalPrice) }}</td>
+          <td>{{ fullEmployee(it) }}</td>
         </tr>
 
         <tr *ngIf="items.length === 0 && !loading">

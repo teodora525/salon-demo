@@ -258,7 +258,10 @@ export class ReservationBoard implements OnInit, OnDestroy {
 
         this.updateNowLine();
       },
-      error: () => (this.loading = false)
+      error: () => {
+        this.loading = false;
+        this.cdr.markForCheck();
+      }
     });
   }
 
@@ -270,28 +273,34 @@ export class ReservationBoard implements OnInit, OnDestroy {
       svcs: this.servicesApi.getAll(),
       cls: this.clientService.getAll(),
       res: this.reservationApi.getDay(this.date)
-    }).subscribe(({ emps, svcs, cls, res }) => {
-      const workingSet = new Set(workingEmpIds);
-      this.employees = (emps ?? []).filter(e => workingSet.has(String(e.id)) && e.role !== EmployeeRole.ADMINISTRATOR);
+    }).subscribe({
+      next: ({ emps, svcs, cls, res }) => {
+        const workingSet = new Set(workingEmpIds);
+        this.employees = (emps ?? []).filter(e => workingSet.has(String(e.id)) && e.role !== EmployeeRole.ADMINISTRATOR);
 
-      // Apply ranges to the numeric map that the grid uses
-      this.employeeRangeMap.clear();
-      this.employeeOffMap.clear();
-      for (const emp of this.employees) {
-        const range = this._pendingRanges.get(String(emp.id));
-        if (range && emp.id != null) {
-          this.employeeRangeMap.set(emp.id, range);
-          this.employeeOffMap.set(emp.id, false);
+        // Apply ranges to the numeric map that the grid uses
+        this.employeeRangeMap.clear();
+        this.employeeOffMap.clear();
+        for (const emp of this.employees) {
+          const range = this._pendingRanges.get(String(emp.id));
+          if (range && emp.id != null) {
+            this.employeeRangeMap.set(emp.id, range);
+            this.employeeOffMap.set(emp.id, false);
+          }
         }
-      }
 
-      this.services = svcs ?? [];
-      this.clients = cls ?? [];
-      this.reservations = res ?? [];
-      this.blocks = this.computeBlocks();
-      this.loading = false;
-      this.cdr.markForCheck();
-      setTimeout(() => this.updateNowLine(), 0);
+        this.services = svcs ?? [];
+        this.clients = cls ?? [];
+        this.reservations = res ?? [];
+        this.blocks = this.computeBlocks();
+        this.loading = false;
+        this.cdr.markForCheck();
+        setTimeout(() => this.updateNowLine(), 0);
+      },
+      error: () => {
+        this.loading = false;
+        this.cdr.markForCheck();
+      }
     });
   }
 
@@ -463,8 +472,16 @@ export class ReservationBoard implements OnInit, OnDestroy {
     this.showServiceDropdown = true;
   }
 
+  onServiceFocus() {
+    this.showServiceDropdown = true;
+    this.onServiceQueryChange();
+  }
+
   onServiceBlur() {
-    setTimeout(() => (this.showServiceDropdown = false), 120);
+    setTimeout(() => {
+      this.showServiceDropdown = false;
+      this.cdr.markForCheck();
+    }, 120);
   }
 
   pickService(s: SalonService) {
@@ -543,7 +560,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
 
   private capitalizeWord(value: string): string {
     if (!value) return value;
-    return value.charAt(0).toUpperCase() + value.slice(1).toLowerCase();
+    return value.replace(/(^|[\s-])(\S)/g, (_, sep, ch) => sep + ch.toUpperCase());
   }
 
   save() {
@@ -590,7 +607,18 @@ export class ReservationBoard implements OnInit, OnDestroy {
         };
 
         this.reservationApi.create(bookingReq).subscribe({
-          next: () => this.reloadDay(),
+          next: (created) => {
+            const baseDur = created?.baseDurationMinutes ?? this.durationMin;
+            const delta = this.durationMin - baseDur;
+            if (created?.id && delta !== 0) {
+              this.reservationApi.adjustDuration(created.id, delta).subscribe({
+                next: () => this.reloadDay(),
+                error: () => this.reloadDay()
+              });
+            } else {
+              this.reloadDay();
+            }
+          },
           error: (err) => {
             this.formError = err?.error?.message ?? 'Greška pri čuvanju termina';
             this.cdr.markForCheck();
@@ -754,6 +782,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
 
     const span = Math.max(1, Math.round(this.diffMinutes(blk.reservation.startTime, blk.reservation.endTime) / this.slotMinutes));
     blk.rowSpan = span;
+    this.cdr.markForCheck();
   }
 
   private onResizeEnd() {
@@ -789,6 +818,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
         blk.reservation.endTime = this.resizeOrigEndIso;
         blk.rowSpan = this.resizeOrigRowSpan;
         this.resizingId = undefined;
+        this.cdr.markForCheck();
         alert(err?.error?.message ?? 'Greška pri promeni trajanja');
       }
     });
@@ -1057,10 +1087,20 @@ export class ReservationBoard implements OnInit, OnDestroy {
   completeAndPay() {
     if (!this.editId) return;
 
+    // If already PENDING_PAYMENT (e.g. payment modal was closed earlier), reopen checkout directly
+    if (this.currentReservation?.status === 'PENDING_PAYMENT') {
+      const target = this.currentReservation;
+      this.closeForm();
+      this.openPaymentModal(target);
+      this.cdr.markForCheck();
+      return;
+    }
+
     this.reservationApi.complete(this.editId).subscribe({
       next: (updated) => {
         this.closeForm();
         this.openPaymentModal(updated);
+        this.cdr.markForCheck();
       },
       error: (err) => alert(err?.error?.message || 'Greška pri završavanju termina.')
     });
@@ -1074,8 +1114,14 @@ export class ReservationBoard implements OnInit, OnDestroy {
     this.productPickId = undefined;
 
     this.productService.getAll().subscribe({
-      next: (ps) => (this.allProducts = ps ?? []),
-      error: () => (this.allProducts = [])
+      next: (ps) => {
+        this.allProducts = ps ?? [];
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.allProducts = [];
+        this.cdr.markForCheck();
+      }
     });
   }
 

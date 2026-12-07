@@ -41,10 +41,12 @@ export class ClientsService {
     ];
   }
 
-  getClientHistory(clientId: string, type: 'ALL' | 'SERVICE' | 'PRODUCT' = 'ALL') {
+  getClientHistory(clientId: string, type: 'ALL' | 'SERVICE' | 'PRODUCT' = 'ALL'): Observable<ClientHistoryItemDto[]> {
+    const params = new HttpParams().set('type', type);
     return this.http.get<ClientHistoryItemDto[]>(
-      `/api/appointments/client/${clientId}/history`
+      `${this.baseUrl}/${clientId}/history`,
+      { params }
     );
-}
+  }
 
 }

@@ -106,8 +106,16 @@ export class ReportsComponent {
 
   lockAgain() {
     this.locked = true;
+    this.api.adminPin = '';
     this.passwordInput = '';
     this.passwordError = null;
+    this.daily = [];
+    this.byEmployee = [];
+    this.byService = [];
+    this.monthly = [];
+    this.performance = [];
+    this.payments = [];
+    this.kpi = null;
   }
 
   dismiss() {
@@ -149,18 +157,38 @@ export class ReportsComponent {
 
         this.dailyChartData = {
           labels: this.daily.map(d => d.date),
-          datasets: [{ data: this.daily.map(d => d.total), label: 'Promet', tension: 0.35, fill: true }]
+          datasets: [{
+            data: this.daily.map(d => d.total),
+            label: 'Promet',
+            tension: 0.35,
+            fill: true,
+            borderColor: '#8c4a6b',
+            backgroundColor: 'rgba(140, 74, 107, 0.14)',
+            pointBackgroundColor: '#8c4a6b'
+          }]
         };
 
         this.employeeChartData = {
           labels: this.byEmployee.map(e => e.employeeName),
-          datasets: [{ data: this.byEmployee.map(e => e.count), label: 'Rezervacije' }]
+          datasets: [{
+            data: this.byEmployee.map(e => e.count),
+            label: 'Rezervacije',
+            backgroundColor: 'rgba(140, 74, 107, 0.78)',
+            borderColor: '#8c4a6b',
+            borderRadius: 6
+          }]
         };
 
         const topServices = [...this.byService].slice(0, 7);
         this.serviceChartData = {
           labels: topServices.map(s => s.serviceName),
-          datasets: [{ data: topServices.map(s => s.totalRevenue), label: 'Prihod' }]
+          datasets: [{
+            data: topServices.map(s => s.totalRevenue),
+            label: 'Prihod',
+            backgroundColor: 'rgba(201, 138, 114, 0.82)',
+            borderColor: '#c98a72',
+            borderRadius: 6
+          }]
         };
 
         let cash = this.kpi?.cashRevenue ?? 0;
@@ -176,7 +204,12 @@ export class ReportsComponent {
 
         this.paymentChartData = {
           labels: ['Keš', 'Kartica'],
-          datasets: [{ data: [cash, card], label: 'RSD' }]
+          datasets: [{
+            data: [cash, card],
+            label: 'RSD',
+            backgroundColor: ['#8c4a6b', '#c98a72'],
+            hoverBackgroundColor: ['#6e3552', '#b8765d']
+          }]
         };
 
         this.chartKey++;

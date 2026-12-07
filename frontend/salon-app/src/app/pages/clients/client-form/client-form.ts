@@ -16,7 +16,7 @@ function phoneValidator(): ValidatorFn {
 
 function capitalize(value: string): string {
   if (!value) return value;
-  return value.charAt(0).toUpperCase() + value.slice(1).toLowerCase();
+  return value.replace(/(^|[\s-])(\S)/g, (_, sep, ch) => sep + ch.toUpperCase());
 }
 
 @Component({
@@ -31,6 +31,8 @@ export class ClientFormComponent implements OnInit, OnDestroy {
   id?: string;
   clientFullName = '';
   form!: FormGroup;
+  saving = false;
+  errorMessage = '';
   genders: Gender[] = [Gender.MALE, Gender.FEMALE];
   genderLabel = genderLabel;
 
@@ -145,13 +147,23 @@ export class ClientFormComponent implements OnInit, OnDestroy {
       hairdresserNotes: v.hairdresserNotes
     };
 
-    if (this.id) {
-      this.service.update(this.id, payload as any)
-        .subscribe(() => this.router.navigate(['/clients']));
-    } else {
-      this.service.create(payload as any)
-        .subscribe(() => this.router.navigate(['/clients']));
-    }
+    this.saving = true;
+    this.errorMessage = '';
+
+    const req = this.id
+      ? this.service.update(this.id, payload as any)
+      : this.service.create(payload as any);
+
+    req.subscribe({
+      next: () => {
+        this.saving = false;
+        this.router.navigate(['/clients']);
+      },
+      error: (err) => {
+        this.saving = false;
+        this.errorMessage = err?.error?.message || 'Greška pri čuvanju klijenta. Pokušajte ponovo.';
+      }
+    });
   }
 
   cancel() {

@@ -4,11 +4,7 @@
   min-height: calc(100vh - 64px);
   padding: 28px 16px;
 
-  background:
-    radial-gradient(1200px 700px at 15% -10%, rgba(139,92,246,.22), transparent 55%),
-    radial-gradient(900px 600px at 90% 10%, rgba(236,72,153,.16), transparent 55%),
-    radial-gradient(900px 650px at 45% 110%, rgba(16,185,129,.12), transparent 55%),
-    linear-gradient(180deg, var(--bg), var(--bg2));
+  background: var(--page-bg);
 }
 
 /* wrapper */
@@ -28,12 +24,13 @@
 /* Title */
 h2{
   margin: 0 0 6px;
-  font-size: 28px;
-  font-weight: 900;
-  letter-spacing: -.3px;
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -.2px;
   line-height: 1.15;
 
-  background: linear-gradient(135deg, var(--brand), var(--accent));
+  background: var(--grad);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -77,13 +74,13 @@ p, .muted{
 }
 
 .input:hover{
-  border-color: rgba(139,92,246,.45);
+  border-color: var(--brand-border);
 }
 
 .input:focus{
-  background: rgba(255,255,255,.88);
-  border-color: rgba(139,92,246,.65);
-  box-shadow: var(--focus), 0 18px 40px rgba(15,23,42,.10);
+  background: rgba(255,253,250,.94);
+  border-color: var(--brand-border-strong);
+  box-shadow: var(--focus), 0 18px 40px rgba(45,30,35,.09);
   transform: translateY(-1px);
 }
 
@@ -105,8 +102,8 @@ p, .muted{
 
 .btn:hover{
   transform: translateY(-1px);
-  box-shadow: 0 16px 36px rgba(15,23,42,.12);
-  border-color: rgba(139,92,246,.35);
+  box-shadow: 0 16px 36px rgba(45,30,35,.11);
+  border-color: var(--brand-border);
 }
 
 .btn:active{
@@ -187,7 +184,7 @@ p, .muted{
 
 /* Row hover */
 .tbl tbody tr:hover td{
-  background: rgba(139,92,246,.06);
+  background: var(--brand-soft);
 }
 
 /* Actions column */
@@ -209,8 +206,8 @@ p, .muted{
 }
 
 .tbl tbody td .btn:hover{
-  border-color: rgba(139,92,246,.35);
-  box-shadow: 0 16px 32px rgba(15,23,42,.12);
+  border-color: var(--brand-border);
+  box-shadow: 0 16px 32px rgba(45,30,35,.11);
   transform: translateY(-1px);
 }
 

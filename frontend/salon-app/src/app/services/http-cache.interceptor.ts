@@ -19,10 +19,24 @@ interface CacheEntry {
 export class CacheInterceptor implements HttpInterceptor {
   private cache = new Map<string, CacheEntry>();
 
+  private shouldBypassCache(request: HttpRequest<any>): boolean {
+    const url = request.url;
+    // Never cache admin-protected endpoints, PIN checks, or live booking/history data
+    if (request.headers.has('X-Admin-PIN')) return true;
+    if (url.includes('/api/admin/')) return true;
+    if (url.includes('/api/appointments')) return true;
+    if (url.includes('/history')) return true;
+    return false;
+  }
+
   intercept(request: HttpRequest<any>, next: HttpHandler): Observable<HttpEvent<any>> {
     if (request.method !== 'GET') {
       // Invalidate cache on any mutation so reads reflect the latest state
       this.cache.clear();
+      return next.handle(request);
+    }
+
+    if (this.shouldBypassCache(request)) {
       return next.handle(request);
     }
 

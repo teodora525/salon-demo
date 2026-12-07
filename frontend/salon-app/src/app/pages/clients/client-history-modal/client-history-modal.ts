@@ -35,8 +35,13 @@ export class ClientHistoryModalComponent implements OnChanges {
 
   ngOnChanges(): void {
     if (this.open && this.client?.id) {
+      this.type = 'ALL';
       this.load();
     }
+  }
+
+  typeLabel(itemType: string): string {
+    return itemType === 'PRODUCT' ? 'Proizvod' : 'Usluga';
   }
 
   load(): void {

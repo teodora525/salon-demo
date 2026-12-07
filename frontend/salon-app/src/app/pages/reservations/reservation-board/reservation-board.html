@@ -122,7 +122,7 @@
               placeholder="Kucaj naziv usluge..."
               [(ngModel)]="serviceQuery"
               (input)="onServiceQueryChange()"
-              (focus)="showServiceDropdown = true"
+              (focus)="onServiceFocus()"
               (blur)="onServiceBlur()"
             />
 
@@ -181,9 +181,9 @@
         </button>
 
         <button class="btn" *ngIf="editId" type="button"
-                [disabled]="currentReservation?.status==='COMPLETED' || currentReservation?.status==='PENDING_PAYMENT' || currentReservation?.status==='CANCELLED'"
+                [disabled]="currentReservation?.status==='COMPLETED' || currentReservation?.status==='CANCELLED'"
                 (click)="completeAndPay()">
-          Završi → Naplata
+          {{ currentReservation?.status === 'PENDING_PAYMENT' ? 'Nastavi naplatu' : 'Završi → Naplata' }}
         </button>
 
         <div class="spacer"></div>

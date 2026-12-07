@@ -95,9 +95,11 @@
           </div>
         </div>
 
+        <div class="error" *ngIf="errorMessage">{{ errorMessage }}</div>
+
         <div class="actions">
-          <button class="btn btn-primary" type="submit">
-            Sačuvaj
+          <button class="btn btn-primary" type="submit" [disabled]="saving">
+            {{ saving ? 'Čuvanje...' : 'Sačuvaj' }}
           </button>
           <button class="btn" type="button" (click)="cancel()">
             Otkaži
@@ -111,6 +113,7 @@
 
   <div class="card" *ngIf="!id && tab === 'history'">
     <div class="card-body">
+      <div class="error" *ngIf="errorMessage">{{ errorMessage }}</div>
       <div *ngIf="loadingHistory" class="muted">Učitavanje...</div>
       <div *ngIf="!loadingHistory && deactivatedEmployees.length === 0" class="muted">Nema deaktiviranih zaposlenih.</div>
       <table class="table" *ngIf="!loadingHistory && deactivatedEmployees.length > 0">

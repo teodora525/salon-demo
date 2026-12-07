@@ -1,24 +1,24 @@
 :host {
-  --bg: #ffffff;
-  --text: #111827;
-  --muted: #6b7280;
-  --line: rgba(17, 24, 39, 0.08);
-  --brand: #7c3aed;
-  --brand-2: #a78bfa;
-  --danger: #ef4444;
-  --glass: rgba(255, 255, 255, 0.72);
-  --glass-border: rgba(255, 255, 255, 0.55);
-  --shadow: 0 30px 80px rgba(0,0,0,0.25);
-  --shadow-soft: 0 10px 30px rgba(0,0,0,0.12);
+  --bg: #fffdf9;
+  --text: #241e20;
+  --muted: #726569;
+  --line: rgba(138, 118, 108, 0.22);
+  --brand: #8c4a6b;
+  --brand-2: #c98a72;
+  --danger: #c8464b;
+  --glass: rgba(255, 252, 248, 0.88);
+  --glass-border: rgba(255, 252, 248, 0.72);
+  --shadow: 0 30px 80px rgba(45,30,35,0.22);
+  --shadow-soft: 0 10px 30px rgba(45,30,35,0.10);
   --radius: 22px;
 }
 
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: radial-gradient(1200px 600px at 20% 10%, rgba(124,58,237,.22), transparent 60%),
-              radial-gradient(900px 600px at 80% 15%, rgba(167,139,250,.22), transparent 60%),
-              rgba(0,0,0,.40);
+  background: radial-gradient(1200px 600px at 20% 10%, rgba(140,74,107,.20), transparent 60%),
+              radial-gradient(900px 600px at 80% 15%, rgba(201,138,114,.22), transparent 60%),
+              rgba(36,30,32,.42);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   display: flex;
@@ -52,9 +52,10 @@
 
 .title {
   margin: 0;
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
   color: var(--text);
 }
 
@@ -121,8 +122,8 @@ label {
   transition: border-color .12s, box-shadow .12s;
 }
 .input:focus {
-  border-color: rgba(124,58,237,0.45);
-  box-shadow: 0 0 0 4px rgba(124,58,237,0.15);
+  border-color: rgba(140,74,107,0.50);
+  box-shadow: 0 0 0 4px rgba(140,74,107,0.15);
 }
 
 .form-actions { margin-top: 12px; }
@@ -142,11 +143,11 @@ label {
 .btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
 
 .btn-primary {
-  background: var(--brand);
+  background: var(--grad);
   color: #fff;
   border-color: transparent;
 }
-.btn-primary:hover { background: #6d28d9; }
+.btn-primary:hover { filter: brightness(1.04); background: var(--grad); }
 
 .btn-danger {
   background: rgba(239,68,68,0.10);
@@ -208,7 +209,7 @@ label {
   vertical-align: middle;
 }
 
-.t tbody tr:hover { background: rgba(124,58,237,0.05); }
+.t tbody tr:hover { background: rgba(140,74,107,0.06); }
 
 .empty {
   text-align: center;

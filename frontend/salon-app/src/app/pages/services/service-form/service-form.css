@@ -3,11 +3,7 @@
   min-height: calc(100vh - 64px);
   padding: 28px 16px;
 
-  background:
-    radial-gradient(1200px 700px at 15% -10%, rgba(139,92,246,.22), transparent 55%),
-    radial-gradient(900px 600px at 90% 10%, rgba(236,72,153,.16), transparent 55%),
-    radial-gradient(900px 650px at 45% 110%, rgba(16,185,129,.12), transparent 55%),
-    linear-gradient(180deg, var(--bg), var(--bg2));
+  background: var(--page-bg);
 }
 
 .page{
@@ -19,12 +15,13 @@
 /* header */
 .header h2{
   margin: 0;
-  font-size: 24px;
-  font-weight: 900;
-  letter-spacing: -.25px;
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -.2px;
   line-height: 1.15;
 
-  background: linear-gradient(135deg, var(--brand), var(--accent));
+  background: var(--grad);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -110,13 +107,13 @@ input::placeholder{
 }
 
 input:hover{
-  border-color: rgba(139,92,246,.45);
+  border-color: var(--brand-border);
 }
 
 input:focus{
-  border-color: rgba(139 ब्य 92,246,.65);
-  box-shadow: var(--focus), 0 18px 40px rgba(15,23,42,.10);
-  background: rgba(255,255,255,.94);
+  border-color: var(--brand-border-strong);
+  box-shadow: var(--focus), 0 18px 40px rgba(45,30,35,.09);
+  background: rgba(255,253,250,.96);
   transform: translateY(-1px);
 }
 
@@ -159,8 +156,8 @@ select.ng-invalid.ng-touched{
 
 .btn:hover{
   transform: translateY(-1px);
-  box-shadow: 0 16px 36px rgba(15,23,42,.12);
-  border-color: rgba(139,92,246,.35);
+  box-shadow: 0 16px 36px rgba(45,30,35,.11);
+  border-color: var(--brand-border);
 }
 
 .btn:active{

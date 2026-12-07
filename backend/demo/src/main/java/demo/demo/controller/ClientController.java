@@ -1,6 +1,7 @@
 package demo.demo.controller;
 
 import demo.demo.domain.Client;
+import demo.demo.dto.ClientHistoryItemDto;
 import demo.demo.dto.ClientRequest;
 import demo.demo.service.ClientService;
 import jakarta.validation.Valid;
@@ -32,6 +33,13 @@ public class ClientController {
     @GetMapping("/search")
     public List<Client> search(@RequestParam String q) {
         return clientService.search(q);
+    }
+
+    @GetMapping("/{id}/history")
+    public List<ClientHistoryItemDto> getHistory(
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "ALL") String type) {
+        return clientService.getHistory(id, type);
     }
 
     @PostMapping

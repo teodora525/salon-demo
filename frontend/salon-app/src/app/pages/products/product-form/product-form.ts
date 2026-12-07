@@ -16,6 +16,8 @@ export class ProductForm implements OnInit {
   tab: 'form' | 'history' = 'form';
   deactivatedProducts: Product[] = [];
   loadingHistory = false;
+  saving = false;
+  errorMessage = '';
   productToHardDelete?: Product;
 
   constructor(
@@ -112,13 +114,22 @@ export class ProductForm implements OnInit {
       stockQuantity: Number(this.form.value.stockQuantity),
     };
 
+    this.saving = true;
+    this.errorMessage = '';
+
     const req = this.id
       ? this.service.update(this.id, payload)
       : this.service.create(payload);
 
     req.subscribe({
-      next: () => this.router.navigate(['/products']),
-      error: (err) => console.error(err),
+      next: () => {
+        this.saving = false;
+        this.router.navigate(['/products']);
+      },
+      error: (err) => {
+        this.saving = false;
+        this.errorMessage = err?.error?.message || 'Greška pri čuvanju proizvoda (proverite da li šifra već postoji).';
+      },
     });
   }
 
