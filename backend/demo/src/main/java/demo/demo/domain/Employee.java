@@ -21,7 +21,7 @@ import java.util.UUID;
         @Index(name = "idx_employee_active", columnList = "active"),
         @Index(name = "idx_employee_phone", columnList = "phone_number")
 })
-public class Employee {
+public class Employee extends TenantScopedEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)

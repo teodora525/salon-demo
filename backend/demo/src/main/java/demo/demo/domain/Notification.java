@@ -23,7 +23,7 @@ import java.util.UUID;
                 name = "idx_notification_appt_type",
                 columnNames = {"appointment_id", "notification_type"}
         ))
-public class Notification {
+public class Notification extends TenantScopedEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)

@@ -10,9 +10,9 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Public read-only employee endpoints.
+ * Authenticated read-only employee endpoints (scoped to current salon).
  * Write operations (create, update, delete) are under /api/admin/employees
- * and require the X-Admin-PIN header.
+ * and require SALON_OWNER / MANAGER / SUPER_ADMIN roles.
  */
 @RestController
 @RequestMapping("/api/employees")

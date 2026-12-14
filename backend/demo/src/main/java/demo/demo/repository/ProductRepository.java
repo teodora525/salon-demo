@@ -11,13 +11,15 @@ import java.util.UUID;
 @Repository
 public interface ProductRepository extends JpaRepository<Product, UUID> {
 
-    List<Product> findByActiveTrue();
+    List<Product> findBySalonIdAndActiveTrue(UUID salonId);
 
-    List<Product> findByActiveFalse();
+    List<Product> findBySalonIdAndActiveFalse(UUID salonId);
 
-    Optional<Product> findByCode(String code);
+    Optional<Product> findByIdAndSalonId(UUID id, UUID salonId);
 
-    boolean existsByCode(String code);
+    Optional<Product> findBySalonIdAndCode(UUID salonId, String code);
 
-    List<Product> findByActiveTrueAndStockQuantityLessThanEqual(int threshold);
+    boolean existsBySalonIdAndCode(UUID salonId, String code);
+
+    List<Product> findBySalonIdAndActiveTrueAndStockQuantityLessThanEqual(UUID salonId, int threshold);
 }

@@ -17,7 +17,7 @@ import java.util.UUID;
         @Index(name = "idx_vacation_employee", columnList = "employee_id"),
         @Index(name = "idx_vacation_dates", columnList = "start_date,end_date")
 })
-public class VacationPeriod {
+public class VacationPeriod extends TenantScopedEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)

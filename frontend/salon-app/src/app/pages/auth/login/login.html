@@ -1,0 +1,52 @@
+<div class="auth-page">
+  <div class="auth-card">
+    <div class="auth-brand">
+      <div class="auth-logo">✂️</div>
+      <h1>Salon SaaS</h1>
+      <p>Prijavite se na svoj salon nalog</p>
+    </div>
+
+    <div class="auth-error" *ngIf="error">{{ error }}</div>
+
+    <form [formGroup]="form" (ngSubmit)="submit()" class="auth-form">
+      <div class="field">
+        <label for="email">Email adresa</label>
+        <input
+          id="email"
+          type="email"
+          class="input"
+          formControlName="email"
+          placeholder="vas@salon.rs"
+          autocomplete="email"
+        />
+        <small class="field-err" *ngIf="form.get('email')?.touched && form.get('email')?.invalid">
+          Unesite ispravnu email adresu.
+        </small>
+      </div>
+
+      <div class="field">
+        <label for="password">Lozinka</label>
+        <input
+          id="password"
+          type="password"
+          class="input"
+          formControlName="password"
+          placeholder="••••••••"
+          autocomplete="current-password"
+        />
+        <small class="field-err" *ngIf="form.get('password')?.touched && form.get('password')?.invalid">
+          Unesite lozinku.
+        </small>
+      </div>
+
+      <button type="submit" class="btn btn-primary auth-submit" [disabled]="loading">
+        {{ loading ? 'Prijavljivanje...' : 'Prijavi se' }}
+      </button>
+    </form>
+
+    <div class="auth-footer">
+      Nemate otvoren salon?
+      <a routerLink="/register">Registrujte svoj salon</a>
+    </div>
+  </div>
+</div>

@@ -5,6 +5,7 @@ import demo.demo.domain.enums.Role;
 import demo.demo.dto.EmployeeRequest;
 import demo.demo.exception.ResourceNotFoundException;
 import demo.demo.repository.EmployeeRepository;
+import demo.demo.security.TenantContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,23 +27,28 @@ public class EmployeeService {
 
     @Transactional(readOnly = true)
     public List<Employee> getAllActive() {
-        return employeeRepository.findByActiveTrue();
+        UUID salonId = TenantContext.requireCurrentSalonId();
+        return employeeRepository.findBySalonIdAndActiveTrue(salonId);
     }
 
     @Transactional(readOnly = true)
     public List<Employee> getByRole(Role role) {
-        return employeeRepository.findByRoleAndActiveTrue(role);
+        UUID salonId = TenantContext.requireCurrentSalonId();
+        return employeeRepository.findBySalonIdAndRoleAndActiveTrue(salonId, role);
     }
 
     @Transactional(readOnly = true)
     public Employee getById(UUID id) {
-        return employeeRepository.findById(id)
+        UUID salonId = TenantContext.requireCurrentSalonId();
+        return employeeRepository.findByIdAndSalonId(id, salonId)
                 .orElseThrow(() -> new ResourceNotFoundException("Employee", id));
     }
 
     @Transactional
     public Employee create(EmployeeRequest request) {
+        UUID salonId = TenantContext.requireCurrentSalonId();
         Employee employee = new Employee();
+        employee.setSalonId(salonId);
         employee.setFirstName(capitalize(request.getFirstName()));
         employee.setLastName(capitalize(request.getLastName()));
         employee.setPhoneNumber(request.getPhoneNumber());
@@ -68,7 +74,8 @@ public class EmployeeService {
 
     @Transactional(readOnly = true)
     public List<Employee> getAllDeactivated() {
-        return employeeRepository.findByActiveFalse();
+        UUID salonId = TenantContext.requireCurrentSalonId();
+        return employeeRepository.findBySalonIdAndActiveFalse(salonId);
     }
 
     @Transactional

@@ -14,15 +14,17 @@ import java.util.UUID;
 @Repository
 public interface ShiftOverrideRepository extends JpaRepository<ShiftOverride, UUID> {
 
-    Optional<ShiftOverride> findByEmployeeIdAndDate(UUID employeeId, LocalDate date);
+    Optional<ShiftOverride> findByIdAndSalonId(UUID id, UUID salonId);
 
-    List<ShiftOverride> findByEmployeeIdAndDateBetween(UUID employeeId, LocalDate from, LocalDate to);
+    Optional<ShiftOverride> findBySalonIdAndEmployeeIdAndDate(UUID salonId, UUID employeeId, LocalDate date);
 
-    List<ShiftOverride> findByDateBetween(LocalDate from, LocalDate to);
+    List<ShiftOverride> findBySalonIdAndEmployeeIdAndDateBetween(UUID salonId, UUID employeeId, LocalDate from, LocalDate to);
 
-    List<ShiftOverride> findByDate(LocalDate date);
+    List<ShiftOverride> findBySalonIdAndDateBetween(UUID salonId, LocalDate from, LocalDate to);
+
+    List<ShiftOverride> findBySalonIdAndDate(UUID salonId, LocalDate date);
 
     @Modifying
     @Transactional
-    void deleteByDate(LocalDate date);
+    void deleteBySalonIdAndDate(UUID salonId, LocalDate date);
 }

@@ -17,9 +17,10 @@ public interface InvoiceLineItemRepository extends JpaRepository<InvoiceLineItem
             "JOIN FETCH li.invoice inv " +
             "JOIN FETCH inv.appointment a " +
             "JOIN FETCH a.employee " +
-            "WHERE a.client.id = :clientId AND li.itemType = :itemType " +
+            "WHERE li.salonId = :salonId AND a.client.id = :clientId AND li.itemType = :itemType " +
             "ORDER BY inv.invoiceDate DESC")
-    List<InvoiceLineItem> findByClientIdAndItemType(
+    List<InvoiceLineItem> findBySalonIdAndClientIdAndItemType(
+            @Param("salonId") UUID salonId,
             @Param("clientId") UUID clientId,
             @Param("itemType") LineItemType itemType);
 }

@@ -5,6 +5,7 @@ import demo.demo.domain.SalonWorkingHours;
 import demo.demo.exception.ResourceNotFoundException;
 import demo.demo.repository.SalonSpecialDayRepository;
 import demo.demo.repository.SalonWorkingHoursRepository;
+import demo.demo.security.TenantContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -26,17 +27,17 @@ public class SalonHoursController {
     private final SalonWorkingHoursRepository workingHoursRepository;
     private final SalonSpecialDayRepository specialDayRepository;
 
-    // --- Working Hours (weekly pattern) ---
-
     @GetMapping
     public List<SalonWorkingHours> getAllWorkingHours() {
-        return workingHoursRepository.findAll();
+        UUID salonId = TenantContext.requireCurrentSalonId();
+        return workingHoursRepository.findBySalonId(salonId);
     }
 
     @GetMapping("/weekly")
     public Map<String, SalonWorkingHours> getWeekly() {
+        UUID salonId = TenantContext.requireCurrentSalonId();
         Map<String, SalonWorkingHours> result = new LinkedHashMap<>();
-        for (SalonWorkingHours h : workingHoursRepository.findAll()) {
+        for (SalonWorkingHours h : workingHoursRepository.findBySalonId(salonId)) {
             result.put(h.getDayOfWeek().name(), h);
         }
         return result;
@@ -46,9 +47,11 @@ public class SalonHoursController {
     public ResponseEntity<SalonWorkingHours> updateWeeklyDay(
             @PathVariable String day,
             @RequestBody SalonWorkingHours body) {
+        UUID salonId = TenantContext.requireCurrentSalonId();
         DayOfWeek dayOfWeek = DayOfWeek.valueOf(day.toUpperCase());
-        SalonWorkingHours hours = workingHoursRepository.findByDayOfWeek(dayOfWeek)
+        SalonWorkingHours hours = workingHoursRepository.findBySalonIdAndDayOfWeek(salonId, dayOfWeek)
                 .orElseGet(SalonWorkingHours::new);
+        hours.setSalonId(salonId);
         hours.setDayOfWeek(dayOfWeek);
         hours.setOpen(body.isOpen());
         hours.setFirstShiftStart(body.getFirstShiftStart());
@@ -62,29 +65,32 @@ public class SalonHoursController {
     @PostMapping
     public ResponseEntity<SalonWorkingHours> createOrUpdateWorkingHours(
             @RequestBody SalonWorkingHours hours) {
-        // Upsert: if dayOfWeek already exists, update it
-        workingHoursRepository.findByDayOfWeek(hours.getDayOfWeek())
+        UUID salonId = TenantContext.requireCurrentSalonId();
+        hours.setSalonId(salonId);
+        workingHoursRepository.findBySalonIdAndDayOfWeek(salonId, hours.getDayOfWeek())
                 .ifPresent(existing -> hours.setId(existing.getId()));
         return ResponseEntity.status(HttpStatus.CREATED).body(workingHoursRepository.save(hours));
     }
 
-    // --- Special Days (date-specific overrides) ---
-
     @GetMapping("/special-days")
     public List<SalonSpecialDay> getAllSpecialDays() {
-        return specialDayRepository.findAll();
+        UUID salonId = TenantContext.requireCurrentSalonId();
+        return specialDayRepository.findBySalonId(salonId);
     }
 
     @GetMapping("/special-days/{date}")
     public SalonSpecialDay getSpecialDay(
             @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        return specialDayRepository.findByDate(date)
+        UUID salonId = TenantContext.requireCurrentSalonId();
+        return specialDayRepository.findBySalonIdAndDate(salonId, date)
                 .orElseThrow(() -> new ResourceNotFoundException("SalonSpecialDay", date));
     }
 
     @PostMapping("/special-days")
     public ResponseEntity<SalonSpecialDay> createOrUpdateSpecialDay(@RequestBody SalonSpecialDay day) {
-        specialDayRepository.findByDate(day.getDate())
+        UUID salonId = TenantContext.requireCurrentSalonId();
+        day.setSalonId(salonId);
+        specialDayRepository.findBySalonIdAndDate(salonId, day.getDate())
                 .ifPresent(existing -> day.setId(existing.getId()));
         return ResponseEntity.status(HttpStatus.CREATED).body(specialDayRepository.save(day));
     }
@@ -92,6 +98,9 @@ public class SalonHoursController {
     @DeleteMapping("/special-days/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteSpecialDay(@PathVariable UUID id) {
-        specialDayRepository.deleteById(id);
+        UUID salonId = TenantContext.requireCurrentSalonId();
+        SalonSpecialDay day = specialDayRepository.findByIdAndSalonId(id, salonId)
+                .orElseThrow(() -> new ResourceNotFoundException("SalonSpecialDay", id));
+        specialDayRepository.delete(day);
     }
 }

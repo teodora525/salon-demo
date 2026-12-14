@@ -13,15 +13,17 @@ import java.util.UUID;
 @Setter
 @NoArgsConstructor
 @Entity
-@Table(name = "shift_definitions")
-public class ShiftDefinition {
+@Table(name = "shift_definitions", uniqueConstraints = {
+        @UniqueConstraint(name = "uk_shift_definitions_salon_type", columnNames = {"salon_id", "shift_type"})
+})
+public class ShiftDefinition extends TenantScopedEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, unique = true, length = 20)
+    @Column(nullable = false, length = 20)
     private ShiftType shiftType;
 
     @Column(nullable = false)

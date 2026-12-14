@@ -2,10 +2,11 @@ package demo.demo.service;
 
 import demo.demo.domain.*;
 import demo.demo.domain.enums.AppointmentStatus;
-import demo.demo.domain.enums.Role;
 import demo.demo.domain.enums.ShiftType;
 import demo.demo.dto.*;
+import demo.demo.exception.ResourceNotFoundException;
 import demo.demo.repository.*;
+import demo.demo.security.TenantContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,42 +27,40 @@ public class AdminShiftService {
     private final ShiftOverrideRepository shiftOverrideRepository;
     private final EmployeeRepository employeeRepository;
     private final AppointmentRepository appointmentRepository;
-    private final SalonConfigurationRepository configurationRepository;
+    private final SalonRepository salonRepository;
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // MONTH VIEW
-    // ─────────────────────────────────────────────────────────────────────────
-
+    @Transactional(readOnly = true)
     public List<MonthViewDayDto> getMonthView(int year, int month) {
         LocalDate firstDay = LocalDate.of(year, month, 1);
-        LocalDate lastDay  = firstDay.withDayOfMonth(firstDay.lengthOfMonth());
+        LocalDate lastDay = firstDay.withDayOfMonth(firstDay.lengthOfMonth());
         return buildRange(firstDay, lastDay);
     }
 
+    @Transactional(readOnly = true)
     public MonthViewDayDto getDayView(LocalDate date) {
         return buildRange(date, date).get(0);
     }
 
     private List<MonthViewDayDto> buildRange(LocalDate from, LocalDate to) {
-        // ── Load bulk data ──────────────────────────────────────────────────
-        Map<DayOfWeek, SalonWorkingHours> hoursByDow = workingHoursRepository.findAll()
+        UUID salonId = TenantContext.requireCurrentSalonId();
+
+        Map<DayOfWeek, SalonWorkingHours> hoursByDow = workingHoursRepository.findBySalonId(salonId)
                 .stream().collect(Collectors.toMap(SalonWorkingHours::getDayOfWeek, h -> h));
 
         Map<LocalDate, SalonSpecialDay> specialByDate = specialDayRepository
-                .findByDateBetween(from, to).stream()
+                .findBySalonIdAndDateBetween(salonId, from, to).stream()
                 .collect(Collectors.toMap(SalonSpecialDay::getDate, s -> s));
 
-        List<Employee> employees = employeeRepository.findByActiveTrue().stream()
-                .toList();
+        List<Employee> employees = employeeRepository.findBySalonIdAndActiveTrue(salonId);
         Set<UUID> empIds = employees.stream().map(Employee::getId).collect(Collectors.toSet());
 
-        List<ShiftAssignment> allAssignments = shiftAssignmentRepository.findAll().stream()
+        List<ShiftAssignment> allAssignments = shiftAssignmentRepository.findBySalonId(salonId).stream()
                 .filter(a -> empIds.contains(a.getEmployee().getId()))
                 .toList();
 
-        List<ShiftOverride> rangeOverrides = shiftOverrideRepository.findByDateBetween(from, to);
+        List<ShiftOverride> rangeOverrides = shiftOverrideRepository
+                .findBySalonIdAndDateBetween(salonId, from, to);
 
-        // ── Ideal counts per day-of-week ────────────────────────────────────
         Map<DayOfWeek, Integer> ideal1 = new EnumMap<>(DayOfWeek.class);
         Map<DayOfWeek, Integer> ideal2 = new EnumMap<>(DayOfWeek.class);
         for (DayOfWeek dow : DayOfWeek.values()) {
@@ -76,19 +75,16 @@ public class AdminShiftService {
             ideal2.put(dow, i2);
         }
 
-        // ── Capacity config ─────────────────────────────────────────────────
         CapacityConfigDto capacity = getCapacity();
 
-        // ── Appointments flags ──────────────────────────────────────────────
-        List<Appointment> monthAppts = appointmentRepository.findByStartTimeBetween(
-                from.atStartOfDay(), to.plusDays(1).atStartOfDay());
+        List<Appointment> monthAppts = appointmentRepository.findBySalonIdAndStartTimeBetween(
+                salonId, from.atStartOfDay(), to.plusDays(1).atStartOfDay());
         Set<LocalDate> datesWithAppts = monthAppts.stream()
                 .filter(a -> a.getStatus() != AppointmentStatus.CANCELLED
                           && a.getStatus() != AppointmentStatus.NO_SHOW)
                 .map(a -> a.getStartTime().toLocalDate())
                 .collect(Collectors.toSet());
 
-        // ── Build one DTO per day ───────────────────────────────────────────
         List<MonthViewDayDto> result = new ArrayList<>();
         for (LocalDate d = from; !d.isAfter(to); d = d.plusDays(1)) {
             result.add(buildDayDto(d, hoursByDow, specialByDate, employees,
@@ -111,10 +107,9 @@ public class AdminShiftService {
             Set<LocalDate> datesWithAppts) {
 
         DayOfWeek dow = date.getDayOfWeek();
-        SalonSpecialDay special  = specialByDate.get(date);
+        SalonSpecialDay special = specialByDate.get(date);
         SalonWorkingHours defHrs = hoursByDow.get(dow);
 
-        // ── Salon status for this date ──────────────────────────────────────
         boolean salonOpen;
         LocalTime fs, fe, ss, se;
         if (special != null) {
@@ -131,7 +126,6 @@ public class AdminShiftService {
         }
         ShiftType activeShifts = deriveActiveShifts(salonOpen, fs, ss);
 
-        // ── Per-employee effective shifts ───────────────────────────────────
         boolean anyOverride = (special != null);
         List<EmployeeShiftInfoDto> empShifts = new ArrayList<>();
         int s1Count = 0, s2Count = 0;
@@ -147,14 +141,14 @@ public class AdminShiftService {
             ShiftType empShift;
             boolean isDefault;
             if (override.isPresent()) {
-                empShift  = override.get().getShiftType();
+                empShift = override.get().getShiftType();
                 isDefault = false;
                 anyOverride = true;
             } else if (assignment.isPresent()) {
-                empShift  = assignment.get().getShiftType();
+                empShift = assignment.get().getShiftType();
                 isDefault = true;
             } else {
-                empShift  = ShiftType.NOT_WORKING;
+                empShift = ShiftType.NOT_WORKING;
                 isDefault = true;
             }
 
@@ -164,7 +158,6 @@ public class AdminShiftService {
                     empShift,
                     isDefault));
 
-            // Count only when salon has that shift active
             boolean salonHas1 = activeShifts == ShiftType.FIRST_SHIFT || activeShifts == ShiftType.BOTH_SHIFT;
             boolean salonHas2 = activeShifts == ShiftType.SECOND_SHIFT || activeShifts == ShiftType.BOTH_SHIFT;
             if (salonHas1 && (empShift == ShiftType.FIRST_SHIFT || empShift == ShiftType.BOTH_SHIFT)) s1Count++;
@@ -189,23 +182,21 @@ public class AdminShiftService {
                 .build();
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // MUTATIONS
-    // ─────────────────────────────────────────────────────────────────────────
-
     @Transactional
     public void applyOverride(DayOverrideRequest req) {
+        UUID salonId = TenantContext.requireCurrentSalonId();
         for (LocalDate date : req.getDates()) {
             if (req.getSalonStatus() != null) {
-                applySalonStatus(date, req.getSalonStatus());
+                applySalonStatus(salonId, date, req.getSalonStatus());
             }
             if (req.getEmployeeShifts() != null) {
                 for (DayOverrideRequest.EmployeeShiftEntry entry : req.getEmployeeShifts()) {
-                    Employee emp = employeeRepository.findById(entry.getEmployeeId())
-                            .orElseThrow(() -> new RuntimeException("Employee not found: " + entry.getEmployeeId()));
+                    Employee emp = employeeRepository.findByIdAndSalonId(entry.getEmployeeId(), salonId)
+                            .orElseThrow(() -> new ResourceNotFoundException("Employee", entry.getEmployeeId()));
                     ShiftOverride override = shiftOverrideRepository
-                            .findByEmployeeIdAndDate(entry.getEmployeeId(), date)
+                            .findBySalonIdAndEmployeeIdAndDate(salonId, entry.getEmployeeId(), date)
                             .orElse(new ShiftOverride());
+                    override.setSalonId(salonId);
                     override.setEmployee(emp);
                     override.setDate(date);
                     override.setShiftType(entry.getShiftType());
@@ -217,59 +208,55 @@ public class AdminShiftService {
 
     @Transactional
     public void resetDays(List<LocalDate> dates) {
+        UUID salonId = TenantContext.requireCurrentSalonId();
         for (LocalDate date : dates) {
-            specialDayRepository.findByDate(date).ifPresent(specialDayRepository::delete);
-            shiftOverrideRepository.deleteByDate(date);
+            specialDayRepository.findBySalonIdAndDate(salonId, date).ifPresent(specialDayRepository::delete);
+            shiftOverrideRepository.deleteBySalonIdAndDate(salonId, date);
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // CONFLICT CHECK
-    // ─────────────────────────────────────────────────────────────────────────
-
+    @Transactional(readOnly = true)
     public List<LocalDate> datesWithAppointments(List<LocalDate> dates) {
+        UUID salonId = TenantContext.requireCurrentSalonId();
         return dates.stream()
                 .filter(date -> {
                     LocalDateTime s = date.atStartOfDay();
                     LocalDateTime e = date.plusDays(1).atStartOfDay();
-                    return appointmentRepository.findByStartTimeBetween(s, e).stream()
+                    return appointmentRepository.findBySalonIdAndStartTimeBetween(salonId, s, e).stream()
                             .anyMatch(a -> a.getStatus() != AppointmentStatus.CANCELLED
                                        && a.getStatus() != AppointmentStatus.NO_SHOW);
                 })
                 .collect(Collectors.toList());
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // CAPACITY
-    // ─────────────────────────────────────────────────────────────────────────
-
+    @Transactional(readOnly = true)
     public CapacityConfigDto getCapacity() {
-        return configurationRepository.findFirstBy()
-                .map(c -> new CapacityConfigDto(
-                        c.getMaxWorkersShift1() != null ? c.getMaxWorkersShift1() : DEFAULT_MAX,
-                        c.getMaxWorkersShift2() != null ? c.getMaxWorkersShift2() : DEFAULT_MAX))
+        UUID salonId = TenantContext.requireCurrentSalonId();
+        return salonRepository.findById(salonId)
+                .map(s -> new CapacityConfigDto(
+                        s.getMaxWorkersShift1() != null ? s.getMaxWorkersShift1() : DEFAULT_MAX,
+                        s.getMaxWorkersShift2() != null ? s.getMaxWorkersShift2() : DEFAULT_MAX))
                 .orElse(new CapacityConfigDto(DEFAULT_MAX, DEFAULT_MAX));
     }
 
     @Transactional
     public CapacityConfigDto saveCapacity(CapacityConfigDto dto) {
-        configurationRepository.findFirstBy().ifPresent(config -> {
-            config.setMaxWorkersShift1(dto.getMaxWorkersShift1());
-            config.setMaxWorkersShift2(dto.getMaxWorkersShift2());
-            configurationRepository.save(config);
+        UUID salonId = TenantContext.requireCurrentSalonId();
+        salonRepository.findById(salonId).ifPresent(salon -> {
+            salon.setMaxWorkersShift1(dto.getMaxWorkersShift1());
+            salon.setMaxWorkersShift2(dto.getMaxWorkersShift2());
+            salonRepository.save(salon);
         });
         return dto;
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // HELPERS
-    // ─────────────────────────────────────────────────────────────────────────
-
-    private void applySalonStatus(LocalDate date, ShiftType status) {
+    private void applySalonStatus(UUID salonId, LocalDate date, ShiftType status) {
         DayOfWeek dow = date.getDayOfWeek();
-        SalonWorkingHours def = workingHoursRepository.findByDayOfWeek(dow).orElse(null);
+        SalonWorkingHours def = workingHoursRepository.findBySalonIdAndDayOfWeek(salonId, dow).orElse(null);
 
-        SalonSpecialDay day = specialDayRepository.findByDate(date).orElse(new SalonSpecialDay());
+        SalonSpecialDay day = specialDayRepository.findBySalonIdAndDate(salonId, date)
+                .orElse(new SalonSpecialDay());
+        day.setSalonId(salonId);
         day.setDate(date);
 
         switch (status) {

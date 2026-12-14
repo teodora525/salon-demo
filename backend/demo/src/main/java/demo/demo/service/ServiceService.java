@@ -5,6 +5,7 @@ import demo.demo.dto.ServiceRequest;
 import demo.demo.exception.BusinessRuleException;
 import demo.demo.exception.ResourceNotFoundException;
 import demo.demo.repository.ServiceRepository;
+import demo.demo.security.TenantContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,27 +20,32 @@ public class ServiceService {
 
     @Transactional(readOnly = true)
     public List<Service> getAllActive() {
-        return serviceRepository.findByActiveTrue();
+        UUID salonId = TenantContext.requireCurrentSalonId();
+        return serviceRepository.findBySalonIdAndActiveTrue(salonId);
     }
 
     @Transactional(readOnly = true)
     public List<Service> getAllDeactivated() {
-        return serviceRepository.findByActiveFalse();
+        UUID salonId = TenantContext.requireCurrentSalonId();
+        return serviceRepository.findBySalonIdAndActiveFalse(salonId);
     }
 
     @Transactional(readOnly = true)
     public Service getById(UUID id) {
-        return serviceRepository.findById(id)
+        UUID salonId = TenantContext.requireCurrentSalonId();
+        return serviceRepository.findByIdAndSalonId(id, salonId)
                 .orElseThrow(() -> new ResourceNotFoundException("Service", id));
     }
 
     @Transactional
     public Service create(ServiceRequest request) {
-        if (serviceRepository.existsByCode(request.getCode())) {
+        UUID salonId = TenantContext.requireCurrentSalonId();
+        if (serviceRepository.existsBySalonIdAndCode(salonId, request.getCode())) {
             throw new BusinessRuleException("Service code already exists: " + request.getCode());
         }
 
         Service service = new Service();
+        service.setSalonId(salonId);
         service.setCode(request.getCode());
         service.setName(request.getName());
         service.setPrice(request.getPrice());
@@ -49,9 +55,11 @@ public class ServiceService {
 
     @Transactional
     public Service update(UUID id, ServiceRequest request) {
+        UUID salonId = TenantContext.requireCurrentSalonId();
         Service service = getById(id);
 
-        if (!service.getCode().equals(request.getCode()) && serviceRepository.existsByCode(request.getCode())) {
+        if (!service.getCode().equals(request.getCode())
+                && serviceRepository.existsBySalonIdAndCode(salonId, request.getCode())) {
             throw new BusinessRuleException("Service code already exists: " + request.getCode());
         }
 

@@ -1,35 +1,4 @@
 
-<!-- LOCK MODAL -->
-<div class="modal-backdrop" *ngIf="locked" (click)="dismiss()"></div>
-<div class="modal" *ngIf="locked">
-  <h3>Admin šifra</h3>
-  <p>Unesi admin šifru za potvrdu.</p>
-
-  <input
-    class="input"
-    type="password"
-    placeholder="Šifra"
-    [(ngModel)]="passwordInput"
-    (keydown.enter)="unlock()"
-    autofocus
-  />
-
-  <div class="err" *ngIf="passwordError">{{ passwordError }}</div>
-
-  <div class="row">
-    <button class="btn btn-primary" (click)="unlock()" [disabled]="passwordVerifying">
-      {{ passwordVerifying ? 'Proveravanje...' : 'Potvrdi' }}
-    </button>
-    <button class="btn" (click)="dismiss()">Otkaži</button>
-  </div>
-</div>
-
-<!-- OSTATK STRANICE (izveštaji) -->
-<div *ngIf="!locked">
-  <!-- tvoj postojeći UI za izveštaje -->
-
-
-
 <div class="page">
   <div class="topbar">
     <div>
@@ -258,5 +227,4 @@
       <ng-template #empty6><div class="empty">Nema podataka.</div></ng-template>
     </div>
   </div>
-</div>
 </div>

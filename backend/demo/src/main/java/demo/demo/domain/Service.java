@@ -13,16 +13,16 @@ import java.util.UUID;
 @Setter
 @NoArgsConstructor
 @Entity
-@Table(name = "services", indexes = {
-        @Index(name = "idx_service_code", columnList = "code", unique = true)
+@Table(name = "services", uniqueConstraints = {
+        @UniqueConstraint(name = "uk_services_salon_code", columnNames = {"salon_id", "code"})
 })
-public class Service {
+public class Service extends TenantScopedEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @Column(nullable = false, unique = true, length = 20)
+    @Column(nullable = false, length = 20)
     private String code;
 
     @Column(nullable = false, length = 100)

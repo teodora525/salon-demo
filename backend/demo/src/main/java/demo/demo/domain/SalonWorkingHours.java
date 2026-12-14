@@ -14,9 +14,9 @@ import java.util.UUID;
 @NoArgsConstructor
 @Entity
 @Table(name = "salon_working_hours", uniqueConstraints = {
-        @UniqueConstraint(columnNames = {"day_of_week"})
+        @UniqueConstraint(name = "uk_salon_working_hours_salon_dow", columnNames = {"salon_id", "day_of_week"})
 })
-public class SalonWorkingHours {
+public class SalonWorkingHours extends TenantScopedEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)

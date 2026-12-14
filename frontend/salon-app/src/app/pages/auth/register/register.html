@@ -1,0 +1,85 @@
+<div class="auth-page">
+  <div class="auth-card auth-card--wide">
+    <div class="auth-brand">
+      <div class="auth-logo">✂️</div>
+      <h1>Registrujte svoj salon</h1>
+      <p>Kreirajte sopstveni prostor za upravljanje terminima, zaposlenima i prihodima</p>
+    </div>
+
+    <div class="auth-error" *ngIf="error">{{ error }}</div>
+
+    <form [formGroup]="form" (ngSubmit)="submit()" class="auth-form">
+      <div class="section-label">Podaci o salonu</div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="salonName">Naziv salona *</label>
+          <input id="salonName" class="input" formControlName="salonName" placeholder="npr. Studio Bella" />
+          <small class="field-err" *ngIf="form.get('salonName')?.touched && form.get('salonName')?.invalid">
+            Naziv salona je obavezan.
+          </small>
+        </div>
+
+        <div class="field">
+          <label for="currency">Valuta *</label>
+          <select id="currency" class="input" formControlName="currency">
+            <option *ngFor="let c of currencies" [value]="c">{{ c }}</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="salonPhone">Telefon salona</label>
+          <input id="salonPhone" class="input" formControlName="salonPhone" placeholder="+381601234567" />
+        </div>
+
+        <div class="field">
+          <label for="salonAddress">Adresa</label>
+          <input id="salonAddress" class="input" formControlName="salonAddress" placeholder="Ulica i grad" />
+        </div>
+      </div>
+
+      <div class="section-label">Vlasnički nalog</div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="firstName">Ime *</label>
+          <input id="firstName" class="input" formControlName="firstName" placeholder="Ime" />
+        </div>
+
+        <div class="field">
+          <label for="lastName">Prezime *</label>
+          <input id="lastName" class="input" formControlName="lastName" placeholder="Prezime" />
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="email">Email adresa *</label>
+          <input id="email" type="email" class="input" formControlName="email" placeholder="vlasnik@salon.rs" />
+          <small class="field-err" *ngIf="form.get('email')?.touched && form.get('email')?.invalid">
+            Unesite ispravan email.
+          </small>
+        </div>
+
+        <div class="field">
+          <label for="password">Lozinka (min. 6 karaktera) *</label>
+          <input id="password" type="password" class="input" formControlName="password" placeholder="••••••••" />
+          <small class="field-err" *ngIf="form.get('password')?.touched && form.get('password')?.invalid">
+            Minimum 6 karaktera.
+          </small>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary auth-submit" [disabled]="loading">
+        {{ loading ? 'Kreiranje salona...' : 'Kreiraj salon i započni' }}
+      </button>
+    </form>
+
+    <div class="auth-footer">
+      Već imate nalog?
+      <a routerLink="/login">Prijavite se</a>
+    </div>
+  </div>
+</div>

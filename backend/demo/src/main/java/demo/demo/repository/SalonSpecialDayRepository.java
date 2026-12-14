@@ -14,11 +14,15 @@ import java.util.UUID;
 @Repository
 public interface SalonSpecialDayRepository extends JpaRepository<SalonSpecialDay, UUID> {
 
-    Optional<SalonSpecialDay> findByDate(LocalDate date);
+    List<SalonSpecialDay> findBySalonId(UUID salonId);
 
-    List<SalonSpecialDay> findByDateBetween(LocalDate from, LocalDate to);
+    Optional<SalonSpecialDay> findByIdAndSalonId(UUID id, UUID salonId);
+
+    Optional<SalonSpecialDay> findBySalonIdAndDate(UUID salonId, LocalDate date);
+
+    List<SalonSpecialDay> findBySalonIdAndDateBetween(UUID salonId, LocalDate from, LocalDate to);
 
     @Modifying
     @Transactional
-    void deleteByDate(LocalDate date);
+    void deleteBySalonIdAndDate(UUID salonId, LocalDate date);
 }

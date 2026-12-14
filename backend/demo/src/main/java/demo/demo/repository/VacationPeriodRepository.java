@@ -8,16 +8,20 @@ import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Repository
 public interface VacationPeriodRepository extends JpaRepository<VacationPeriod, UUID> {
 
-    List<VacationPeriod> findByEmployeeId(UUID employeeId);
+    Optional<VacationPeriod> findByIdAndSalonId(UUID id, UUID salonId);
 
-    @Query("SELECT v FROM VacationPeriod v WHERE v.employee.id = :employeeId " +
+    List<VacationPeriod> findBySalonIdAndEmployeeId(UUID salonId, UUID employeeId);
+
+    @Query("SELECT v FROM VacationPeriod v WHERE v.salonId = :salonId AND v.employee.id = :employeeId " +
             "AND v.startDate <= :date AND v.endDate >= :date")
-    List<VacationPeriod> findActiveByEmployeeAndDate(
+    List<VacationPeriod> findActiveBySalonAndEmployeeAndDate(
+            @Param("salonId") UUID salonId,
             @Param("employeeId") UUID employeeId,
             @Param("date") LocalDate date);
 }

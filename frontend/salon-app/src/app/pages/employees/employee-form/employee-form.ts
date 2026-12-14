@@ -9,7 +9,7 @@ function phoneValidator(): ValidatorFn {
   return (control: AbstractControl) => {
     const v = (control.value || '').trim();
     if (!v) return null;
-    return /^\+?[0-9]{6,15}$/.test(v) ? null : {phoneFormat: true};
+    return /^\+?[0-9]{6,15}$/.test(v) ? null : { phoneFormat: true };
   };
 }
 
@@ -36,7 +36,6 @@ export class EmployeeForm implements OnInit {
   saving = false;
   errorMessage = '';
 
-  // Slava month/day options
   months = [
     { value: 1, label: 'Januar' }, { value: 2, label: 'Februar' }, { value: 3, label: 'Mart' },
     { value: 4, label: 'April' }, { value: 5, label: 'Maj' }, { value: 6, label: 'Jun' },
@@ -96,41 +95,27 @@ export class EmployeeForm implements OnInit {
   }
 
   loadDeactivated(): void {
-    const pin = this.service.adminPin;
-    if (!pin) {
-      this.errorMessage = 'Admin sesija je istekla. Vratite se na listu zaposlenih i ponovo unesite PIN.';
-      return;
-    }
     this.loadingHistory = true;
     this.errorMessage = '';
-    this.service.getDeactivated(pin).subscribe({
+    this.service.getDeactivated().subscribe({
       next: (data) => {
         this.deactivatedEmployees = data;
         this.loadingHistory = false;
       },
       error: (err) => {
         this.loadingHistory = false;
-        this.errorMessage = err?.status === 401
-          ? 'Admin PIN nije važeći. Vratite se na listu zaposlenih i unesite PIN ponovo.'
-          : (err?.error?.message || 'Greška pri učitavanju deaktiviranih zaposlenih.');
+        this.errorMessage = err?.error?.message || 'Greška pri učitavanju deaktiviranih zaposlenih.';
       }
     });
   }
 
   reactivate(e: Employee): void {
     if (!e.id) return;
-    const pin = this.service.adminPin;
-    if (!pin) {
-      this.errorMessage = 'Admin sesija je istekla. Vratite se na listu zaposlenih i ponovo unesite PIN.';
-      return;
-    }
     this.errorMessage = '';
-    this.service.reactivate(e.id, pin).subscribe({
+    this.service.reactivate(e.id).subscribe({
       next: () => this.router.navigate(['/employees']),
       error: (err) => {
-        this.errorMessage = err?.status === 401
-          ? 'Admin PIN nije važeći. Vratite se na listu zaposlenih i unesite PIN ponovo.'
-          : (err?.error?.message || 'Greška pri aktiviranju zaposlenog.');
+        this.errorMessage = err?.error?.message || 'Greška pri aktiviranju zaposlenog.';
       },
     });
   }
@@ -164,7 +149,7 @@ export class EmployeeForm implements OnInit {
   onPhoneInput(event: Event): void {
     const input = event.target as HTMLInputElement;
     input.value = input.value.replace(/[^0-9+]/g, '');
-    this.form.get('phoneNumber')!.setValue(input.value, {emitEvent: false});
+    this.form.get('phoneNumber')!.setValue(input.value, { emitEvent: false });
   }
 
   save(): void {
@@ -175,12 +160,6 @@ export class EmployeeForm implements OnInit {
 
     if (this.form.invalid) {
       this.form.markAllAsTouched();
-      return;
-    }
-
-    const pin = this.service.adminPin;
-    if (!pin) {
-      this.errorMessage = 'Admin sesija je istekla (stranica je osvežena). Vratite se na listu zaposlenih i ponovo unesite PIN.';
       return;
     }
 
@@ -197,8 +176,8 @@ export class EmployeeForm implements OnInit {
     this.errorMessage = '';
 
     const req = this.id
-      ? this.service.update(this.id, payload, pin)
-      : this.service.create(payload, pin);
+      ? this.service.update(this.id, payload)
+      : this.service.create(payload);
 
     req.subscribe({
       next: () => {
@@ -207,9 +186,7 @@ export class EmployeeForm implements OnInit {
       },
       error: (err) => {
         this.saving = false;
-        this.errorMessage = err?.status === 401
-          ? 'Admin PIN nije važeći. Vratite se na listu zaposlenih i unesite PIN ponovo.'
-          : (err?.error?.message || 'Greška pri čuvanju zaposlenog.');
+        this.errorMessage = err?.error?.message || 'Greška pri čuvanju zaposlenog.';
       },
     });
   }

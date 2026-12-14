@@ -5,6 +5,7 @@ import demo.demo.dto.ProductRequest;
 import demo.demo.exception.BusinessRuleException;
 import demo.demo.exception.ResourceNotFoundException;
 import demo.demo.repository.ProductRepository;
+import demo.demo.security.TenantContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,27 +21,32 @@ public class ProductService {
 
     @Transactional(readOnly = true)
     public List<Product> getAllActive() {
-        return productRepository.findByActiveTrue();
+        UUID salonId = TenantContext.requireCurrentSalonId();
+        return productRepository.findBySalonIdAndActiveTrue(salonId);
     }
 
     @Transactional(readOnly = true)
     public List<Product> getAllDeactivated() {
-        return productRepository.findByActiveFalse();
+        UUID salonId = TenantContext.requireCurrentSalonId();
+        return productRepository.findBySalonIdAndActiveFalse(salonId);
     }
 
     @Transactional(readOnly = true)
     public Product getById(UUID id) {
-        return productRepository.findById(id)
+        UUID salonId = TenantContext.requireCurrentSalonId();
+        return productRepository.findByIdAndSalonId(id, salonId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product", id));
     }
 
     @Transactional
     public Product create(ProductRequest request) {
-        if (productRepository.existsByCode(request.getCode())) {
+        UUID salonId = TenantContext.requireCurrentSalonId();
+        if (productRepository.existsBySalonIdAndCode(salonId, request.getCode())) {
             throw new BusinessRuleException("Product code already exists: " + request.getCode());
         }
 
         Product product = new Product();
+        product.setSalonId(salonId);
         product.setCode(request.getCode());
         product.setName(request.getName());
         product.setPrice(request.getPrice());
@@ -50,17 +56,19 @@ public class ProductService {
 
     @Transactional
     public Product update(UUID id, ProductRequest request) {
+        UUID salonId = TenantContext.requireCurrentSalonId();
         Product product = getById(id);
-        
-        if (!product.getCode().equals(request.getCode()) && productRepository.existsByCode(request.getCode())) {
+
+        if (!product.getCode().equals(request.getCode())
+                && productRepository.existsBySalonIdAndCode(salonId, request.getCode())) {
             throw new BusinessRuleException("Product code already exists: " + request.getCode());
         }
-        
+
         product.setCode(request.getCode());
         product.setName(request.getName());
         product.setPrice(request.getPrice());
         product.setStockQuantity(request.getStockQuantity());
-        
+
         return productRepository.save(product);
     }
 

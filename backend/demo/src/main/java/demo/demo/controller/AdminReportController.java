@@ -5,6 +5,7 @@ import demo.demo.domain.enums.PaymentMethod;
 import demo.demo.dto.*;
 import demo.demo.repository.InvoiceRepository;
 import demo.demo.repository.ProductRepository;
+import demo.demo.security.TenantContext;
 import demo.demo.service.AppointmentService;
 import demo.demo.service.ReportsService;
 import lombok.RequiredArgsConstructor;
@@ -21,7 +22,7 @@ import java.util.UUID;
 
 /**
  * Admin-only reporting and analytics endpoints.
- * Protected by AdminAuthorizationFilter (X-Admin-PIN header).
+ * Protected by JWT authentication with SALON_OWNER / MANAGER / SUPER_ADMIN roles.
  */
 @RestController
 @RequestMapping("/api/admin/reports")
@@ -42,10 +43,11 @@ public class AdminReportController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
 
+        UUID salonId = TenantContext.requireCurrentSalonId();
         LocalDateTime start = from.atStartOfDay();
         LocalDateTime end = to.plusDays(1).atStartOfDay();
 
-        List<Invoice> invoices = invoiceRepository.findByInvoiceDateBetween(start, end);
+        List<Invoice> invoices = invoiceRepository.findBySalonIdAndInvoiceDateBetween(salonId, start, end);
 
         BigDecimal totalRevenue = invoices.stream()
                 .map(Invoice::getTotalAmount)
@@ -96,10 +98,11 @@ public class AdminReportController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
 
+        UUID salonId = TenantContext.requireCurrentSalonId();
         LocalDateTime start = from.atStartOfDay();
         LocalDateTime end = to.plusDays(1).atStartOfDay();
 
-        return invoiceRepository.findRevenueByEmployee(start, end).stream()
+        return invoiceRepository.findRevenueByEmployee(salonId, start, end).stream()
                 .map(row -> {
                     Map<String, Object> entry = new LinkedHashMap<>();
                     entry.put("employeeId", row[0]);
@@ -121,10 +124,11 @@ public class AdminReportController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
 
+        UUID salonId = TenantContext.requireCurrentSalonId();
         LocalDateTime start = from.atStartOfDay();
         LocalDateTime end = to.plusDays(1).atStartOfDay();
 
-        return invoiceRepository.findRevenueByService(start, end).stream()
+        return invoiceRepository.findRevenueByService(salonId, start, end).stream()
                 .map(row -> {
                     Map<String, Object> entry = new LinkedHashMap<>();
                     entry.put("serviceCode", row[0]);
@@ -144,7 +148,8 @@ public class AdminReportController {
     public List<Map<String, Object>> inventoryAlerts(
             @RequestParam(defaultValue = "5") int threshold) {
 
-        return productRepository.findByActiveTrueAndStockQuantityLessThanEqual(threshold).stream()
+        UUID salonId = TenantContext.requireCurrentSalonId();
+        return productRepository.findBySalonIdAndActiveTrueAndStockQuantityLessThanEqual(salonId, threshold).stream()
                 .map(p -> {
                     Map<String, Object> entry = new LinkedHashMap<>();
                     entry.put("productId", p.getId());

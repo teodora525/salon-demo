@@ -3,6 +3,7 @@ import { ActivatedRoute } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 
 interface AppointmentPublic {
+  salonName?: string;
   clientName: string;
   employeeName: string;
   serviceName: string;

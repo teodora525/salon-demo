@@ -17,17 +17,20 @@ import java.util.UUID;
 @Setter
 @NoArgsConstructor
 @Entity
-@Table(name = "invoices", indexes = {
-        @Index(name = "idx_invoice_number", columnList = "invoice_number", unique = true),
-        @Index(name = "idx_invoice_date", columnList = "invoice_date")
-})
-public class Invoice {
+@Table(name = "invoices",
+        uniqueConstraints = {
+                @UniqueConstraint(name = "uk_invoices_salon_number", columnNames = {"salon_id", "invoice_number"})
+        },
+        indexes = {
+                @Index(name = "idx_invoice_date", columnList = "invoice_date")
+        })
+public class Invoice extends TenantScopedEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @Column(name = "invoice_number", nullable = false, unique = true, length = 30)
+    @Column(name = "invoice_number", nullable = false, length = 30)
     private String invoiceNumber;
 
     @JsonIgnore

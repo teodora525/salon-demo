@@ -18,7 +18,6 @@ export interface EmployeeMini {
 export class EmployeeVacationModalComponent implements OnChanges {
   @Input() open = false;
   @Input() employee!: EmployeeMini;
-  @Input() adminPin = '';
 
   @Output() close = new EventEmitter<void>();
 
@@ -82,7 +81,7 @@ export class EmployeeVacationModalComponent implements OnChanges {
     }
     this.saving = true;
     this.error = null;
-    this.service.addVacation(this.employee.id, { startDate, endDate, note }, this.adminPin).subscribe({
+    this.service.addVacation(this.employee.id, { startDate, endDate, note }).subscribe({
       next: () => {
         this.saving = false;
         this.showForm = false;
@@ -98,7 +97,7 @@ export class EmployeeVacationModalComponent implements OnChanges {
 
   remove(v: VacationPeriod): void {
     if (!confirm('Obrisati godišnji odmor?')) return;
-    this.service.deleteVacation(v.id, this.adminPin).subscribe({
+    this.service.deleteVacation(v.id).subscribe({
       next: () => this.load(),
       error: (e) => {
         this.error = e?.error?.message || 'Greška pri brisanju.';

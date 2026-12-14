@@ -14,15 +14,15 @@ import java.util.UUID;
 @NoArgsConstructor
 @Entity
 @Table(name = "salon_special_days", uniqueConstraints = {
-        @UniqueConstraint(columnNames = {"date"})
+        @UniqueConstraint(name = "uk_salon_special_days_salon_date", columnNames = {"salon_id", "date"})
 })
-public class SalonSpecialDay {
+public class SalonSpecialDay extends TenantScopedEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @Column(nullable = false, unique = true)
+    @Column(nullable = false)
     private LocalDate date;
 
     @Column(nullable = false)
