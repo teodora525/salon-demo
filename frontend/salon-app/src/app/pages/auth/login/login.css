@@ -40,9 +40,14 @@
 
 .auth-brand h1 {
   margin: 0 0 6px;
-  font-size: 26px;
+  font-size: 30px;
   font-weight: 800;
+  letter-spacing: -0.5px;
   color: #2b1a23;
+}
+
+.brand-dot {
+  color: #8c4a6b;
 }
 
 .auth-brand p {

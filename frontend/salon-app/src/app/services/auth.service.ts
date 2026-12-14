@@ -55,9 +55,9 @@ export class AuthService {
 
   get salonName(): string {
     if (this.isSuperAdmin() && !this.salonSubject.value) {
-      return 'Super Admin Panel';
+      return 'Termino.';
     }
-    return this.salonSubject.value?.name || 'Salon';
+    return this.salonSubject.value?.name || 'Termino.';
   }
 
   get currency(): string {
@@ -197,11 +197,11 @@ export class AuthService {
 
   private syncDocumentTitle(salon: SalonDto | null): void {
     if (salon?.name) {
-      this.titleService.setTitle(`${salon.name} — Salon`);
+      this.titleService.setTitle(`${salon.name} — Termino.`);
     } else if (this.isSuperAdmin()) {
-      this.titleService.setTitle('Super Admin — Salon SaaS');
+      this.titleService.setTitle('Super Admin — Termino.');
     } else {
-      this.titleService.setTitle('Salon SaaS');
+      this.titleService.setTitle('Termino.');
     }
   }
 
