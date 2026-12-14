@@ -18,7 +18,8 @@ jobs:
           script: |
             set -e
             cd /root/salon-demo
-            git pull origin main
+            git fetch origin main
+            git reset --hard origin/main
             docker run --rm -v "$(pwd)/frontend/salon-app:/app" -w /app node:20-alpine sh -c "npm install && npm run build"
             docker compose build backend
             docker compose up -d
