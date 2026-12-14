@@ -1,6 +1,6 @@
 <div align="center">
 
-# 💇‍♀️ Salon Management System
+#  Salon Management System
 
 ### Modern Full-Stack Application for Hair Salon Operations
 
