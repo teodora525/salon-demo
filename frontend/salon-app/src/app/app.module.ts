@@ -28,7 +28,7 @@ import { EmployeeVacationModalComponent } from './pages/employees/employee-vacat
 import { ReportsComponent } from './pages/reports/reports';
 import { SmsActionComponent } from './pages/sms-action/sms-action';
 import { LoginComponent } from './pages/auth/login/login';
-import { RegisterComponent } from './pages/auth/register/register';
+import { SuperAdminComponent } from './pages/super-admin/super-admin';
 
 import { BaseChartDirective, provideCharts, withDefaultRegisterables } from 'ng2-charts';
 
@@ -54,7 +54,7 @@ import { BaseChartDirective, provideCharts, withDefaultRegisterables } from 'ng2
     ReportsComponent,
     SmsActionComponent,
     LoginComponent,
-    RegisterComponent
+    SuperAdminComponent
   ],
   imports: [
     BrowserModule,

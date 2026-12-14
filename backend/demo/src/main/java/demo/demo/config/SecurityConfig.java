@@ -54,10 +54,9 @@ public class SecurityConfig {
                 )
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                        // Public authentication endpoints
+                        // Public authentication endpoints (no self-service registration — salons are created only by SUPER_ADMIN)
                         .requestMatchers(
                                 "/api/auth/login",
-                                "/api/auth/register",
                                 "/api/auth/refresh",
                                 "/api/auth/logout"
                         ).permitAll()
@@ -67,6 +66,8 @@ public class SecurityConfig {
                                 "/api/appointments/confirm/**",
                                 "/api/appointments/cancel/**"
                         ).permitAll()
+                        // Platform owner (SUPER_ADMIN) endpoints
+                        .requestMatchers("/api/super-admin/**").hasRole("SUPER_ADMIN")
                         // Admin & manager-only endpoints
                         .requestMatchers("/api/admin/**").hasAnyRole("SALON_OWNER", "MANAGER", "SUPER_ADMIN")
                         .requestMatchers("/api/salon/users/**").hasAnyRole("SALON_OWNER", "MANAGER", "SUPER_ADMIN")

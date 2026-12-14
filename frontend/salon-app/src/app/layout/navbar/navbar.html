@@ -5,7 +5,13 @@
     <span class="brand">{{ auth.salonName }}</span>
   </div>
 
-  <ul class="nav-links">
+  <!-- Meni za Super Admina (vlasnika platforme) -->
+  <ul class="nav-links" *ngIf="auth.isSuperAdmin() && !auth.currentUser?.salonId">
+    <li routerLink="/super-admin" routerLinkActive="active">Saloni</li>
+  </ul>
+
+  <!-- Meni za salon korisnike -->
+  <ul class="nav-links" *ngIf="!auth.isSuperAdmin() || auth.currentUser?.salonId">
     <li routerLink="/reservations" routerLinkActive="active">Rezervacije</li>
     <li routerLink="/clients" routerLinkActive="active">Klijenti</li>
     <li routerLink="/employees" routerLinkActive="active">Zaposleni</li>
@@ -20,7 +26,9 @@
   <div class="navbar-right" *ngIf="auth.currentUser as user">
     <div class="user-pill" [title]="user.email">
       <span class="user-name">{{ user.firstName }}</span>
-      <span class="user-role">{{ user.role === 'SALON_OWNER' ? 'Vlasnik' : (user.role === 'MANAGER' ? 'Menadžer' : 'Osoblje') }}</span>
+      <span class="user-role">
+        {{ user.role === 'SUPER_ADMIN' ? 'Super Admin' : (user.role === 'SALON_OWNER' ? 'Vlasnik' : (user.role === 'MANAGER' ? 'Menadžer' : 'Osoblje')) }}
+      </span>
     </div>
     <button class="logout-btn" type="button" (click)="logout()">Odjava</button>
   </div>

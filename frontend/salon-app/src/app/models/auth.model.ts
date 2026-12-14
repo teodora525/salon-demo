@@ -39,7 +39,7 @@ export interface LoginRequest {
   password: string;
 }
 
-export interface RegisterRequest {
+export interface CreateSalonRequest {
   salonName: string;
   salonPhone?: string;
   salonAddress?: string;
@@ -48,6 +48,21 @@ export interface RegisterRequest {
   lastName: string;
   email: string;
   password: string;
+}
+
+export interface SalonSummaryDto {
+  id: string;
+  name: string;
+  slug: string;
+  phone?: string;
+  address?: string;
+  currency: string;
+  status: SalonStatus;
+  active: boolean;
+  ownerEmail: string;
+  ownerName: string;
+  userCount: number;
+  createdAt?: string;
 }
 
 export interface SalonProfileUpdateRequest {

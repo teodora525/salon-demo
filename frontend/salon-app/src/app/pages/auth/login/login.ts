@@ -35,8 +35,12 @@ export class LoginComponent {
     this.error = '';
 
     this.auth.login(this.form.value).subscribe({
-      next: () => {
+      next: (res) => {
         this.loading = false;
+        if (res.user.role === 'SUPER_ADMIN' && !res.user.salonId) {
+          this.router.navigateByUrl('/super-admin');
+          return;
+        }
         const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl') || '/reservations';
         this.router.navigateByUrl(returnUrl);
       },

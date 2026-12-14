@@ -1,0 +1,132 @@
+<div class="container sa-page">
+  <div class="topbar">
+    <div>
+      <h2>Upravljanje salonima (Super Admin)</h2>
+      <p class="muted">Samo vi kao vlasnik platforme možete dodavati i aktivirati/suspendovati salone.</p>
+    </div>
+    <div class="actions">
+      <button class="btn btn-primary" (click)="toggleForm()">
+        {{ showCreateForm ? 'Zatvori formu' : '+ Dodaj novi salon' }}
+      </button>
+    </div>
+  </div>
+
+  <div class="msg-ok" *ngIf="successMsg">{{ successMsg }}</div>
+  <div class="msg-err" *ngIf="errorMsg">{{ errorMsg }}</div>
+
+  <!-- Forma za kreiranje novog salona -->
+  <div class="card sa-card" *ngIf="showCreateForm">
+    <div class="card-body">
+      <h3>Novi salon i vlasnički nalog</h3>
+
+      <form [formGroup]="form" (ngSubmit)="createSalon()" class="sa-grid">
+        <div class="field">
+          <label>Naziv salona *</label>
+          <input class="input" formControlName="salonName" placeholder="npr. Studio Elegance" />
+        </div>
+
+        <div class="field">
+          <label>Valuta *</label>
+          <select class="input" formControlName="currency">
+            <option *ngFor="let c of currencies" [value]="c">{{ c }}</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>Telefon salona</label>
+          <input class="input" formControlName="salonPhone" placeholder="+38160..." />
+        </div>
+
+        <div class="field">
+          <label>Adresa salona</label>
+          <input class="input" formControlName="salonAddress" placeholder="Ulica i grad" />
+        </div>
+
+        <div class="field">
+          <label>Ime vlasnika *</label>
+          <input class="input" formControlName="firstName" placeholder="Ime" />
+        </div>
+
+        <div class="field">
+          <label>Prezime vlasnika *</label>
+          <input class="input" formControlName="lastName" placeholder="Prezime" />
+        </div>
+
+        <div class="field">
+          <label>Email za prijavu vlasnika *</label>
+          <input class="input" type="email" formControlName="email" placeholder="vlasnik@salon.rs" />
+        </div>
+
+        <div class="field">
+          <label>Početna lozinka (min. 6 karaktera) *</label>
+          <input class="input" type="password" formControlName="password" placeholder="••••••••" />
+        </div>
+
+        <div class="field-full">
+          <button type="submit" class="btn btn-primary" [disabled]="saving">
+            {{ saving ? 'Kreiranje...' : 'Kreiraj salon' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Lista svih salona -->
+  <div class="card sa-card">
+    <div class="card-body">
+      <h3>Svi saloni na platformi ({{ salons.length }})</h3>
+
+      <p *ngIf="loading" class="muted">Učitavanje...</p>
+
+      <table *ngIf="!loading && salons.length > 0" class="table">
+        <thead>
+          <tr>
+            <th>Salon</th>
+            <th>Slug</th>
+            <th>Vlasnik (Email)</th>
+            <th>Valuta</th>
+            <th>Korisnika</th>
+            <th>Status</th>
+            <th>Akcije</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let s of salons">
+            <td>
+              <strong>{{ s.name }}</strong>
+              <div class="muted small" *ngIf="s.address">{{ s.address }}</div>
+            </td>
+            <td><code>{{ s.slug }}</code></td>
+            <td>
+              <div>{{ s.ownerName }}</div>
+              <div class="muted small">{{ s.ownerEmail }}</div>
+            </td>
+            <td>{{ s.currency }}</td>
+            <td>{{ s.userCount }}</td>
+            <td>
+              <span class="badge" [class.badge-suspended]="s.status === 'SUSPENDED' || s.status === 'CANCELED'">
+                {{ s.status }}
+              </span>
+            </td>
+            <td>
+              <div class="actions">
+                <button
+                  *ngIf="s.status !== 'ACTIVE'"
+                  class="btn btn-primary"
+                  (click)="changeStatus(s, 'ACTIVE')">
+                  Aktiviraj
+                </button>
+                <button
+                  *ngIf="s.status === 'ACTIVE' || s.status === 'TRIAL'"
+                  class="btn btn-danger"
+                  (click)="changeStatus(s, 'SUSPENDED')">
+                  Suspenduj
+                </button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

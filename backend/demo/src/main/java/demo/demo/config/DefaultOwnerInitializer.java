@@ -16,8 +16,8 @@ import org.springframework.stereotype.Component;
 import java.util.Locale;
 
 /**
- * Bootstraps an initial SALON_OWNER user when migrating an existing single-tenant DB
- * or starting with an empty users table so operators can immediately sign in.
+ * Ensures the platform SUPER_ADMIN account exists and bootstraps an initial
+ * SALON_OWNER for a migrated single-tenant database when needed.
  */
 @Slf4j
 @Component
@@ -28,6 +28,12 @@ public class DefaultOwnerInitializer implements ApplicationRunner {
     private final SalonRepository salonRepository;
     private final PasswordEncoder passwordEncoder;
 
+    @Value("${app.bootstrap.superadmin-email:superadmin@salon.rs}")
+    private String superAdminEmail;
+
+    @Value("${app.bootstrap.superadmin-password:super1234}")
+    private String superAdminPassword;
+
     @Value("${app.bootstrap.owner-email:admin@salon.rs}")
     private String defaultOwnerEmail;
 
@@ -36,27 +42,39 @@ public class DefaultOwnerInitializer implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        if (userRepository.count() > 0) {
-            return;
+        String normalizedSuperEmail = superAdminEmail.trim().toLowerCase(Locale.ROOT);
+        if (!userRepository.existsByEmailIgnoreCase(normalizedSuperEmail)) {
+            User superAdmin = new User();
+            superAdmin.setSalonId(null);
+            superAdmin.setEmail(normalizedSuperEmail);
+            superAdmin.setPasswordHash(passwordEncoder.encode(superAdminPassword));
+            superAdmin.setFirstName("Platform");
+            superAdmin.setLastName("Admin");
+            superAdmin.setRole(UserRole.SUPER_ADMIN);
+            superAdmin.setActive(true);
+            superAdmin.setEmailVerified(true);
+            userRepository.save(superAdmin);
+            log.warn("DefaultOwnerInitializer created SUPER_ADMIN '{}'. Please change the password immediately in production!",
+                    superAdmin.getEmail());
         }
 
+        String normalizedOwnerEmail = defaultOwnerEmail.trim().toLowerCase(Locale.ROOT);
         Salon defaultSalon = salonRepository.findFirstByOrderByCreatedAtAsc().orElse(null);
-        if (defaultSalon == null) {
-            return;
+        if (defaultSalon != null
+                && userRepository.findBySalonIdOrderByCreatedAtAsc(defaultSalon.getId()).isEmpty()
+                && !userRepository.existsByEmailIgnoreCase(normalizedOwnerEmail)) {
+            User owner = new User();
+            owner.setSalonId(defaultSalon.getId());
+            owner.setEmail(normalizedOwnerEmail);
+            owner.setPasswordHash(passwordEncoder.encode(defaultOwnerPassword));
+            owner.setFirstName("Admin");
+            owner.setLastName("Vlasnik");
+            owner.setRole(UserRole.SALON_OWNER);
+            owner.setActive(true);
+            owner.setEmailVerified(true);
+            userRepository.save(owner);
+            log.warn("DefaultOwnerInitializer created initial owner '{}' for salon '{}'.",
+                    owner.getEmail(), defaultSalon.getName());
         }
-
-        User owner = new User();
-        owner.setSalonId(defaultSalon.getId());
-        owner.setEmail(defaultOwnerEmail.trim().toLowerCase(Locale.ROOT));
-        owner.setPasswordHash(passwordEncoder.encode(defaultOwnerPassword));
-        owner.setFirstName("Admin");
-        owner.setLastName("Vlasnik");
-        owner.setRole(UserRole.SALON_OWNER);
-        owner.setActive(true);
-        owner.setEmailVerified(true);
-        userRepository.save(owner);
-
-        log.warn("DefaultOwnerInitializer created initial owner '{}' for salon '{}'. Please change the password immediately in production!",
-                owner.getEmail(), defaultSalon.getName());
     }
 }

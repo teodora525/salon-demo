@@ -15,7 +15,7 @@ import { SalonProfileComponent } from './pages/settings/salon-profile/salon-prof
 import { ReportsComponent } from './pages/reports/reports';
 import { SmsActionComponent } from './pages/sms-action/sms-action';
 import { LoginComponent } from './pages/auth/login/login';
-import { RegisterComponent } from './pages/auth/register/register';
+import { SuperAdminComponent } from './pages/super-admin/super-admin';
 import { authGuard, guestGuard, roleGuard } from './guards/auth.guard';
 
 const MANAGER_ROLES = ['SALON_OWNER', 'MANAGER', 'SUPER_ADMIN'];
@@ -23,9 +23,11 @@ const MANAGER_ROLES = ['SALON_OWNER', 'MANAGER', 'SUPER_ADMIN'];
 const routes: Routes = [
   { path: '', redirectTo: 'reservations', pathMatch: 'full' },
 
-  // Public auth pages
+  // Public login page (no public registration — salons are created only by SUPER_ADMIN)
   { path: 'login', component: LoginComponent, canActivate: [guestGuard], data: { hideNavbar: true } },
-  { path: 'register', component: RegisterComponent, canActivate: [guestGuard], data: { hideNavbar: true } },
+
+  // Platform owner (Super Admin) panel
+  { path: 'super-admin', component: SuperAdminComponent, canActivate: [roleGuard], data: { roles: ['SUPER_ADMIN'] } },
 
   // Protected salon workspace routes
   { path: 'clients', component: ClientListComponent, canActivate: [authGuard] },

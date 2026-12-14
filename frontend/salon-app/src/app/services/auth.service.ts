@@ -5,11 +5,13 @@ import { Router } from '@angular/router';
 import { BehaviorSubject, Observable, tap } from 'rxjs';
 import {
   AuthResponse,
+  CreateSalonRequest,
   CreateSalonUserRequest,
   LoginRequest,
-  RegisterRequest,
   SalonDto,
   SalonProfileUpdateRequest,
+  SalonStatus,
+  SalonSummaryDto,
   UserDto,
   UserRole
 } from '../models/auth.model';
@@ -52,6 +54,9 @@ export class AuthService {
   }
 
   get salonName(): string {
+    if (this.isSuperAdmin() && !this.salonSubject.value) {
+      return 'Super Admin Panel';
+    }
     return this.salonSubject.value?.name || 'Salon';
   }
 
@@ -68,18 +73,16 @@ export class AuthService {
     return !!role && roles.includes(role);
   }
 
+  isSuperAdmin(): boolean {
+    return this.hasRole('SUPER_ADMIN');
+  }
+
   isManagerOrOwner(): boolean {
     return this.hasRole('SALON_OWNER', 'MANAGER', 'SUPER_ADMIN');
   }
 
   login(req: LoginRequest): Observable<AuthResponse> {
     return this.http.post<AuthResponse>('/api/auth/login', req).pipe(
-      tap(res => this.persistSession(res))
-    );
-  }
-
-  register(req: RegisterRequest): Observable<AuthResponse> {
-    return this.http.post<AuthResponse>('/api/auth/register', req).pipe(
       tap(res => this.persistSession(res))
     );
   }
@@ -101,12 +104,29 @@ export class AuthService {
         if (res.salon) {
           localStorage.setItem(SALON_KEY, JSON.stringify(res.salon));
           this.salonSubject.next(res.salon);
-          this.syncDocumentTitle(res.salon);
+        } else {
+          localStorage.removeItem(SALON_KEY);
+          this.salonSubject.next(null);
         }
+        this.syncDocumentTitle(res.salon);
       })
     );
   }
 
+  // Super Admin endpoints (creating & managing salons)
+  listAllSalons(): Observable<SalonSummaryDto[]> {
+    return this.http.get<SalonSummaryDto[]>('/api/super-admin/salons');
+  }
+
+  createSalon(req: CreateSalonRequest): Observable<SalonSummaryDto> {
+    return this.http.post<SalonSummaryDto>('/api/super-admin/salons', req);
+  }
+
+  updateSalonStatus(salonId: string, status: SalonStatus): Observable<SalonSummaryDto> {
+    return this.http.patch<SalonSummaryDto>(`/api/super-admin/salons/${salonId}/status`, { status });
+  }
+
+  // Salon owner/manager endpoints
   updateSalonProfile(req: SalonProfileUpdateRequest): Observable<SalonDto> {
     return this.http.put<SalonDto>('/api/salon/profile', req).pipe(
       tap(salon => {
@@ -149,7 +169,6 @@ export class AuthService {
     localStorage.removeItem(REFRESH_TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
     localStorage.removeItem(SALON_KEY);
-    localStorage.removeItem('adminPin');
     this.userSubject.next(null);
     this.salonSubject.next(null);
     this.syncDocumentTitle(null);
@@ -169,12 +188,21 @@ export class AuthService {
     if (res.salon) {
       localStorage.setItem(SALON_KEY, JSON.stringify(res.salon));
       this.salonSubject.next(res.salon);
-      this.syncDocumentTitle(res.salon);
+    } else {
+      localStorage.removeItem(SALON_KEY);
+      this.salonSubject.next(null);
     }
+    this.syncDocumentTitle(res.salon);
   }
 
   private syncDocumentTitle(salon: SalonDto | null): void {
-    this.titleService.setTitle(salon?.name ? `${salon.name} — Salon` : 'Salon SaaS');
+    if (salon?.name) {
+      this.titleService.setTitle(`${salon.name} — Salon`);
+    } else if (this.isSuperAdmin()) {
+      this.titleService.setTitle('Super Admin — Salon SaaS');
+    } else {
+      this.titleService.setTitle('Salon SaaS');
+    }
   }
 
   private readStored<T>(key: string): T | null {

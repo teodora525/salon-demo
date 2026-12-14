@@ -35,48 +35,6 @@ public class AuthService {
     private final JwtService jwtService;
 
     @Transactional
-    public AuthResponse register(RegisterRequest req) {
-        String normalizedEmail = req.getEmail().trim().toLowerCase(Locale.ROOT);
-        if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
-            throw new BusinessRuleException("Korisnik sa ovom email adresom već postoji.");
-        }
-
-        // 1. Create Salon
-        Salon salon = new Salon();
-        salon.setName(req.getSalonName().trim());
-        salon.setSlug(generateUniqueSlug(req.getSalonName()));
-        salon.setPhone(req.getSalonPhone() != null ? req.getSalonPhone().trim() : null);
-        salon.setAddress(req.getSalonAddress() != null ? req.getSalonAddress().trim() : null);
-        salon.setCurrency((req.getCurrency() != null && !req.getCurrency().isBlank())
-                ? req.getCurrency().trim().toUpperCase(Locale.ROOT)
-                : "RSD");
-        salon.setTimezone("Europe/Belgrade");
-        salon.setStatus(SalonStatus.TRIAL);
-        salon.setMaxWorkersShift1(3);
-        salon.setMaxWorkersShift2(3);
-        salon.setActive(true);
-        salon = salonRepository.save(salon);
-
-        // 2. Provision default working hours & shift definitions for the new salon
-        provisionSalonDefaults(salon.getId());
-
-        // 3. Create SALON_OWNER user
-        User owner = new User();
-        owner.setSalonId(salon.getId());
-        owner.setEmail(normalizedEmail);
-        owner.setPasswordHash(passwordEncoder.encode(req.getPassword()));
-        owner.setFirstName(req.getFirstName().trim());
-        owner.setLastName(req.getLastName().trim());
-        owner.setRole(UserRole.SALON_OWNER);
-        owner.setActive(true);
-        owner.setEmailVerified(false);
-        owner.setLastLoginAt(LocalDateTime.now());
-        owner = userRepository.save(owner);
-
-        return issueTokens(owner, salon);
-    }
-
-    @Transactional
     public AuthResponse login(LoginRequest req) {
         String normalizedEmail = req.getEmail().trim().toLowerCase(Locale.ROOT);
         User user = userRepository.findByEmailIgnoreCase(normalizedEmail)
