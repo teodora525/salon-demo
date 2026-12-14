@@ -6,6 +6,7 @@ import demo.demo.exception.BusinessRuleException;
 import demo.demo.exception.ResourceNotFoundException;
 import demo.demo.repository.EmployeeRepository;
 import demo.demo.repository.VacationPeriodRepository;
+import demo.demo.security.TenantContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,22 +24,22 @@ public class VacationService {
 
     @Transactional(readOnly = true)
     public List<VacationPeriod> getByEmployee(UUID employeeId) {
-        return vacationRepo.findByEmployeeId(employeeId);
+        UUID salonId = TenantContext.requireCurrentSalonId();
+        return vacationRepo.findBySalonIdAndEmployeeId(salonId, employeeId);
     }
 
     @Transactional
     public VacationPeriod create(UUID employeeId, VacationRequest req) {
-        if (!req.getEndDate().isAfter(req.getStartDate()) && !req.getEndDate().equals(req.getStartDate())) {
-            throw new BusinessRuleException("Datum završetka mora biti isti ili posle datuma početka.");
-        }
+        UUID salonId = TenantContext.requireCurrentSalonId();
         if (req.getEndDate().isBefore(req.getStartDate())) {
             throw new BusinessRuleException("Datum završetka mora biti isti ili posle datuma početka.");
         }
 
-        var employee = employeeRepo.findById(employeeId)
+        var employee = employeeRepo.findByIdAndSalonId(employeeId, salonId)
                 .orElseThrow(() -> new ResourceNotFoundException("Employee", employeeId));
 
         VacationPeriod vp = new VacationPeriod();
+        vp.setSalonId(salonId);
         vp.setEmployee(employee);
         vp.setStartDate(req.getStartDate());
         vp.setEndDate(req.getEndDate());
@@ -48,7 +49,8 @@ public class VacationService {
 
     @Transactional
     public void delete(UUID id) {
-        VacationPeriod vp = vacationRepo.findById(id)
+        UUID salonId = TenantContext.requireCurrentSalonId();
+        VacationPeriod vp = vacationRepo.findByIdAndSalonId(id, salonId)
                 .orElseThrow(() -> new ResourceNotFoundException("VacationPeriod", id));
 
         if (!vp.getStartDate().isAfter(LocalDate.now())) {

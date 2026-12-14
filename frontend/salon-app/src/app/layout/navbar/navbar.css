@@ -137,6 +137,55 @@
   box-shadow: var(--focus);
 }
 
+.navbar-right{
+  display:flex;
+  align-items:center;
+  gap: 10px;
+}
+
+.user-pill{
+  display:flex;
+  align-items:center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255,255,255,.72);
+  border: 1px solid rgba(148,163,184,.30);
+  font-size: 13px;
+}
+
+.user-name{
+  font-weight: 800;
+  color: rgba(15,23,42,.9);
+}
+
+.user-role{
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--brand-soft, rgba(140,74,107,.12));
+  color: var(--brandDeep, #6e3552);
+}
+
+.logout-btn{
+  cursor:pointer;
+  border: 1px solid rgba(140,74,107,.28);
+  background: rgba(255,255,255,.8);
+  color: #6e3552;
+  font-size: 13px;
+  font-weight: 800;
+  padding: 8px 14px;
+  border-radius: 999px;
+  transition: all .15s ease;
+}
+
+.logout-btn:hover{
+  background: #8c4a6b;
+  color: #fff;
+  border-color: #8c4a6b;
+}
+
 /* ===== Responsive ===== */
 @media (max-width: 900px){
   .navbar{

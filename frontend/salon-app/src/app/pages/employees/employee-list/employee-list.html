@@ -1,7 +1,7 @@
 <div class="container">
   <div class="topbar">
     <h2>Zaposleni</h2>
-    <div class="actions">
+    <div class="actions" *ngIf="auth.isManagerOrOwner()">
       <button class="btn btn-primary" (click)="add()">+ Dodaj zaposlenog</button>
     </div>
   </div>
@@ -45,7 +45,7 @@
           <th>Uloga</th>
           <th>Telefon</th>
           <th>Slava</th>
-          <th>Akcije</th>
+          <th *ngIf="auth.isManagerOrOwner()">Akcije</th>
         </tr>
         </thead>
 
@@ -56,7 +56,7 @@
           <td><span class="badge">{{ roleLabel(e.role) }}</span></td>
           <td>{{ e.phoneNumber }}</td>
           <td>{{ e.patronSaintDay || '-' }}</td>
-          <td>
+          <td *ngIf="auth.isManagerOrOwner()">
             <div class="actions">
               <button class="btn" (click)="edit(e.id!)">Uredi</button>
               <button class="btn" (click)="openVacations(e)">Godišnji</button>
@@ -75,34 +75,9 @@
   </div>
 </div>
 
-<div class="modal-backdrop" *ngIf="pinModalOpen" (click)="dismissPin()"></div>
-<div class="modal" *ngIf="pinModalOpen">
-  <h3>Admin šifra</h3>
-  <p>Unesi admin šifru za potvrdu.</p>
-
-  <input
-    class="input"
-    type="password"
-    placeholder="Šifra"
-    [(ngModel)]="pinInput"
-    (keydown.enter)="confirmPin()"
-    autofocus
-  />
-
-  <div class="err" *ngIf="pinError">{{ pinError }}</div>
-
-  <div class="row">
-    <button class="btn btn-primary" (click)="confirmPin()" [disabled]="pinVerifying">
-      {{ pinVerifying ? 'Proveravanje...' : 'Potvrdi' }}
-    </button>
-    <button class="btn" (click)="dismissPin()">Otkaži</button>
-  </div>
-</div>
-
 <app-employee-vacation-modal
   *ngIf="vacationEmployee"
   [open]="vacationModalOpen"
   [employee]="vacationEmployee"
-  [adminPin]="confirmedPin"
   (close)="vacationModalOpen = false">
 </app-employee-vacation-modal>

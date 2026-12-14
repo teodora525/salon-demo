@@ -17,7 +17,7 @@ import java.util.UUID;
 @Table(name = "shift_overrides", uniqueConstraints = {
         @UniqueConstraint(columnNames = {"employee_id", "date"})
 })
-public class ShiftOverride {
+public class ShiftOverride extends TenantScopedEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)

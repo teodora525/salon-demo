@@ -1,0 +1,159 @@
+<div class="container settings-page">
+  <div class="topbar">
+    <div>
+      <h2>Podešavanja salona</h2>
+      <p class="muted" *ngIf="auth.currentSalon as s">
+        Slug: <strong>{{ s.slug }}</strong> &middot; Status: <strong>{{ s.status }}</strong>
+      </p>
+    </div>
+  </div>
+
+  <!-- 1. Profil salona -->
+  <div class="card section-card">
+    <div class="card-body">
+      <h3>Profil salona</h3>
+      <div class="msg-ok" *ngIf="profileMsg">{{ profileMsg }}</div>
+      <div class="msg-err" *ngIf="profileErr">{{ profileErr }}</div>
+
+      <form [formGroup]="profileForm" (ngSubmit)="saveProfile()" class="form-grid">
+        <div class="field">
+          <label>Naziv salona *</label>
+          <input class="input" formControlName="name" />
+        </div>
+
+        <div class="field">
+          <label>Telefon</label>
+          <input class="input" formControlName="phone" />
+        </div>
+
+        <div class="field">
+          <label>Adresa</label>
+          <input class="input" formControlName="address" />
+        </div>
+
+        <div class="field">
+          <label>URL logotipa (opciono)</label>
+          <input class="input" formControlName="logoUrl" placeholder="https://..." />
+        </div>
+
+        <div class="field">
+          <label>Valuta *</label>
+          <select class="input" formControlName="currency">
+            <option *ngFor="let c of currencies" [value]="c">{{ c }}</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>Vremenska zona *</label>
+          <select class="input" formControlName="timezone">
+            <option *ngFor="let tz of timezones" [value]="tz">{{ tz }}</option>
+          </select>
+        </div>
+
+        <div class="field-full">
+          <button type="submit" class="btn btn-primary" [disabled]="savingProfile">
+            {{ savingProfile ? 'Čuvanje...' : 'Sačuvaj profil salona' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. Korisnički nalozi salona -->
+  <div class="card section-card">
+    <div class="card-body">
+      <h3>Korisnički nalozi (Pristup aplikaciji)</h3>
+      <div class="msg-ok" *ngIf="userMsg">{{ userMsg }}</div>
+      <div class="msg-err" *ngIf="userErr">{{ userErr }}</div>
+
+      <form [formGroup]="userForm" (ngSubmit)="createUser()" class="form-grid user-create-form">
+        <div class="field">
+          <label>Ime *</label>
+          <input class="input" formControlName="firstName" placeholder="Ime" />
+        </div>
+        <div class="field">
+          <label>Prezime *</label>
+          <input class="input" formControlName="lastName" placeholder="Prezime" />
+        </div>
+        <div class="field">
+          <label>Email *</label>
+          <input class="input" type="email" formControlName="email" placeholder="korisnik@salon.rs" />
+        </div>
+        <div class="field">
+          <label>Početna lozinka *</label>
+          <input class="input" type="password" formControlName="password" placeholder="Min. 6 karaktera" />
+        </div>
+        <div class="field">
+          <label>Uloga *</label>
+          <select class="input" formControlName="role">
+            <option value="STAFF">Osoblje (Rezervacije, Klijenti, Kasa)</option>
+            <option value="MANAGER">Menadžer (+ Zaposleni i Izveštaji)</option>
+            <option *ngIf="auth.hasRole('SALON_OWNER', 'SUPER_ADMIN')" value="SALON_OWNER">Vlasnik (Pun pristup)</option>
+          </select>
+        </div>
+        <div class="field field-btn">
+          <button type="submit" class="btn btn-primary" [disabled]="savingUser">
+            {{ savingUser ? 'Dodavanje...' : '+ Dodaj korisnika' }}
+          </button>
+        </div>
+      </form>
+
+      <p *ngIf="loadingUsers" class="muted">Učitavanje korisnika...</p>
+
+      <table *ngIf="!loadingUsers && users.length > 0" class="table">
+        <thead>
+          <tr>
+            <th>Ime i prezime</th>
+            <th>Email</th>
+            <th>Uloga</th>
+            <th>Status</th>
+            <th>Akcija</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let u of users">
+            <td>{{ u.firstName }} {{ u.lastName }}</td>
+            <td>{{ u.email }}</td>
+            <td><span class="badge">{{ roleName(u.role) }}</span></td>
+            <td>{{ u.active ? 'Aktivan' : 'Deaktiviran' }}</td>
+            <td>
+              <button
+                *ngIf="u.id !== auth.currentUser?.id"
+                class="btn"
+                [class.btn-danger]="u.active"
+                (click)="toggleActive(u)">
+                {{ u.active ? 'Deaktiviraj' : 'Aktiviraj' }}
+              </button>
+              <span *ngIf="u.id === auth.currentUser?.id" class="muted">Vi</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 3. Promena lozinke -->
+  <div class="card section-card">
+    <div class="card-body">
+      <h3>Promena moje lozinke</h3>
+      <div class="msg-ok" *ngIf="passwordMsg">{{ passwordMsg }}</div>
+      <div class="msg-err" *ngIf="passwordErr">{{ passwordErr }}</div>
+
+      <form [formGroup]="passwordForm" (ngSubmit)="changePassword()" class="form-grid">
+        <div class="field">
+          <label>Trenutna lozinka *</label>
+          <input class="input" type="password" formControlName="currentPassword" />
+        </div>
+        <div class="field">
+          <label>Nova lozinka (min. 6 karaktera) *</label>
+          <input class="input" type="password" formControlName="newPassword" />
+        </div>
+        <div class="field-full">
+          <button type="submit" class="btn btn-primary" [disabled]="savingPassword">
+            {{ savingPassword ? 'Menjanje...' : 'Promeni lozinku' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>

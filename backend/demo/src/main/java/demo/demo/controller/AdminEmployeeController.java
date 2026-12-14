@@ -14,7 +14,7 @@ import java.util.UUID;
 
 /**
  * Admin-only employee management endpoints.
- * All routes under /api/admin/** are protected by AdminAuthorizationFilter (X-Admin-PIN).
+ * Protected by JWT authentication with SALON_OWNER / MANAGER / SUPER_ADMIN roles.
  */
 @RestController
 @RequestMapping("/api/admin/employees")

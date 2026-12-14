@@ -16,6 +16,6 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
 
     Optional<Notification> findByAppointmentIdAndNotificationType(UUID appointmentId, NotificationType type);
 
-    List<Notification> findByStatusAndScheduledTimeBetween(
-            NotificationStatus status, LocalDateTime from, LocalDateTime to);
+    List<Notification> findBySalonIdAndStatusAndScheduledTimeBetween(
+            UUID salonId, NotificationStatus status, LocalDateTime from, LocalDateTime to);
 }

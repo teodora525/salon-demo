@@ -1,6 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { EmployeeService } from '../../../services/employee.service';
+import { AuthService } from '../../../services/auth.service';
 import { Employee, EmployeeRole } from '../../../models/employee.model';
 import { EmployeeMini } from '../employee-vacation-modal/employee-vacation-modal';
 import { roleLabel } from '../../../shared/label-maps';
@@ -17,8 +18,7 @@ export class EmployeeList implements OnInit {
   employees: Employee[] = [];
   filteredEmployees: Employee[] = [];
 
-  // UI state
-  q = ''; // search text
+  q = '';
   roleFilter: EmployeeRole | 'ALL' = 'ALL';
   roles: EmployeeRole[] = [];
 
@@ -27,18 +27,9 @@ export class EmployeeList implements OnInit {
   vacationModalOpen = false;
   vacationEmployee: EmployeeMini | null = null;
 
-  pinModalOpen = false;
-  pinInput = '';
-  pinError: string | null = null;
-  pinVerifying = false;
-  confirmedPin = '';
-  pinAction: 'add' | 'edit' | 'vacation' | 'delete' = 'vacation';
-  private pendingVacationEmployee: EmployeeMini | null = null;
-  private pendingDeleteId: string | null = null;
-  private pendingEditId: string | null = null;
-
   constructor(
     private service: EmployeeService,
+    public auth: AuthService,
     private router: Router
   ) {}
 
@@ -63,22 +54,25 @@ export class EmployeeList implements OnInit {
   }
 
   add(): void {
-    this.pinAction = 'add';
-    this.openPinModal();
+    this.router.navigate(['/employees/new']);
   }
 
   edit(id: string): void {
-    this.pendingEditId = id;
-    this.pinAction = 'edit';
-    this.openPinModal();
+    this.router.navigate(['/employees', id, 'edit']);
   }
 
   remove(id: string): void {
-    this.pendingDeleteId = id;
-    this.pinAction = 'delete';
-    this.pinInput = '';
-    this.pinError = null;
-    this.pinModalOpen = true;
+    if (!confirm('Da li ste sigurni da želite da deaktivirate ovog zaposlenog?')) return;
+    this.service.delete(id).subscribe({
+      next: () => {
+        this.employees = this.employees.filter(e => e.id !== id);
+        this.applyFilters();
+      },
+      error: (err) => {
+        console.error(err);
+        alert(err?.error?.message || 'Ne mogu da deaktiviram zaposlenog');
+      }
+    });
   }
 
   onSearchChange(value: string): void {
@@ -98,71 +92,9 @@ export class EmployeeList implements OnInit {
   }
 
   openVacations(e: Employee): void {
-    this.pendingVacationEmployee = { id: e.id!, firstName: e.firstName, lastName: e.lastName };
-    this.pinAction = 'vacation';
-    this.openPinModal();
+    this.vacationEmployee = { id: e.id!, firstName: e.firstName, lastName: e.lastName };
+    this.vacationModalOpen = true;
   }
-
-  dismissPin(): void {
-    this.pinModalOpen = false;
-    this.pendingDeleteId = null;
-    this.pendingEditId = null;
-    this.pendingVacationEmployee = null;
-  }
-
-  private openPinModal(): void {
-    this.pinInput = '';
-    this.pinError = null;
-    this.pinModalOpen = true;
-  }
-
-  confirmPin(): void {
-    const pin = (this.pinInput || '').trim();
-    if (!pin) { this.pinError = 'Unesi šifru.'; return; }
-    this.pinVerifying = true;
-    this.pinError = null;
-    this.service.verifyAdminPin(pin).subscribe({
-      next: () => {
-        this.pinVerifying = false;
-        this.pinModalOpen = false;
-        this.service.adminPin = pin;
-
-        if (this.pinAction === 'add') {
-          this.router.navigate(['/employees/new']);
-        } else if (this.pinAction === 'edit' && this.pendingEditId) {
-          this.router.navigate(['/employees', this.pendingEditId, 'edit']);
-          this.pendingEditId = null;
-        } else if (this.pinAction === 'vacation') {
-          this.confirmedPin = pin;
-          this.vacationEmployee = this.pendingVacationEmployee;
-          this.vacationModalOpen = true;
-          this.pendingVacationEmployee = null;
-        } else if (this.pinAction === 'delete' && this.pendingDeleteId) {
-          this.executeDelete(this.pendingDeleteId, pin);
-          this.pendingDeleteId = null;
-        }
-      },
-      error: () => {
-        this.pinError = 'Pogrešna šifra.';
-        this.pinInput = '';
-        this.pinVerifying = false;
-      }
-    });
-  }
-
-  private executeDelete(id: string, pin: string): void {
-    this.service.delete(id, pin).subscribe({
-      next: () => {
-        this.employees = this.employees.filter(e => e.id !== id);
-        this.applyFilters();
-      },
-      error: (err) => {
-        console.error(err);
-        alert('Ne mogu da deaktiviram zaposlenog');
-      }
-    });
-  }
-
 
   private applyFilters(): void {
     const q = (this.q || '').trim().toLowerCase();

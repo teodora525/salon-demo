@@ -3,6 +3,7 @@ package demo.demo.service;
 import demo.demo.domain.Appointment;
 import demo.demo.domain.Client;
 import demo.demo.domain.Employee;
+import demo.demo.domain.Salon;
 import demo.demo.domain.Service;
 import demo.demo.domain.enums.AppointmentStatus;
 import demo.demo.dto.AppointmentBookingRequest;
@@ -15,7 +16,9 @@ import demo.demo.exception.ResourceNotFoundException;
 import demo.demo.repository.AppointmentRepository;
 import demo.demo.repository.ClientRepository;
 import demo.demo.repository.EmployeeRepository;
+import demo.demo.repository.SalonRepository;
 import demo.demo.repository.ServiceRepository;
+import demo.demo.security.TenantContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,48 +36,37 @@ public class AppointmentService {
     private final EmployeeRepository employeeRepository;
     private final ClientRepository clientRepository;
     private final ServiceRepository serviceRepository;
+    private final SalonRepository salonRepository;
     private final SchedulingService schedulingService;
 
-    /**
-     * Books a new appointment.
-     *
-     * Business rules:
-     * - The employee must have a working shift on the requested date (not NOT_WORKING, not on vacation).
-     * - Overlapping times for the same employee are ALLOWED (parallel booking).
-     * - Conflict metadata is returned so the UI can stack overlapping appointments visually.
-     */
     @Transactional
     public AppointmentResponse bookAppointment(AppointmentBookingRequest request) {
-        Employee employee = employeeRepository.findById(request.getEmployeeId())
-                .orElseThrow(() -> new ResourceNotFoundException("Employee", request.getEmployeeId()));
+        UUID salonId = TenantContext.requireCurrentSalonId();
 
+        Employee employee = employeeRepository.findByIdAndSalonId(request.getEmployeeId(), salonId)
+                .orElseThrow(() -> new ResourceNotFoundException("Employee", request.getEmployeeId()));
         if (!employee.isActive()) {
             throw new BusinessRuleException("Employee is not active");
         }
 
-        Client client = clientRepository.findById(request.getClientId())
+        Client client = clientRepository.findByIdAndSalonId(request.getClientId(), salonId)
                 .orElseThrow(() -> new ResourceNotFoundException("Client", request.getClientId()));
-
         if (!client.isActive()) {
             throw new BusinessRuleException("Client is not active");
         }
 
-        Service service = serviceRepository.findById(request.getServiceId())
+        Service service = serviceRepository.findByIdAndSalonId(request.getServiceId(), salonId)
                 .orElseThrow(() -> new ResourceNotFoundException("Service", request.getServiceId()));
-
         if (!service.isActive()) {
             throw new BusinessRuleException("Service is not active");
         }
 
-        // Validate that the employee has a working shift on this date
         schedulingService.validateShiftCoverage(employee.getId(), request.getStartTime());
-
-        // Validate concurrency limit (rejects if employee already has maxConcurrentAppts overlapping)
         schedulingService.validateConcurrencyLimit(
                 employee, request.getStartTime(), service.getBaseDurationMinutes());
 
-        // Build the appointment
         Appointment appointment = new Appointment();
+        appointment.setSalonId(salonId);
         appointment.setClient(client);
         appointment.setEmployee(employee);
         appointment.setService(service);
@@ -86,13 +78,11 @@ public class AppointmentService {
 
         Appointment saved = appointmentRepository.save(appointment);
 
-        // Detect conflicts (parallel bookings) — informational only, not a rejection
         List<AppointmentConflictInfo> conflicts = schedulingService.detectConflicts(
                 employee.getId(),
                 saved.getStartTime(),
                 saved.getTotalDuration());
 
-        // Exclude the just-saved appointment from its own conflict list
         conflicts = conflicts.stream()
                 .filter(c -> !c.getConflictingAppointmentId().equals(saved.getId()))
                 .toList();
@@ -102,7 +92,8 @@ public class AppointmentService {
 
     @Transactional(readOnly = true)
     public AppointmentResponse getAppointment(UUID id) {
-        Appointment appointment = appointmentRepository.findById(id)
+        UUID salonId = TenantContext.requireCurrentSalonId();
+        Appointment appointment = appointmentRepository.findByIdAndSalonId(id, salonId)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment", id));
 
         List<AppointmentConflictInfo> conflicts = schedulingService.detectConflicts(
@@ -119,37 +110,38 @@ public class AppointmentService {
 
     @Transactional(readOnly = true)
     public List<AppointmentResponse> getAppointmentsByDate(LocalDate date) {
+        UUID salonId = TenantContext.requireCurrentSalonId();
         LocalDateTime dayStart = date.atStartOfDay();
         LocalDateTime dayEnd = date.plusDays(1).atStartOfDay();
 
-        return appointmentRepository.findByStartTimeBetweenEager(dayStart, dayEnd).stream()
+        return appointmentRepository.findBySalonIdAndStartTimeBetweenEager(salonId, dayStart, dayEnd).stream()
                 .map(appt -> toResponse(appt, Collections.emptyList()))
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public List<AppointmentResponse> getAppointmentsByEmployeeAndDate(UUID employeeId, LocalDate date) {
+        UUID salonId = TenantContext.requireCurrentSalonId();
         LocalDateTime dayStart = date.atStartOfDay();
         LocalDateTime dayEnd = date.plusDays(1).atStartOfDay();
 
-        return appointmentRepository.findByEmployeeIdAndStartTimeBetween(employeeId, dayStart, dayEnd).stream()
+        return appointmentRepository.findBySalonIdAndEmployeeIdAndStartTimeBetween(salonId, employeeId, dayStart, dayEnd).stream()
                 .map(appt -> toResponse(appt, Collections.emptyList()))
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public List<AppointmentResponse> getClientHistory(UUID clientId) {
-        return appointmentRepository.findByClientIdOrderByStartTimeDesc(clientId).stream()
+        UUID salonId = TenantContext.requireCurrentSalonId();
+        return appointmentRepository.findBySalonIdAndClientIdOrderByStartTimeDesc(salonId, clientId).stream()
                 .map(appt -> toResponse(appt, Collections.emptyList()))
                 .toList();
     }
 
-    /**
-     * Full update of a SCHEDULED appointment (client, employee, service, time, duration, note).
-     */
     @Transactional
     public AppointmentResponse updateAppointment(UUID appointmentId, AppointmentUpdateRequest request) {
-        Appointment appointment = appointmentRepository.findById(appointmentId)
+        UUID salonId = TenantContext.requireCurrentSalonId();
+        Appointment appointment = appointmentRepository.findByIdAndSalonId(appointmentId, salonId)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment", appointmentId));
 
         if (appointment.getStatus() != AppointmentStatus.SCHEDULED) {
@@ -157,15 +149,15 @@ public class AppointmentService {
                     "Only SCHEDULED appointments can be updated. Current status: " + appointment.getStatus());
         }
 
-        Employee employee = employeeRepository.findById(request.getEmployeeId())
+        Employee employee = employeeRepository.findByIdAndSalonId(request.getEmployeeId(), salonId)
                 .orElseThrow(() -> new ResourceNotFoundException("Employee", request.getEmployeeId()));
         if (!employee.isActive()) throw new BusinessRuleException("Employee is not active");
 
-        Client client = clientRepository.findById(request.getClientId())
+        Client client = clientRepository.findByIdAndSalonId(request.getClientId(), salonId)
                 .orElseThrow(() -> new ResourceNotFoundException("Client", request.getClientId()));
         if (!client.isActive()) throw new BusinessRuleException("Client is not active");
 
-        Service service = serviceRepository.findById(request.getServiceId())
+        Service service = serviceRepository.findByIdAndSalonId(request.getServiceId(), salonId)
                 .orElseThrow(() -> new ResourceNotFoundException("Service", request.getServiceId()));
         if (!service.isActive()) throw new BusinessRuleException("Service is not active");
 
@@ -179,7 +171,6 @@ public class AppointmentService {
         appointment.setServicePriceAtBooking(service.getPrice());
         appointment.setNote(request.getNote());
 
-        // Adjust duration if the requested duration differs from the service base
         int requestedDuration = request.getDurationMinutes() > 0
                 ? request.getDurationMinutes()
                 : service.getBaseDurationMinutes();
@@ -189,12 +180,10 @@ public class AppointmentService {
         return toResponse(saved, Collections.emptyList());
     }
 
-    /**
-     * Adjusts the duration of an appointment by a delta in minutes (e.g., +15 or -15).
-     */
     @Transactional
     public AppointmentResponse adjustDuration(UUID appointmentId, int minutesDelta) {
-        Appointment appointment = appointmentRepository.findById(appointmentId)
+        UUID salonId = TenantContext.requireCurrentSalonId();
+        Appointment appointment = appointmentRepository.findByIdAndSalonId(appointmentId, salonId)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment", appointmentId));
 
         if (appointment.getStatus() != AppointmentStatus.SCHEDULED) {
@@ -212,13 +201,10 @@ public class AppointmentService {
         return toResponse(saved, Collections.emptyList());
     }
 
-    /**
-     * Transitions a SCHEDULED appointment to PENDING_PAYMENT.
-     * Called when the service is physically completed at the salon.
-     */
     @Transactional
     public AppointmentResponse completeService(UUID appointmentId) {
-        Appointment appointment = appointmentRepository.findById(appointmentId)
+        UUID salonId = TenantContext.requireCurrentSalonId();
+        Appointment appointment = appointmentRepository.findByIdAndSalonId(appointmentId, salonId)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment", appointmentId));
 
         if (appointment.getStatus() != AppointmentStatus.SCHEDULED
@@ -233,12 +219,10 @@ public class AppointmentService {
         return toResponse(saved, Collections.emptyList());
     }
 
-    /**
-     * Cancels an appointment. Only SCHEDULED or PENDING_PAYMENT can be cancelled.
-     */
     @Transactional
     public AppointmentResponse cancelAppointment(UUID appointmentId) {
-        Appointment appointment = appointmentRepository.findById(appointmentId)
+        UUID salonId = TenantContext.requireCurrentSalonId();
+        Appointment appointment = appointmentRepository.findByIdAndSalonId(appointmentId, salonId)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment", appointmentId));
 
         if (appointment.getStatus() == AppointmentStatus.COMPLETED
@@ -252,12 +236,10 @@ public class AppointmentService {
         return toResponse(saved, Collections.emptyList());
     }
 
-    /**
-     * Marks an appointment as NO_SHOW.
-     */
     @Transactional
     public AppointmentResponse markNoShow(UUID appointmentId) {
-        Appointment appointment = appointmentRepository.findById(appointmentId)
+        UUID salonId = TenantContext.requireCurrentSalonId();
+        Appointment appointment = appointmentRepository.findByIdAndSalonId(appointmentId, salonId)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment", appointmentId));
 
         if (appointment.getStatus() != AppointmentStatus.SCHEDULED) {
@@ -271,12 +253,10 @@ public class AppointmentService {
         return toResponse(saved, Collections.emptyList());
     }
 
-    /**
-     * Reassigns a SCHEDULED appointment to a different employee (and optionally a new start time).
-     */
     @Transactional
     public AppointmentResponse reassign(UUID appointmentId, UUID newEmployeeId, String newStartTimeIso) {
-        Appointment appointment = appointmentRepository.findById(appointmentId)
+        UUID salonId = TenantContext.requireCurrentSalonId();
+        Appointment appointment = appointmentRepository.findByIdAndSalonId(appointmentId, salonId)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment", appointmentId));
 
         if (appointment.getStatus() != AppointmentStatus.SCHEDULED) {
@@ -284,7 +264,7 @@ public class AppointmentService {
                     "Only SCHEDULED appointments can be reassigned. Current status: " + appointment.getStatus());
         }
 
-        Employee newEmployee = employeeRepository.findById(newEmployeeId)
+        Employee newEmployee = employeeRepository.findByIdAndSalonId(newEmployeeId, salonId)
                 .orElseThrow(() -> new ResourceNotFoundException("Employee", newEmployeeId));
 
         if (!newEmployee.isActive()) {
@@ -305,12 +285,10 @@ public class AppointmentService {
         return toResponse(saved, Collections.emptyList());
     }
 
-    /**
-     * Reschedules a SCHEDULED appointment to a new start time (same employee).
-     */
     @Transactional
     public AppointmentResponse reschedule(UUID appointmentId, String newStartTimeIso) {
-        Appointment appointment = appointmentRepository.findById(appointmentId)
+        UUID salonId = TenantContext.requireCurrentSalonId();
+        Appointment appointment = appointmentRepository.findByIdAndSalonId(appointmentId, salonId)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment", appointmentId));
 
         if (appointment.getStatus() != AppointmentStatus.SCHEDULED) {
@@ -326,11 +304,8 @@ public class AppointmentService {
         return toResponse(saved, Collections.emptyList());
     }
 
-    /**
-     * Confirms the client's arrival via the SMS confirmation token.
-     * Transitions SCHEDULED (or CONFIRMED) → CONFIRMED.
-     * Called when the client clicks the link in their SMS reminder.
-     */
+    // ── Public SMS token actions (no auth — resolved by unique token) ──
+
     @Transactional
     public AppointmentPublicResponse confirmArrival(String token) {
         Appointment appointment = appointmentRepository.findByUniqueConfirmToken(token)
@@ -347,10 +322,6 @@ public class AppointmentService {
         return toPublicResponse(saved);
     }
 
-    /**
-     * Returns public appointment details by token (no sensitive data).
-     * Used by the client-facing confirm/cancel pages.
-     */
     @Transactional(readOnly = true)
     public AppointmentPublicResponse getAppointmentByToken(String token) {
         Appointment appointment = appointmentRepository.findByUniqueConfirmToken(token)
@@ -358,10 +329,6 @@ public class AppointmentService {
         return toPublicResponse(appointment);
     }
 
-    /**
-     * Cancels an appointment via the SMS token.
-     * Called when the client clicks the cancel link in their SMS.
-     */
     @Transactional
     public AppointmentPublicResponse cancelByToken(String token) {
         Appointment appointment = appointmentRepository.findByUniqueConfirmToken(token)
@@ -379,7 +346,11 @@ public class AppointmentService {
     }
 
     private AppointmentPublicResponse toPublicResponse(Appointment appt) {
+        String salonName = salonRepository.findById(appt.getSalonId())
+                .map(Salon::getName)
+                .orElse("Salon");
         AppointmentPublicResponse r = new AppointmentPublicResponse();
+        r.setSalonName(salonName);
         r.setClientName(appt.getClient().getFirstName() + " " + appt.getClient().getLastName());
         r.setEmployeeName(appt.getEmployee().getFullName());
         r.setServiceName(appt.getService().getName());

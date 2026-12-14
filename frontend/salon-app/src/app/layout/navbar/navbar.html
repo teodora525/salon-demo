@@ -1,19 +1,35 @@
 <nav class="navbar">
   <!-- LEVO: LOGO -->
   <div class="navbar-left">
-    <img src="logo.jpeg" alt="Logo" class="logo" />
-    <span class="brand">Studio Ivana Kika</span>
+    <img [src]="auth.currentSalon?.logoUrl || 'logo.jpeg'" alt="Logo" class="logo" />
+    <span class="brand">{{ auth.salonName }}</span>
   </div>
 
-  <ul class="nav-links">
+  <!-- Meni za Super Admina (vlasnika platforme) -->
+  <ul class="nav-links" *ngIf="auth.isSuperAdmin() && !auth.currentUser?.salonId">
+    <li routerLink="/super-admin" routerLinkActive="active">Saloni</li>
+  </ul>
+
+  <!-- Meni za salon korisnike -->
+  <ul class="nav-links" *ngIf="!auth.isSuperAdmin() || auth.currentUser?.salonId">
     <li routerLink="/reservations" routerLinkActive="active">Rezervacije</li>
     <li routerLink="/clients" routerLinkActive="active">Klijenti</li>
     <li routerLink="/employees" routerLinkActive="active">Zaposleni</li>
     <li routerLink="/services" routerLinkActive="active">Usluge</li>
     <li routerLink="/products" routerLinkActive="active">Proizvodi</li>
-    <li routerLink="/reports" routerLinkActive="active">Izveštaji</li>
+    <li *ngIf="auth.isManagerOrOwner()" routerLink="/reports" routerLinkActive="active">Izveštaji</li>
     <li routerLink="/monthly-overview" routerLinkActive="active">Mesečni Pregled</li>
     <li routerLink="/working-time" routerLinkActive="active">Radno Vreme</li>
-
+    <li *ngIf="auth.isManagerOrOwner()" routerLink="/salon-settings" routerLinkActive="active">Salon</li>
   </ul>
+
+  <div class="navbar-right" *ngIf="auth.currentUser as user">
+    <div class="user-pill" [title]="user.email">
+      <span class="user-name">{{ user.firstName }}</span>
+      <span class="user-role">
+        {{ user.role === 'SUPER_ADMIN' ? 'Super Admin' : (user.role === 'SALON_OWNER' ? 'Vlasnik' : (user.role === 'MANAGER' ? 'Menadžer' : 'Osoblje')) }}
+      </span>
+    </div>
+    <button class="logout-btn" type="button" (click)="logout()">Odjava</button>
+  </div>
 </nav>

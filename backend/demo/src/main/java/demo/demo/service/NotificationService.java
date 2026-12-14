@@ -2,11 +2,14 @@ package demo.demo.service;
 
 import demo.demo.domain.Appointment;
 import demo.demo.domain.Notification;
+import demo.demo.domain.Salon;
 import demo.demo.domain.enums.AppointmentStatus;
 import demo.demo.domain.enums.NotificationStatus;
 import demo.demo.domain.enums.NotificationType;
+import demo.demo.domain.enums.SalonStatus;
 import demo.demo.repository.AppointmentRepository;
 import demo.demo.repository.NotificationRepository;
+import demo.demo.repository.SalonRepository;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,16 +19,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 /**
- * Handles SMS reminder lifecycle:
- *
- * 1. A cron job runs every 15 minutes scanning for SCHEDULED/CONFIRMED appointments
- *    starting in approximately 24 hours and 3 hours.
- * 2. For each match, a Notification record is created (PENDING → SENT/FAILED).
- * 3. The SMS contains confirm and cancel links using the appointment's uniqueConfirmToken.
+ * Multi-tenant SMS reminder scheduler.
+ * Iterates over active salons, respects each salon's timezone,
+ * and uses the salon's dynamic name in SMS messages.
  */
 @Service
 @RequiredArgsConstructor
@@ -37,31 +38,38 @@ public class NotificationService {
 
     private final NotificationRepository notificationRepository;
     private final AppointmentRepository appointmentRepository;
+    private final SalonRepository salonRepository;
     private final SmsGatewayService smsGatewayService;
 
     @Value("${app.base-url}")
     private String appBaseUrl;
 
-    /**
-     * Cron job: runs every 15 minutes.
-     * Scans for appointments ~24h and ~3h from now and sends reminders.
-     */
     @Scheduled(cron = "0 */15 * * * *")
     @Transactional
     public void scanAndSendReminders() {
-        scanWindow(24, NotificationType.REMINDER_24H);
-        scanWindow(3, NotificationType.REMINDER_3H);
+        List<Salon> activeSalons = salonRepository.findByActiveTrueAndStatusIn(
+                List.of(SalonStatus.TRIAL, SalonStatus.ACTIVE));
+
+        for (Salon salon : activeSalons) {
+            scanWindowForSalon(salon, 24, NotificationType.REMINDER_24H);
+            scanWindowForSalon(salon, 3, NotificationType.REMINDER_3H);
+        }
     }
 
-    private void scanWindow(int hoursAhead, NotificationType type) {
-        LocalDateTime now = LocalDateTime.now();
+    private void scanWindowForSalon(Salon salon, int hoursAhead, NotificationType type) {
+        ZoneId zoneId;
+        try {
+            zoneId = ZoneId.of(salon.getTimezone() != null ? salon.getTimezone() : "Europe/Belgrade");
+        } catch (Exception e) {
+            zoneId = ZoneId.of("Europe/Belgrade");
+        }
+
+        LocalDateTime now = LocalDateTime.now(zoneId);
         LocalDateTime windowStart = now.plusHours(hoursAhead).minusMinutes(8);
         LocalDateTime windowEnd = now.plusHours(hoursAhead).plusMinutes(8);
 
-        log.info("Scanning {} for appointments between {} and {}", type, windowStart, windowEnd);
-
         List<Appointment> upcoming = appointmentRepository
-                .findByStartTimeBetween(windowStart, windowEnd);
+                .findBySalonIdAndStartTimeBetween(salon.getId(), windowStart, windowEnd);
 
         for (Appointment appointment : upcoming) {
             if (appointment.getStatus() != AppointmentStatus.SCHEDULED
@@ -75,15 +83,15 @@ public class NotificationService {
             }
 
             try {
-                sendReminderForAppointment(appointment, type);
+                sendReminderForAppointment(salon, appointment, type);
             } catch (Exception e) {
-                log.error("Failed to send {} reminder for appointment {}: {}",
-                        type, appointment.getId(), e.getMessage());
+                log.error("Failed to send {} reminder for salon {} appointment {}: {}",
+                        type, salon.getId(), appointment.getId(), e.getMessage());
             }
         }
     }
 
-    private void sendReminderForAppointment(Appointment appointment, NotificationType type) {
+    private void sendReminderForAppointment(Salon salon, Appointment appointment, NotificationType type) {
         String token = appointment.getUniqueConfirmToken();
         String confirmLink = appBaseUrl + "/confirm/" + token;
         String cancelLink = appBaseUrl + "/cancel/" + token;
@@ -92,10 +100,11 @@ public class NotificationService {
         String date = appointment.getStartTime().toLocalDate().format(DATE_FMT);
         String serviceName = appointment.getService().getName();
         String clientPhone = appointment.getClient().getPhoneNumber();
+        String salonName = salon.getName();
 
         String message;
         if (type == NotificationType.REMINDER_24H) {
-            message = "✂\uFE0F Studio Ivana Kika\n\n"
+            message = "✂\uFE0F " + salonName + "\n\n"
                     + "Poštovani/a, imate zakazan termin sutra:\n"
                     + "\uD83D\uDCC5 " + date + " u " + time + "\n"
                     + "\uD83D\uDC87 " + serviceName + "\n\n"
@@ -103,7 +112,7 @@ public class NotificationService {
                     + "❌ Otkažite termin:\n" + cancelLink + "\n\n"
                     + "Hvala na poverenju! \uD83D\uDC9C";
         } else {
-            message = "✂\uFE0F Studio Ivana Kika\n\n"
+            message = "✂\uFE0F " + salonName + "\n\n"
                     + "Podsetnik: Vaš termin je za 3 sata!\n"
                     + "\uD83D\uDCC5 " + date + " u " + time + "\n"
                     + "\uD83D\uDC87 " + serviceName + "\n\n"
@@ -113,6 +122,7 @@ public class NotificationService {
         }
 
         Notification notification = new Notification();
+        notification.setSalonId(salon.getId());
         notification.setAppointment(appointment);
         notification.setNotificationType(type);
         notification.setScheduledTime(appointment.getStartTime());
@@ -123,10 +133,12 @@ public class NotificationService {
         if (sent) {
             notification.setStatus(NotificationStatus.SENT);
             notification.setSentAt(LocalDateTime.now());
-            log.info("{} reminder sent for appointment {} to {}", type, appointment.getId(), clientPhone);
+            log.info("{} reminder sent for salon '{}' appointment {} to {}",
+                    type, salonName, appointment.getId(), clientPhone);
         } else {
             notification.setStatus(NotificationStatus.FAILED);
-            log.warn("{} reminder failed for appointment {} to {}", type, appointment.getId(), clientPhone);
+            log.warn("{} reminder failed for salon '{}' appointment {} to {}",
+                    type, salonName, appointment.getId(), clientPhone);
         }
 
         notificationRepository.save(notification);

@@ -12,7 +12,9 @@ import java.util.UUID;
 @Repository
 public interface ShiftAssignmentRepository extends JpaRepository<ShiftAssignment, UUID> {
 
-    List<ShiftAssignment> findByEmployeeId(UUID employeeId);
+    List<ShiftAssignment> findBySalonId(UUID salonId);
 
-    Optional<ShiftAssignment> findByEmployeeIdAndDayOfWeek(UUID employeeId, DayOfWeek dayOfWeek);
+    List<ShiftAssignment> findBySalonIdAndEmployeeId(UUID salonId, UUID employeeId);
+
+    Optional<ShiftAssignment> findBySalonIdAndEmployeeIdAndDayOfWeek(UUID salonId, UUID employeeId, DayOfWeek dayOfWeek);
 }

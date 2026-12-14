@@ -6,16 +6,19 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Repository
 public interface EmployeeRepository extends JpaRepository<Employee, UUID> {
 
-    List<Employee> findByActiveTrue();
+    List<Employee> findBySalonIdAndActiveTrue(UUID salonId);
 
-    List<Employee> findByActiveFalse();
+    List<Employee> findBySalonIdAndActiveFalse(UUID salonId);
 
-    List<Employee> findByRoleAndActiveTrue(Role role);
+    List<Employee> findBySalonIdAndRoleAndActiveTrue(UUID salonId, Role role);
 
-    boolean existsByPhoneNumber(String phoneNumber);
+    Optional<Employee> findByIdAndSalonId(UUID id, UUID salonId);
+
+    boolean existsBySalonIdAndPhoneNumber(UUID salonId, String phoneNumber);
 }

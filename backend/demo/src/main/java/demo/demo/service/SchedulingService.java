@@ -11,6 +11,7 @@ import demo.demo.repository.AppointmentRepository;
 import demo.demo.repository.ShiftAssignmentRepository;
 import demo.demo.repository.ShiftOverrideRepository;
 import demo.demo.repository.VacationPeriodRepository;
+import demo.demo.security.TenantContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -29,35 +30,25 @@ public class SchedulingService {
     private final VacationPeriodRepository vacationPeriodRepository;
     private final AppointmentRepository appointmentRepository;
 
-    /**
-     * Resolves the effective shift type for an employee on a given date.
-     * Priority: ShiftOverride (date-specific) > ShiftAssignment (weekly pattern).
-     * Returns NOT_WORKING if nothing is assigned.
-     */
     public ShiftType resolveEffectiveShift(UUID employeeId, LocalDate date) {
-        // 1. Check for a date-specific override first
+        UUID salonId = TenantContext.requireCurrentSalonId();
         Optional<ShiftOverride> override = shiftOverrideRepository
-                .findByEmployeeIdAndDate(employeeId, date);
+                .findBySalonIdAndEmployeeIdAndDate(salonId, employeeId, date);
         if (override.isPresent()) {
             return override.get().getShiftType();
         }
 
-        // 2. Fall back to recurring weekly assignment
         Optional<ShiftAssignment> assignment = shiftAssignmentRepository
-                .findByEmployeeIdAndDayOfWeek(employeeId, date.getDayOfWeek());
+                .findBySalonIdAndEmployeeIdAndDayOfWeek(salonId, employeeId, date.getDayOfWeek());
         if (assignment.isPresent()) {
             return assignment.get().getShiftType();
         }
 
-        // 3. No shift configured = not working
         return ShiftType.NOT_WORKING;
     }
 
-    /**
-     * Validates that the number of overlapping active appointments does not exceed
-     * the employee's maxConcurrentAppts limit. Rejects the booking if the limit is reached.
-     */
     public void validateConcurrencyLimit(Employee employee, LocalDateTime startTime, int durationMinutes) {
+        UUID salonId = TenantContext.requireCurrentSalonId();
         LocalDateTime endTime = startTime.plusMinutes(durationMinutes);
         LocalDate date = startTime.toLocalDate();
 
@@ -65,7 +56,7 @@ public class SchedulingService {
         LocalDateTime dayEnd = date.plusDays(1).atStartOfDay();
 
         List<Appointment> existing = appointmentRepository
-                .findActiveByEmployeeAndDate(employee.getId(), dayStart, dayEnd);
+                .findActiveBySalonAndEmployeeAndDate(salonId, employee.getId(), dayStart, dayEnd);
 
         long activeOverlaps = existing.stream()
                 .filter(a -> startTime.isBefore(a.calculateEndTime())
@@ -79,39 +70,28 @@ public class SchedulingService {
         }
     }
 
-    /**
-     * Validates that the employee has an assigned (working) shift on the requested date
-     * and is not on vacation.
-     */
     public void validateShiftCoverage(UUID employeeId, LocalDateTime appointmentTime) {
+        UUID salonId = TenantContext.requireCurrentSalonId();
         LocalDate date = appointmentTime.toLocalDate();
 
-        // Check vacation
         boolean onVacation = !vacationPeriodRepository
-                .findActiveByEmployeeAndDate(employeeId, date).isEmpty();
+                .findActiveBySalonAndEmployeeAndDate(salonId, employeeId, date).isEmpty();
         if (onVacation) {
-            throw new demo.demo.exception.BusinessRuleException(
-                    "Employee is on vacation on " + date);
+            throw new BusinessRuleException("Employee is on vacation on " + date);
         }
 
-        // Check shift
         ShiftType effectiveShift = resolveEffectiveShift(employeeId, date);
         if (effectiveShift == ShiftType.NOT_WORKING) {
-            throw new demo.demo.exception.BusinessRuleException(
-                    "Employee has no shift assigned on " + date);
+            throw new BusinessRuleException("Employee has no shift assigned on " + date);
         }
     }
 
-    /**
-     * Detects overlapping appointments for the same employee on the same day
-     * as the proposed new appointment. Returns conflict metadata for the UI
-     * to stack them visually — does NOT reject the booking.
-     */
     public List<AppointmentConflictInfo> detectConflicts(
             UUID employeeId,
             LocalDateTime proposedStart,
             int totalDurationMinutes) {
 
+        UUID salonId = TenantContext.requireCurrentSalonId();
         LocalDateTime proposedEnd = proposedStart.plusMinutes(totalDurationMinutes);
         LocalDate date = proposedStart.toLocalDate();
 
@@ -119,12 +99,11 @@ public class SchedulingService {
         LocalDateTime dayEnd = date.plusDays(1).atStartOfDay();
 
         List<Appointment> existingAppointments = appointmentRepository
-                .findActiveByEmployeeAndDate(employeeId, dayStart, dayEnd);
+                .findActiveBySalonAndEmployeeAndDate(salonId, employeeId, dayStart, dayEnd);
 
         return existingAppointments.stream()
                 .filter(existing -> {
                     LocalDateTime existingEnd = existing.calculateEndTime();
-                    // Two intervals overlap if: start1 < end2 AND start2 < end1
                     return proposedStart.isBefore(existingEnd)
                             && existing.getStartTime().isBefore(proposedEnd);
                 })

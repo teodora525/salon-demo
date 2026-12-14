@@ -10,6 +10,7 @@ import demo.demo.exception.ResourceNotFoundException;
 import demo.demo.repository.AppointmentRepository;
 import demo.demo.repository.ClientRepository;
 import demo.demo.repository.InvoiceLineItemRepository;
+import demo.demo.security.TenantContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,25 +36,28 @@ public class ClientService {
 
     @Transactional(readOnly = true)
     public List<Client> getAllActive() {
-        return clientRepository.findByActiveTrue();
+        UUID salonId = TenantContext.requireCurrentSalonId();
+        return clientRepository.findBySalonIdAndActiveTrue(salonId);
     }
 
     @Transactional(readOnly = true)
     public Client getById(UUID id) {
-        return clientRepository.findById(id)
+        UUID salonId = TenantContext.requireCurrentSalonId();
+        return clientRepository.findByIdAndSalonId(id, salonId)
                 .orElseThrow(() -> new ResourceNotFoundException("Client", id));
     }
 
     @Transactional(readOnly = true)
     public List<Client> search(String query) {
-        return clientRepository
-                .findByFirstNameContainingIgnoreCaseOrLastNameContainingIgnoreCaseOrPhoneNumberContaining(
-                        query, query, query);
+        UUID salonId = TenantContext.requireCurrentSalonId();
+        return clientRepository.searchBySalonId(salonId, query);
     }
 
     @Transactional
     public Client create(ClientRequest request) {
+        UUID salonId = TenantContext.requireCurrentSalonId();
         Client client = new Client();
+        client.setSalonId(salonId);
         client.setFirstName(capitalize(request.getFirstName()));
         client.setLastName(capitalize(request.getLastName()));
         client.setPhoneNumber(request.getPhoneNumber());
@@ -86,13 +90,15 @@ public class ClientService {
 
     @Transactional(readOnly = true)
     public List<ClientHistoryItemDto> getHistory(UUID clientId, String type) {
-        getById(clientId); // ensure client exists
+        UUID salonId = TenantContext.requireCurrentSalonId();
+        getById(clientId); // ensure client exists in current salon
 
         String normalized = (type == null || type.isBlank()) ? "ALL" : type.trim().toUpperCase();
         List<ClientHistoryItemDto> items = new ArrayList<>();
 
         if ("ALL".equals(normalized) || "SERVICE".equals(normalized)) {
-            List<Appointment> appointments = appointmentRepository.findByClientIdOrderByStartTimeDescEager(clientId);
+            List<Appointment> appointments = appointmentRepository
+                    .findBySalonIdAndClientIdOrderByStartTimeDescEager(salonId, clientId);
             for (Appointment appt : appointments) {
                 items.add(new ClientHistoryItemDto(
                         appt.getId(),
@@ -111,7 +117,7 @@ public class ClientService {
 
         if ("ALL".equals(normalized) || "PRODUCT".equals(normalized)) {
             List<InvoiceLineItem> products = invoiceLineItemRepository
-                    .findByClientIdAndItemType(clientId, LineItemType.PRODUCT);
+                    .findBySalonIdAndClientIdAndItemType(salonId, clientId, LineItemType.PRODUCT);
             for (InvoiceLineItem li : products) {
                 items.add(new ClientHistoryItemDto(
                         li.getId(),

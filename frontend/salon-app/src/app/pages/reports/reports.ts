@@ -1,7 +1,7 @@
-import { Component } from '@angular/core';
-import { Router } from '@angular/router';
+import { Component, OnInit } from '@angular/core';
 import { forkJoin } from 'rxjs';
 import { ReportsApiService } from '../../services/reports.service';
+import { AuthService } from '../../services/auth.service';
 import {
   DailyRevenueDto,
   EmployeeReservationCountDto,
@@ -32,9 +32,9 @@ function isoDaysAgo(days: number): string {
   selector: 'app-reports',
   templateUrl: './reports.html',
   styleUrls: ['./reports.css'],
-  standalone: false
+  standalone: false,
 })
-export class ReportsComponent {
+export class ReportsComponent implements OnInit {
   from = isoDaysAgo(30);
   to = isoToday();
 
@@ -63,67 +63,19 @@ export class ReportsComponent {
 
   chartKey = 0;
 
-  // ===== LOCK (šifra pre prikaza izveštaja) =====
-  locked = true;
-  passwordInput = '';
-  passwordError: string | null = null;
-  passwordVerifying = false;
-
   paymentMethodLabel = paymentMethodLabel;
 
-  constructor(private api: ReportsApiService, private pdf: ReportPdfService, private router: Router) {}
+  constructor(
+    private api: ReportsApiService,
+    private pdf: ReportPdfService,
+    private auth: AuthService
+  ) {}
 
   ngOnInit() {
-    // NE zovi load ovde, čekamo šifru
-    // this.load();
-  }
-
-  unlock() {
-    this.passwordError = null;
-
-    const pin = (this.passwordInput || '').trim();
-    if (!pin) {
-      this.passwordError = 'Unesi šifru.';
-      return;
-    }
-
-    this.passwordVerifying = true;
-    this.api.verifyAdminPin(pin).subscribe({
-      next: () => {
-        this.api.adminPin = pin;
-        this.locked = false;
-        this.passwordInput = '';
-        this.passwordVerifying = false;
-        this.load();
-      },
-      error: () => {
-        this.passwordError = 'Pogrešna šifra.';
-        this.passwordInput = '';
-        this.passwordVerifying = false;
-      }
-    });
-  }
-
-  lockAgain() {
-    this.locked = true;
-    this.api.adminPin = '';
-    this.passwordInput = '';
-    this.passwordError = null;
-    this.daily = [];
-    this.byEmployee = [];
-    this.byService = [];
-    this.monthly = [];
-    this.performance = [];
-    this.payments = [];
-    this.kpi = null;
-  }
-
-  dismiss() {
-    this.router.navigate(['/']);
+    this.load();
   }
 
   load() {
-    if (this.locked) return; // dodatna zaštita
     this.error = null;
 
     if (!this.from || !this.to) {
@@ -206,7 +158,7 @@ export class ReportsComponent {
           labels: ['Keš', 'Kartica'],
           datasets: [{
             data: [cash, card],
-            label: 'RSD',
+            label: this.auth.currency,
             backgroundColor: ['#8c4a6b', '#c98a72'],
             hoverBackgroundColor: ['#6e3552', '#b8765d']
           }]
@@ -224,7 +176,8 @@ export class ReportsComponent {
 
   money(n: number) {
     const val = Number.isFinite(n) ? n : 0;
-    return new Intl.NumberFormat('sr-RS', { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(val);
+    const formatted = new Intl.NumberFormat('sr-RS', { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(val);
+    return `${formatted} ${this.auth.currency}`;
   }
 
   monthLabel(y: number, m: number) {
@@ -233,9 +186,8 @@ export class ReportsComponent {
   }
 
   printPdf() {
-    if (this.locked) return;
     this.pdf.generateAndPrint({
-      salonName: 'Studio Ivana Kika',
+      salonName: this.auth.salonName,
       from: this.from,
       to: this.to,
       prevFrom: (this as any).prevFrom,

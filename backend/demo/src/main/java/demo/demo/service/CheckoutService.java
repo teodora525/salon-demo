@@ -4,6 +4,7 @@ import demo.demo.domain.Appointment;
 import demo.demo.domain.Invoice;
 import demo.demo.domain.InvoiceLineItem;
 import demo.demo.domain.Product;
+import demo.demo.domain.Salon;
 import demo.demo.domain.enums.AppointmentStatus;
 import demo.demo.domain.enums.LineItemType;
 import demo.demo.dto.CheckoutRequest;
@@ -14,14 +15,15 @@ import demo.demo.exception.ResourceNotFoundException;
 import demo.demo.repository.AppointmentRepository;
 import demo.demo.repository.InvoiceRepository;
 import demo.demo.repository.ProductRepository;
+import demo.demo.repository.SalonRepository;
+import demo.demo.security.TenantContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -30,24 +32,15 @@ public class CheckoutService {
     private final AppointmentRepository appointmentRepository;
     private final ProductRepository productRepository;
     private final InvoiceRepository invoiceRepository;
+    private final SalonRepository salonRepository;
 
     private static final DateTimeFormatter INV_DATE_FMT = DateTimeFormatter.ofPattern("yyyyMMdd");
-    private final AtomicLong invoiceSequence = new AtomicLong(System.currentTimeMillis() % 100000);
 
-    /**
-     * Finalizes the checkout for an appointment.
-     *
-     * Flow:
-     * 1. Appointment must be in PENDING_PAYMENT status.
-     * 2. Creates an Invoice with:
-     *    - One SERVICE line item (the service that was performed, at the price locked at booking time).
-     *    - Zero or more PRODUCT line items (retail products sold during checkout).
-     * 3. Deducts product stock only at this point (not earlier).
-     * 4. Transitions the appointment to COMPLETED.
-     */
     @Transactional
     public CheckoutResponse checkout(CheckoutRequest request) {
-        Appointment appointment = appointmentRepository.findById(request.getAppointmentId())
+        UUID salonId = TenantContext.requireCurrentSalonId();
+
+        Appointment appointment = appointmentRepository.findByIdAndSalonId(request.getAppointmentId(), salonId)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment", request.getAppointmentId()));
 
         if (appointment.getStatus() != AppointmentStatus.PENDING_PAYMENT) {
@@ -56,20 +49,19 @@ public class CheckoutService {
                             + appointment.getStatus());
         }
 
-        // Prevent double checkout
-        if (invoiceRepository.findByAppointmentId(appointment.getId()).isPresent()) {
+        if (invoiceRepository.findBySalonIdAndAppointmentId(salonId, appointment.getId()).isPresent()) {
             throw new BusinessRuleException("Invoice already exists for this appointment");
         }
 
-        // Build the invoice
         Invoice invoice = new Invoice();
+        invoice.setSalonId(salonId);
         invoice.setAppointment(appointment);
-        invoice.setInvoiceNumber(generateInvoiceNumber());
+        invoice.setInvoiceNumber(generateInvoiceNumber(salonId));
         invoice.setPaymentMethod(request.getPaymentMethod());
         invoice.setNotes(request.getNotes());
 
-        // Line item for the service
         InvoiceLineItem serviceLine = new InvoiceLineItem();
+        serviceLine.setSalonId(salonId);
         serviceLine.setItemType(LineItemType.SERVICE);
         serviceLine.setItemName(appointment.getService().getName());
         serviceLine.setReferenceId(appointment.getService().getId());
@@ -78,9 +70,8 @@ public class CheckoutService {
         serviceLine.calculateSubtotal();
         invoice.addLineItem(serviceLine);
 
-        // Line items for retail products — deduct stock here
         for (ProductLineRequest productLine : request.getProducts()) {
-            Product product = productRepository.findById(productLine.getProductId())
+            Product product = productRepository.findByIdAndSalonId(productLine.getProductId(), salonId)
                     .orElseThrow(() -> new ResourceNotFoundException("Product", productLine.getProductId()));
 
             if (!product.isActive()) {
@@ -98,6 +89,7 @@ public class CheckoutService {
             productRepository.save(product);
 
             InvoiceLineItem productItem = new InvoiceLineItem();
+            productItem.setSalonId(salonId);
             productItem.setItemType(LineItemType.PRODUCT);
             productItem.setItemName(product.getName());
             productItem.setReferenceId(product.getId());
@@ -107,21 +99,24 @@ public class CheckoutService {
             invoice.addLineItem(productItem);
         }
 
-        // Recalculate total and save
         invoice.recalculateTotal();
         Invoice saved = invoiceRepository.save(invoice);
 
-        // Transition appointment to COMPLETED
         appointment.setStatus(AppointmentStatus.COMPLETED);
         appointmentRepository.save(appointment);
 
         return toResponse(saved);
     }
 
-    private String generateInvoiceNumber() {
+    private String generateInvoiceNumber(UUID salonId) {
+        Salon salon = salonRepository.findByIdForUpdate(salonId)
+                .orElseThrow(() -> new ResourceNotFoundException("Salon", salonId));
+        long nextSeq = (salon.getInvoiceSequence() == null ? 0L : salon.getInvoiceSequence()) + 1L;
+        salon.setInvoiceSequence(nextSeq);
+        salonRepository.save(salon);
+
         String dateSegment = LocalDateTime.now().format(INV_DATE_FMT);
-        long seq = invoiceSequence.incrementAndGet();
-        return "INV-" + dateSegment + "-" + String.format("%05d", seq % 100000);
+        return "INV-" + dateSegment + "-" + String.format("%05d", nextSeq);
     }
 
     private CheckoutResponse toResponse(Invoice invoice) {

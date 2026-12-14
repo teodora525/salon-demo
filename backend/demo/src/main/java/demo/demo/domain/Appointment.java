@@ -20,7 +20,7 @@ import java.util.UUID;
         @Index(name = "idx_appt_status", columnList = "status"),
         @Index(name = "idx_appt_start_time", columnList = "start_time")
 })
-public class Appointment {
+public class Appointment extends TenantScopedEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)

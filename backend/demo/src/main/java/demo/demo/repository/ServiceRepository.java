@@ -11,10 +11,13 @@ import java.util.UUID;
 @Repository
 public interface ServiceRepository extends JpaRepository<Service, UUID> {
 
-    List<Service> findByActiveTrue();
-    List<Service> findByActiveFalse();
+    List<Service> findBySalonIdAndActiveTrue(UUID salonId);
 
-    Optional<Service> findByCode(String code);
+    List<Service> findBySalonIdAndActiveFalse(UUID salonId);
 
-    boolean existsByCode(String code);
+    Optional<Service> findByIdAndSalonId(UUID id, UUID salonId);
+
+    Optional<Service> findBySalonIdAndCode(UUID salonId, String code);
+
+    boolean existsBySalonIdAndCode(UUID salonId, String code);
 }
