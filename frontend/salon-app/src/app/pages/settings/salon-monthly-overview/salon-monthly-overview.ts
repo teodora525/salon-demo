@@ -2,15 +2,25 @@ import {
   Component, OnInit, ChangeDetectorRef, HostListener
 } from '@angular/core';
 import { Router } from '@angular/router';
+import { forkJoin } from 'rxjs';
 import {
   AdminShiftService,
   MonthViewDayDto,
   ShiftType,
   EmployeeShiftInfoDto,
-  DayOverrideRequest
+  DayOverrideRequest,
+  EmployeeShiftOverrideEntry
 } from '../../../services/admin-shift.service';
+import { ShiftsApiService } from '../../../services/shifts.service';
+import { ShiftDefinitionDto } from '../../../models/shift.model';
 
 type Cell = { date: Date; inMonth: boolean; iso: string };
+
+interface PanelEmpState {
+  mode: string; // 'MIXED' | 'NOT_WORKING' | 'BOTH_SHIFT' | 'CUSTOM' | 'DEF:<uuid>'
+  customStart: string;
+  customEnd: string;
+}
 
 @Component({
   selector: 'app-salon-monthly-overview',
@@ -24,7 +34,9 @@ export class SalonMonthlyOverview implements OnInit {
   view = new Date();
   weeks: Cell[][] = [];
   dayData: Record<string, MonthViewDayDto> = {};
+  shiftDefinitions: ShiftDefinitionDto[] = [];
   loading = false;
+  timeOptions: string[] = [];
 
   // ── Multi-select state ─────────────────────────────────────────────────────
   selectedDates: string[] = [];
@@ -35,45 +47,46 @@ export class SalonMonthlyOverview implements OnInit {
 
   // ── Range picker state ────────────────────────────────────────────────────
   rangeFrom = '';
-  rangeTo   = '';
+  rangeTo = '';
 
   // ── Side panel state ───────────────────────────────────────────────────────
-  panelSalonStatus: ShiftType | null = null;  // null = mixed / unset
-  panelSalonMixed  = false;
-  /** Per-employee effective shift in the panel. null = mixed across selection. */
-  panelEmpShifts: Record<string, ShiftType | null> = {};
-  /** Employees that the admin has explicitly changed this session. */
+  panelSalonOpen: boolean | null = null; // null = mixed
+  panelSalonMixed = false;
+  panelSalonChanged = false;
+  panelSalonOpenTime = '08:00';
+  panelSalonCloseTime = '20:00';
+  panelSalonHoursChanged = false;
+
+  panelEmpStates: Record<string, PanelEmpState> = {};
   panelEmpChanged = new Set<string>();
   panelIsReset = false;
+  panelError: string | null = null;
   saving = false;
 
   // ── Conflict modal ─────────────────────────────────────────────────────────
   conflictModalOpen = false;
   conflictDates: string[] = [];
 
-  private static DOW_MAP = ['SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY'];
-
-  readonly shiftOptions: { value: ShiftType; label: string }[] = [
-    { value: 'BOTH_SHIFT',   label: 'Obe smene'     },
-    { value: 'FIRST_SHIFT',  label: 'Samo prva'     },
-    { value: 'SECOND_SHIFT', label: 'Samo druga'    },
-    { value: 'NOT_WORKING',  label: 'Zatvoreno'     },
-  ];
-
-  readonly empShiftOptions: { value: ShiftType; label: string }[] = [
-    { value: 'FIRST_SHIFT',  label: 'S1'     },
-    { value: 'SECOND_SHIFT', label: 'S2'     },
-    { value: 'BOTH_SHIFT',   label: 'Obe'    },
-    { value: 'NOT_WORKING',  label: 'Ne radi'},
-  ];
+  // ── Create new shift definition modal ──────────────────────────────────────
+  defModalOpen = false;
+  defSaving = false;
+  defFormError: string | null = null;
+  defForm = { name: '', startTime: '10:00', endTime: '16:00', color: '#8b5cf6' };
+  readonly colorPalette = ['#3b82f6', '#10b981', '#8b5cf6', '#f59e0b', '#ec4899', '#06b6d4', '#ef4444', '#6366f1'];
 
   constructor(
     private adminShiftService: AdminShiftService,
+    private shiftsApi: ShiftsApiService,
     private cdr: ChangeDetectorRef,
     private router: Router
   ) {}
 
   ngOnInit(): void {
+    for (let h = 0; h < 24; h++) {
+      for (let m = 0; m < 60; m += 15) {
+        this.timeOptions.push(`${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`);
+      }
+    }
     this.loadMonth();
   }
 
@@ -104,14 +117,21 @@ export class SalonMonthlyOverview implements OnInit {
     const y = this.view.getFullYear();
     const m = this.view.getMonth() + 1;
 
-    this.adminShiftService.getMonthView(y, m).subscribe({
-      next: (days) => {
+    forkJoin({
+      days: this.adminShiftService.getMonthView(y, m),
+      defs: this.shiftsApi.getDefinitions()
+    }).subscribe({
+      next: ({ days, defs }) => {
+        this.shiftDefinitions = defs ?? [];
         this.dayData = {};
         for (const d of days) this.dayData[d.date] = d;
         this.loading = false;
         this.cdr.markForCheck();
       },
-      error: () => { this.loading = false; }
+      error: () => {
+        this.loading = false;
+        this.cdr.markForCheck();
+      }
     });
   }
 
@@ -196,36 +216,86 @@ export class SalonMonthlyOverview implements OnInit {
   // ── Panel computation ──────────────────────────────────────────────────────
 
   computePanel(): void {
-    this.panelIsReset    = false;
+    this.panelIsReset = false;
+    this.panelError = null;
+    this.panelSalonChanged = false;
+    this.panelSalonHoursChanged = false;
     this.panelEmpChanged = new Set();
 
     if (this.selectedDates.length === 0) return;
 
-    // ── Salon status ──
-    const statuses = this.selectedDates
-      .map(iso => this.dayData[iso]?.activeShifts)
-      .filter(Boolean) as ShiftType[];
-    const allSame = statuses.every(s => s === statuses[0]);
-    if (allSame && statuses.length > 0) {
-      this.panelSalonStatus = statuses[0];
-      this.panelSalonMixed  = false;
+    // ── Salon open/closed & hours ──
+    const openStates = this.selectedDates
+      .map(iso => this.dayData[iso]?.salonOpen)
+      .filter((v): v is boolean => v !== undefined);
+
+    if (openStates.length > 0 && openStates.every(v => v === openStates[0])) {
+      this.panelSalonOpen = openStates[0];
+      this.panelSalonMixed = false;
     } else {
-      this.panelSalonStatus = null;
-      this.panelSalonMixed  = true;
+      this.panelSalonOpen = null;
+      this.panelSalonMixed = true;
     }
 
-    // ── Employee shifts ──
-    this.panelEmpShifts = {};
+    const firstOpenDay = this.selectedDates
+      .map(iso => this.dayData[iso])
+      .find(d => d?.salonOpen);
+    this.panelSalonOpenTime = this.fmtHHmm(firstOpenDay?.salonOpenTime) || '08:00';
+    this.panelSalonCloseTime = this.fmtHHmm(firstOpenDay?.salonCloseTime) || '20:00';
+
+    // ── Per-employee shifts ──
+    this.panelEmpStates = {};
     const allEmployeeIds = this.getAllEmployeeIds();
 
     for (const empId of allEmployeeIds) {
-      const shifts = this.selectedDates.map(iso => {
+      const states = this.selectedDates.map(iso => {
         const emp = this.dayData[iso]?.employeeShifts?.find(e => e.employeeId === empId);
-        return emp?.shiftType ?? 'NOT_WORKING';
+        return this.infoToState(emp);
       });
-      const uniformShift = shifts.every(s => s === shifts[0]) ? shifts[0] : null;
-      this.panelEmpShifts[empId] = uniformShift;
+
+      const firstKey = this.stateKey(states[0]);
+      const uniform = states.every(s => this.stateKey(s) === firstKey);
+      if (uniform && states.length > 0) {
+        this.panelEmpStates[empId] = { ...states[0] };
+      } else {
+        this.panelEmpStates[empId] = { mode: 'MIXED', customStart: '09:00', customEnd: '17:00' };
+      }
     }
+  }
+
+  private infoToState(emp: EmployeeShiftInfoDto | undefined): PanelEmpState {
+    if (!emp || emp.shiftType === 'NOT_WORKING') {
+      return { mode: 'NOT_WORKING', customStart: '09:00', customEnd: '17:00' };
+    }
+    if (emp.customTime && emp.startTime && emp.endTime) {
+      return {
+        mode: 'CUSTOM',
+        customStart: this.fmtHHmm(emp.startTime),
+        customEnd: this.fmtHHmm(emp.endTime)
+      };
+    }
+    if (emp.shiftDefinitionId && this.shiftDefinitions.some(d => d.id === emp.shiftDefinitionId)) {
+      return {
+        mode: `DEF:${emp.shiftDefinitionId}`,
+        customStart: this.fmtHHmm(emp.startTime) || '09:00',
+        customEnd: this.fmtHHmm(emp.endTime) || '17:00'
+      };
+    }
+    if (emp.shiftType === 'BOTH_SHIFT') {
+      return { mode: 'BOTH_SHIFT', customStart: '09:00', customEnd: '17:00' };
+    }
+    if (emp.startTime && emp.endTime) {
+      return {
+        mode: 'CUSTOM',
+        customStart: this.fmtHHmm(emp.startTime),
+        customEnd: this.fmtHHmm(emp.endTime)
+      };
+    }
+    return { mode: 'NOT_WORKING', customStart: '09:00', customEnd: '17:00' };
+  }
+
+  private stateKey(s: PanelEmpState): string {
+    return s.mode === 'CUSTOM' ? `CUSTOM:${s.customStart}-${s.customEnd}` : s.mode;
   }
 
   getAllEmployeeIds(): string[] {
@@ -238,7 +308,6 @@ export class SalonMonthlyOverview implements OnInit {
     return [...ids];
   }
 
-  /** Returns all employees (deduplicated) across all selected dates. */
   getPanelEmployees(): EmployeeShiftInfoDto[] {
     const seen = new Set<string>();
     const result: EmployeeShiftInfoDto[] = [];
@@ -253,39 +322,97 @@ export class SalonMonthlyOverview implements OnInit {
     return result;
   }
 
-  setEmpShift(empId: string, shift: ShiftType): void {
-    this.panelEmpShifts[empId] = shift;
-    this.panelEmpChanged.add(empId);
-  }
+  // ── Panel interactions ─────────────────────────────────────────────────────
 
-  isEmpShiftMixed(empId: string): boolean {
-    return this.panelEmpShifts[empId] === null && !this.panelEmpChanged.has(empId);
-  }
-
-  setSalonStatus(s: ShiftType): void {
-    this.panelSalonStatus = s;
-    this.panelSalonMixed  = false;
-    this.panelIsReset     = false;
+  setSalonOpen(open: boolean): void {
+    this.panelSalonOpen = open;
+    this.panelSalonMixed = false;
+    this.panelSalonChanged = true;
+    this.panelIsReset = false;
   }
 
   setReset(): void {
-    this.panelIsReset     = true;
-    this.panelSalonStatus = null;
-    this.panelSalonMixed  = false;
+    this.panelIsReset = true;
+    this.panelSalonOpen = null;
+    this.panelSalonMixed = false;
+    this.panelError = null;
+  }
+
+  getEmpMode(empId: string): string {
+    return this.panelEmpStates[empId]?.mode ?? 'NOT_WORKING';
+  }
+
+  isEmpMixed(empId: string): boolean {
+    return this.panelEmpStates[empId]?.mode === 'MIXED' && !this.panelEmpChanged.has(empId);
+  }
+
+  onEmpModeChange(empId: string, mode: string): void {
+    if (!this.panelEmpStates[empId]) {
+      this.panelEmpStates[empId] = { mode, customStart: '09:00', customEnd: '17:00' };
+    } else {
+      this.panelEmpStates[empId].mode = mode;
+    }
+    if (mode === 'CUSTOM') {
+      const st = this.panelEmpStates[empId];
+      if (!st.customStart || !st.customEnd || st.customStart >= st.customEnd) {
+        st.customStart = this.panelSalonOpenTime || '09:00';
+        st.customEnd = this.panelSalonCloseTime || '17:00';
+      }
+    }
+    if (mode !== 'MIXED') {
+      this.panelEmpChanged.add(empId);
+      this.panelIsReset = false;
+    }
+  }
+
+  getEmpCustomStart(empId: string): string {
+    return this.panelEmpStates[empId]?.customStart ?? '09:00';
+  }
+
+  getEmpCustomEnd(empId: string): string {
+    return this.panelEmpStates[empId]?.customEnd ?? '17:00';
+  }
+
+  setEmpCustomStart(empId: string, val: string): void {
+    if (!this.panelEmpStates[empId]) return;
+    this.panelEmpStates[empId].customStart = val;
+    this.panelEmpChanged.add(empId);
+    this.panelIsReset = false;
+  }
+
+  setEmpCustomEnd(empId: string, val: string): void {
+    if (!this.panelEmpStates[empId]) return;
+    this.panelEmpStates[empId].customEnd = val;
+    this.panelEmpChanged.add(empId);
+    this.panelIsReset = false;
+  }
+
+  getEmpModeColor(empId: string): string {
+    const mode = this.getEmpMode(empId);
+    if (mode === 'MIXED' || mode === 'NOT_WORKING') return '#cbd5e1';
+    if (mode === 'BOTH_SHIFT') return '#8b5cf6';
+    if (mode === 'CUSTOM') return '#f59e0b';
+    if (mode.startsWith('DEF:')) {
+      const id = mode.substring(4);
+      const def = this.shiftDefinitions.find(d => d.id === id);
+      return def?.color ?? '#3b82f6';
+    }
+    return '#cbd5e1';
   }
 
   clearSelection(): void {
     this.selectedDates = [];
     this.panelEmpChanged = new Set();
+    this.panelError = null;
   }
 
   applyRange(): void {
     if (!this.rangeFrom || !this.rangeTo) return;
     const from = this.rangeFrom <= this.rangeTo ? this.rangeFrom : this.rangeTo;
-    const to   = this.rangeFrom <= this.rangeTo ? this.rangeTo   : this.rangeFrom;
+    const to = this.rangeFrom <= this.rangeTo ? this.rangeTo : this.rangeFrom;
     const dates: string[] = [];
-    const cur = new Date(from);
-    const end = new Date(to);
+    const cur = new Date(from + 'T00:00:00');
+    const end = new Date(to + 'T00:00:00');
     while (cur <= end) {
       dates.push(this.toIso(cur));
       cur.setDate(cur.getDate() + 1);
@@ -295,22 +422,85 @@ export class SalonMonthlyOverview implements OnInit {
     this.cdr.detectChanges();
   }
 
+  // ── Create new shift definition modal ──────────────────────────────────────
+
+  openNewDefModal(): void {
+    this.defFormError = null;
+    const nextColor = this.colorPalette[this.shiftDefinitions.length % this.colorPalette.length];
+    this.defForm = { name: '', startTime: '10:00', endTime: '16:00', color: nextColor };
+    this.defModalOpen = true;
+  }
+
+  closeDefModal(): void {
+    this.defModalOpen = false;
+    this.defFormError = null;
+  }
+
+  saveNewDefinition(): void {
+    this.defFormError = null;
+    const name = this.defForm.name.trim();
+    if (!name) {
+      this.defFormError = 'Unesite naziv smene.';
+      return;
+    }
+    if (this.defForm.startTime >= this.defForm.endTime) {
+      this.defFormError = 'Početak smene mora biti pre kraja.';
+      return;
+    }
+    this.defSaving = true;
+    this.shiftsApi.createDefinition({
+      name,
+      startTime: this.defForm.startTime,
+      endTime: this.defForm.endTime,
+      color: this.defForm.color
+    }).subscribe({
+      next: (created) => {
+        this.shiftDefinitions = [...this.shiftDefinitions, created];
+        this.defSaving = false;
+        this.closeDefModal();
+        this.cdr.markForCheck();
+      },
+      error: (err) => {
+        this.defFormError = err?.error?.message ?? 'Greška pri kreiranju smene.';
+        this.defSaving = false;
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
   // ── Save ───────────────────────────────────────────────────────────────────
 
   save(): void {
     if (this.selectedDates.length === 0) return;
+    this.panelError = null;
 
     if (this.panelIsReset) {
       this.doReset();
       return;
     }
 
-    const isClosing = this.panelSalonStatus === 'NOT_WORKING';
+    if (this.panelSalonOpen === true && (this.panelSalonChanged || this.panelSalonHoursChanged)) {
+      if (this.panelSalonOpenTime >= this.panelSalonCloseTime) {
+        this.panelError = 'Vreme otvaranja salona mora biti pre vremena zatvaranja.';
+        return;
+      }
+    }
+
+    for (const empId of this.panelEmpChanged) {
+      const st = this.panelEmpStates[empId];
+      if (st?.mode === 'CUSTOM' && st.customStart >= st.customEnd) {
+        this.panelError = 'Prilagođeno radno vreme radnika mora imati početak pre kraja.';
+        return;
+      }
+    }
+
+    const isClosing = this.panelSalonOpen === false && this.panelSalonChanged;
     if (isClosing) {
       this.adminShiftService.checkConflicts(this.selectedDates).subscribe(conflicts => {
         if (conflicts.length > 0) {
           this.conflictDates = conflicts;
           this.conflictModalOpen = true;
+          this.cdr.markForCheck();
         } else {
           this.doSave();
         }
@@ -323,27 +513,74 @@ export class SalonMonthlyOverview implements OnInit {
   private doSave(): void {
     this.saving = true;
     const req: DayOverrideRequest = {
-      dates: this.selectedDates,
-      salonStatus: this.panelIsReset ? null : (this.panelSalonStatus ?? undefined),
+      dates: this.selectedDates
     };
 
-    const changedEmps = [...this.panelEmpChanged].map(id => ({
-      employeeId: id,
-      shiftType: this.panelEmpShifts[id] as ShiftType
-    }));
+    if (this.panelSalonChanged || this.panelSalonHoursChanged) {
+      if (this.panelSalonOpen === false) {
+        req.salonStatus = 'NOT_WORKING';
+      } else if (this.panelSalonOpen === true) {
+        req.salonStatus = 'BOTH_SHIFT';
+        req.salonOpenTime = this.panelSalonOpenTime;
+        req.salonCloseTime = this.panelSalonCloseTime;
+      }
+    }
+
+    const changedEmps: EmployeeShiftOverrideEntry[] = [];
+    for (const empId of this.panelEmpChanged) {
+      const st = this.panelEmpStates[empId];
+      if (!st || st.mode === 'MIXED') continue;
+
+      if (st.mode === 'NOT_WORKING') {
+        changedEmps.push({ employeeId: empId, shiftType: 'NOT_WORKING' });
+      } else if (st.mode === 'BOTH_SHIFT') {
+        changedEmps.push({ employeeId: empId, shiftType: 'BOTH_SHIFT' });
+      } else if (st.mode === 'CUSTOM') {
+        changedEmps.push({
+          employeeId: empId,
+          shiftType: 'CUSTOM',
+          customStartTime: st.customStart,
+          customEndTime: st.customEnd
+        });
+      } else if (st.mode.startsWith('DEF:')) {
+        const defId = st.mode.substring(4);
+        const def = this.shiftDefinitions.find(d => d.id === defId);
+        changedEmps.push({
+          employeeId: empId,
+          shiftType: (def?.shiftType ?? 'CUSTOM') as ShiftType,
+          shiftDefinitionId: defId
+        });
+      }
+    }
+
     if (changedEmps.length > 0) req.employeeShifts = changedEmps;
 
     this.adminShiftService.applyOverride(req).subscribe({
-      next: () => { this.saving = false; this.clearSelection(); this.loadMonth(); },
-      error: () => { this.saving = false; }
+      next: () => {
+        this.saving = false;
+        this.clearSelection();
+        this.loadMonth();
+      },
+      error: (err) => {
+        this.panelError = err?.error?.message ?? 'Greška pri čuvanju izmena.';
+        this.saving = false;
+        this.cdr.markForCheck();
+      }
     });
   }
 
   private doReset(): void {
     this.saving = true;
     this.adminShiftService.resetDays(this.selectedDates).subscribe({
-      next: () => { this.saving = false; this.clearSelection(); this.loadMonth(); },
-      error: () => { this.saving = false; }
+      next: () => {
+        this.saving = false;
+        this.clearSelection();
+        this.loadMonth();
+      },
+      error: () => {
+        this.saving = false;
+        this.cdr.markForCheck();
+      }
     });
   }
 
@@ -376,34 +613,31 @@ export class SalonMonthlyOverview implements OnInit {
     const parts = ['cell'];
     if (!d.salonOpen) parts.push('day-closed');
     if (d.overridden) parts.push('day-overridden');
-    if (d.salonOpen && this.isUnderstaffed(d)) parts.push('day-understaffed');
-    if (d.salonOpen && this.isOverstaffed(d))  parts.push('day-overstaffed');
+    if (d.salonOpen && d.workingIdeal > 0 && d.workingCount < d.workingIdeal) parts.push('day-understaffed');
+    if (d.salonOpen && d.workingIdeal > 0 && d.workingCount > d.workingIdeal) parts.push('day-overstaffed');
     if (this.isSelected(c.iso)) parts.push('day-selected');
     return parts.join(' ');
   }
 
-  private isUnderstaffed(d: MonthViewDayDto): boolean {
-    const has1 = d.activeShifts === 'FIRST_SHIFT' || d.activeShifts === 'BOTH_SHIFT';
-    const has2 = d.activeShifts === 'SECOND_SHIFT' || d.activeShifts === 'BOTH_SHIFT';
-    if (has1 && d.shift1Count < d.shift1Ideal) return true;
-    if (has2 && d.shift2Count < d.shift2Ideal) return true;
-    return false;
+  fmtHHmm(t: string | null | undefined): string {
+    if (!t) return '';
+    return t.substring(0, 5);
   }
 
-  private isOverstaffed(d: MonthViewDayDto): boolean {
-    const has1 = d.activeShifts === 'FIRST_SHIFT' || d.activeShifts === 'BOTH_SHIFT';
-    const has2 = d.activeShifts === 'SECOND_SHIFT' || d.activeShifts === 'BOTH_SHIFT';
-    if (has1 && d.shift1Count > d.shift1Ideal) return true;
-    if (has2 && d.shift2Count > d.shift2Ideal) return true;
-    return false;
+  shortRange(start: string, end: string): string {
+    const s = start.substring(0, 5).replace(':00', '');
+    const e = end.substring(0, 5).replace(':00', '');
+    return `${s}-${e}`;
   }
 
-  shiftLabel(s: ShiftType | null): string {
-    if (!s) return '';
-    const map: Record<ShiftType, string> = {
-      BOTH_SHIFT: 'Obe', FIRST_SHIFT: 'S1', SECOND_SHIFT: 'S2', NOT_WORKING: 'Zatv.'
-    };
-    return map[s];
+  firstName(full: string): string {
+    return (full || '').split(' ')[0];
+  }
+
+  empTooltip(e: EmployeeShiftInfoDto): string {
+    const range = e.startTime && e.endTime ? ` (${this.fmtHHmm(e.startTime)}–${this.fmtHHmm(e.endTime)})` : '';
+    const label = e.customTime ? 'Prilagođena smena' : (e.shiftName || 'Smena');
+    return `${e.name}: ${label}${range}`;
   }
 
   panelTitle(): string {
@@ -413,9 +647,9 @@ export class SalonMonthlyOverview implements OnInit {
   }
 
   private toIso(d: Date): string {
-    const y  = d.getFullYear();
-    const mo = (d.getMonth() + 1).toString().padStart(2,'0');
-    const dy = d.getDate().toString().padStart(2,'0');
+    const y = d.getFullYear();
+    const mo = (d.getMonth() + 1).toString().padStart(2, '0');
+    const dy = d.getDate().toString().padStart(2, '0');
     return `${y}-${mo}-${dy}`;
   }
 }

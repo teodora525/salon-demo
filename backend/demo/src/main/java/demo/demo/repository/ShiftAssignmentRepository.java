@@ -17,4 +17,6 @@ public interface ShiftAssignmentRepository extends JpaRepository<ShiftAssignment
     List<ShiftAssignment> findBySalonIdAndEmployeeId(UUID salonId, UUID employeeId);
 
     Optional<ShiftAssignment> findBySalonIdAndEmployeeIdAndDayOfWeek(UUID salonId, UUID employeeId, DayOfWeek dayOfWeek);
+
+    List<ShiftAssignment> findBySalonIdAndShiftDefinitionId(UUID salonId, UUID shiftDefinitionId);
 }

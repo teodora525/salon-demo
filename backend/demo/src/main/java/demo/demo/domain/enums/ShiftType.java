@@ -4,5 +4,6 @@ public enum ShiftType {
     FIRST_SHIFT,
     SECOND_SHIFT,
     BOTH_SHIFT,
-    NOT_WORKING
+    NOT_WORKING,
+    CUSTOM
 }

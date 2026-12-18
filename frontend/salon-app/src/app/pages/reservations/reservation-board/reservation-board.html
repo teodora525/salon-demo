@@ -280,59 +280,68 @@
 
   <!-- BOARD -->
   <div class="board-container" *ngIf="!loading && hours?.open && employees.length > 0">
-    <div class="shift-card" *ngFor="let section of shiftSections">
+    <div class="shift-card">
 
-      <!-- Shift section label -->
+      <!-- Board time range header -->
       <div class="shift-section-label">
-        {{ section.label }}
-        <span class="muted">{{ section.startTime }} – {{ section.endTime }}</span>
+        <span>Raspored termina</span>
+        <span class="muted">{{ boardStart }} – {{ boardEnd }}</span>
+        <span class="salon-hours-chip" *ngIf="salonOpenTime && salonCloseTime">
+          Radno vreme salona: {{ salonOpenTime }} – {{ salonCloseTime }}
+        </span>
       </div>
 
       <!-- Employee names header -->
       <div class="grid header"
            [style.grid-template-columns]="'110px repeat(' + employees.length + ', minmax(220px, 1fr))'">
         <div class="cell head">Vreme</div>
-        <div class="cell head"
+        <div class="cell head emp-head"
              *ngFor="let e of employees"
-             [class.off]="isEmployeeDisabledInShift(e, section.shift) || isPastDate">
-          {{ e.firstName }} {{ e.lastName }}
+             [class.off]="isPastDate">
+          <div class="emp-head-name">{{ e.firstName }} {{ e.lastName }}</div>
+          <div class="emp-shift-meta" *ngIf="getEmployeeShiftLabel(e) as shiftLbl">
+            <span class="shift-dot" [style.background]="getEmployeeShiftColor(e)"></span>
+            <span>{{ shiftLbl }}</span>
+          </div>
         </div>
       </div>
 
-      <!-- Grid body for this shift -->
+      <!-- Grid body (07:00 – 20:00) -->
       <div class="grid body"
            [style.grid-template-columns]="'110px repeat(' + employees.length + ', minmax(220px, 1fr))'"
-           [style.grid-template-rows]="'repeat(' + section.slots.length + ', 22px)'">
+           [style.grid-template-rows]="'repeat(' + slots.length + ', 22px)'">
 
         <!-- NOW LINE -->
-        <div class="now-line" *ngIf="nowLineShift === section.shift && nowLineTopPx !== null"
+        <div class="now-line" *ngIf="nowLineTopPx !== null"
              [style.top.px]="nowLineTopPx"></div>
 
         <!-- Time column -->
         <div class="time"
-             *ngFor="let t of section.slots; let i = index"
-             [class.major]="i % 4 === 3"
+             *ngFor="let t of slots; let i = index"
+             [class.major]="t.endsWith(':45')"
+             [class.last-slot]="i === slots.length - 1"
              [style.grid-column]="'1'"
              [style.grid-row]="(i + 1)">
-          {{ i % 4 === 0 ? t : '' }}
+          <span *ngIf="t.endsWith(':00')">{{ t }}</span>
+          <span class="time-end-label" *ngIf="i === slots.length - 1">{{ boardEnd }}</span>
         </div>
 
         <!-- Slots -->
         <ng-container *ngFor="let e of employees; let c = index">
           <div class="slot"
-               *ngFor="let t of section.slots; let r = index"
-               [class.major]="r % 4 === 3"
-               [class.off]="isEmployeeDisabledInShift(e, section.shift) || isPastDate"
+               *ngFor="let t of slots; let r = index"
+               [class.major]="t.endsWith(':45')"
+               [class.off]="isSlotDisabled(e, t) || isPastDate"
                [style.grid-column]="(c + 2)"
                [style.grid-row]="(r + 1)"
-               (click)="isEmployeeDisabledInShift(e, section.shift) || isPastDate ? null : openCreate(e, t)"
-               (dragover)="isEmployeeDisabledInShift(e, section.shift) || isPastDate ? null : allowDrop($event)"
-               (drop)="isEmployeeDisabledInShift(e, section.shift) || isPastDate ? null : onDropToSlot(e, t, $event)">
+               (click)="isSlotDisabled(e, t) || isPastDate ? null : openCreate(e, t)"
+               (dragover)="isSlotDisabled(e, t) || isPastDate ? null : allowDrop($event)"
+               (drop)="isSlotDisabled(e, t) || isPastDate ? null : onDropToSlot(e, t, $event)">
           </div>
         </ng-container>
 
-        <!-- Blocks for this shift -->
-        <ng-container *ngFor="let b of getBlocksForShift(section.shift)">
+        <!-- Reservation blocks -->
+        <ng-container *ngFor="let b of blocks">
           <div class="block"
                *ngIf="b.reservation.status !== 'CANCELLED'"
                [ngStyle]="blockStyle(b)"

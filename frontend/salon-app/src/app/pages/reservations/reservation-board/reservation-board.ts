@@ -4,7 +4,7 @@ import { SalonHoursApiService } from '../../../services/salon-hours.service';
 import { EmployeeService } from '../../../services/employee.service';
 import { ServicesApiService } from '../../../services/service.service';
 import { ClientsService } from '../../../services/client.service';
-import { AdminShiftService } from '../../../services/admin-shift.service';
+import { AdminShiftService, EmployeeShiftInfoDto } from '../../../services/admin-shift.service';
 
 import { ReservationDto } from '../../../models/reservation.model';
 import { SalonHoursDto } from '../../../models/salon-hours.model';
@@ -29,16 +29,6 @@ type Block = {
 
   laneIndex: number;
   laneCount: number;
-
-  shiftKey: 'FIRST' | 'SECOND';
-};
-
-type ShiftSection = {
-  shift: 'FIRST' | 'SECOND';
-  label: string;
-  startTime: string;
-  endTime: string;
-  slots: string[];
 };
 
 @Component({
@@ -59,14 +49,21 @@ export class ReservationBoard implements OnInit, OnDestroy {
   slotMinutes = 15;
   rowHeightPx = 22; // 15min = 22px (po CSS-u)
 
+  readonly defaultBoardStart = '07:00';
+  readonly defaultBoardEnd = '20:00';
+
+  boardStart = '07:00';
+  boardEnd = '20:00';
+  salonOpenTime: string | null = null;
+  salonCloseTime: string | null = null;
+
   slots: string[] = [];
 
   employees: Employee[] = [];
   reservations: ReservationDto[] = [];
   blocks: Block[] = [];
 
-  shiftSections: ShiftSection[] = [];
-  employeeShiftTypeMap = new Map<string, string>(); // employeeId -> ShiftType
+  employeeShiftInfoMap = new Map<string, EmployeeShiftInfoDto>();
 
   employeeRangeMap = new Map<string, { start: string; end: string }>(); // "HH:mm"
   employeeOffMap = new Map<string, boolean>();
@@ -126,7 +123,6 @@ export class ReservationBoard implements OnInit, OnDestroy {
 
   /* ===== NOW LINE ===== */
   nowLineTopPx: number | null = null;
-  nowLineShift: 'FIRST' | 'SECOND' | null = null;
   private nowTimer?: any;
 
   /* ===== DRAG & DROP ===== */
@@ -175,84 +171,128 @@ export class ReservationBoard implements OnInit, OnDestroy {
 
   /* ========================= SALON RANGE HELPERS (NEW DTO) ========================= */
 
+  private normalizeHHmm(t: string | null | undefined): string | null {
+    if (!t) return null;
+    return t.substring(0, 5);
+  }
+
   private salonStart(): string | null {
     if (!this.hours?.open) return null;
-    return this.hours.firstShiftStart ?? null;
+    return this.salonOpenTime
+      ?? this.normalizeHHmm(this.hours.firstShiftStart)
+      ?? this.normalizeHHmm(this.hours.secondShiftStart)
+      ?? this.defaultBoardStart;
   }
 
   private salonEnd(): string | null {
     if (!this.hours?.open) return null;
-    return this.hours.secondShiftEnd ?? null;
+    return this.salonCloseTime
+      ?? this.normalizeHHmm(this.hours.secondShiftEnd)
+      ?? this.normalizeHHmm(this.hours.firstShiftEnd)
+      ?? this.defaultBoardEnd;
+  }
+
+  private recomputeBoardSlots(): void {
+    if (!this.hours?.open) {
+      this.boardStart = this.defaultBoardStart;
+      this.boardEnd = this.defaultBoardEnd;
+      this.slots = [];
+      return;
+    }
+
+    let minM = this.timeToMin(this.defaultBoardStart); // 07:00
+    let maxM = this.timeToMin(this.defaultBoardEnd);   // 20:00
+
+    const considerStart = (hhmm: string | null | undefined) => {
+      const n = this.normalizeHHmm(hhmm);
+      if (!n) return;
+      const m = this.timeToMin(n);
+      if (m < minM) minM = Math.floor(m / 60) * 60;
+    };
+    const considerEnd = (hhmm: string | null | undefined) => {
+      const n = this.normalizeHHmm(hhmm);
+      if (!n) return;
+      const m = this.timeToMin(n);
+      if (m > maxM) maxM = Math.min(24 * 60, Math.ceil(m / 60) * 60);
+    };
+
+    considerStart(this.salonOpenTime);
+    considerEnd(this.salonCloseTime);
+
+    for (const r of this._pendingRanges.values()) {
+      considerStart(r.start);
+      considerEnd(r.end);
+    }
+
+    for (const res of this.reservations) {
+      if (res.status === 'CANCELLED') continue;
+      considerStart(res.startTime?.substring(11, 16));
+      considerEnd(res.endTime?.substring(11, 16));
+    }
+
+    this.boardStart = this.minToHHmm(minM);
+    this.boardEnd = this.minToHHmm(maxM);
+    this.slots = this.buildSlots(this.boardStart, this.boardEnd, this.slotMinutes);
   }
 
   /* ========================= LOAD ========================= */
 
   loadAll() {
     this.loading = true;
+    this.reservations = [];
+    this.blocks = [];
 
     this.adminShiftService.getDayView(this.date).subscribe({
       next: (dayView) => {
+        this.salonOpenTime = this.normalizeHHmm(dayView.salonOpenTime)
+          ?? this.normalizeHHmm(dayView.firstShiftStart)
+          ?? this.normalizeHHmm(dayView.secondShiftStart);
+        this.salonCloseTime = this.normalizeHHmm(dayView.salonCloseTime)
+          ?? this.normalizeHHmm(dayView.secondShiftEnd)
+          ?? this.normalizeHHmm(dayView.firstShiftEnd);
+
         // Build SalonHoursDto from day view
         this.hours = {
           open: dayView.salonOpen,
-          firstShiftStart:  dayView.firstShiftStart  ?? null,
-          firstShiftEnd:    dayView.firstShiftEnd    ?? null,
-          secondShiftStart: dayView.secondShiftStart ?? null,
-          secondShiftEnd:   dayView.secondShiftEnd   ?? null,
+          firstShiftStart:  this.normalizeHHmm(dayView.firstShiftStart),
+          firstShiftEnd:    this.normalizeHHmm(dayView.firstShiftEnd),
+          secondShiftStart: this.normalizeHHmm(dayView.secondShiftStart),
+          secondShiftEnd:   this.normalizeHHmm(dayView.secondShiftEnd),
           override: dayView.overridden,
           date: this.date
         };
 
-        const st = this.salonStart();
-        const en = this.salonEnd();
-        this.slots = (dayView.salonOpen && st && en) ? this.buildSlots(st, en, this.slotMinutes) : [];
-
-        // Build shift sections
-        this.shiftSections = [];
-        if (dayView.salonOpen) {
-          if (dayView.firstShiftStart && dayView.firstShiftEnd) {
-            this.shiftSections.push({
-              shift: 'FIRST',
-              label: 'Smena 1',
-              startTime: dayView.firstShiftStart,
-              endTime: dayView.firstShiftEnd,
-              slots: this.buildSlots(dayView.firstShiftStart, dayView.firstShiftEnd, this.slotMinutes)
-            });
-          }
-          if (dayView.secondShiftStart && dayView.secondShiftEnd) {
-            this.shiftSections.push({
-              shift: 'SECOND',
-              label: 'Smena 2',
-              startTime: dayView.secondShiftStart,
-              endTime: dayView.secondShiftEnd,
-              slots: this.buildSlots(dayView.secondShiftStart, dayView.secondShiftEnd, this.slotMinutes)
-            });
-          }
-        }
-
-        // Build employee shift type map
-        this.employeeShiftTypeMap.clear();
+        // Build employee shift info & exact working ranges from flexible shift DTO
+        this.employeeShiftInfoMap.clear();
         this.employeeOffMap.clear();
         this.employeeRangeMap.clear();
+        this._pendingRanges.clear();
+
         for (const es of dayView.employeeShifts ?? []) {
-          this.employeeShiftTypeMap.set(es.employeeId, es.shiftType);
+          this.employeeShiftInfoMap.set(es.employeeId, es);
           if (es.shiftType === 'NOT_WORKING') continue;
-          let start: string;
-          let end: string;
-          if (es.shiftType === 'FIRST_SHIFT') {
-            start = dayView.firstShiftStart  ?? '08:00';
-            end   = dayView.firstShiftEnd    ?? '14:00';
-          } else if (es.shiftType === 'SECOND_SHIFT') {
-            start = dayView.secondShiftStart ?? '14:00';
-            end   = dayView.secondShiftEnd   ?? '20:00';
-          } else { // BOTH_SHIFT
-            start = dayView.firstShiftStart  ?? '08:00';
-            end   = dayView.secondShiftEnd   ?? '20:00';
+
+          let start = this.normalizeHHmm(es.startTime);
+          let end = this.normalizeHHmm(es.endTime);
+
+          if (!start || !end) {
+            if (es.shiftType === 'FIRST_SHIFT') {
+              start = this.normalizeHHmm(dayView.firstShiftStart) ?? '08:00';
+              end   = this.normalizeHHmm(dayView.firstShiftEnd)   ?? '14:00';
+            } else if (es.shiftType === 'SECOND_SHIFT') {
+              start = this.normalizeHHmm(dayView.secondShiftStart) ?? '14:00';
+              end   = this.normalizeHHmm(dayView.secondShiftEnd)   ?? '20:00';
+            } else {
+              start = this.salonOpenTime  ?? '08:00';
+              end   = this.salonCloseTime ?? '20:00';
+            }
           }
           this._pendingRanges.set(es.employeeId, { start, end });
         }
 
-        this.loadDeps(dayView.employeeShifts
+        this.recomputeBoardSlots();
+
+        this.loadDeps((dayView.employeeShifts ?? [])
           .filter(e => e.shiftType !== 'NOT_WORKING')
           .map(e => e.employeeId));
 
@@ -278,7 +318,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
         const workingSet = new Set(workingEmpIds);
         this.employees = (emps ?? []).filter(e => workingSet.has(String(e.id)) && e.role !== EmployeeRole.ADMINISTRATOR);
 
-        // Apply ranges to the numeric map that the grid uses
+        // Apply ranges to the map that the grid uses
         this.employeeRangeMap.clear();
         this.employeeOffMap.clear();
         for (const emp of this.employees) {
@@ -292,6 +332,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
         this.services = svcs ?? [];
         this.clients = cls ?? [];
         this.reservations = res ?? [];
+        this.recomputeBoardSlots();
         this.blocks = this.computeBlocks();
         this.loading = false;
         this.cdr.markForCheck();
@@ -696,6 +737,7 @@ export class ReservationBoard implements OnInit, OnDestroy {
     this.reservationApi.getDay(this.date).subscribe({
       next: (res) => {
         this.reservations = res ?? [];
+        this.recomputeBoardSlots();
         this.blocks = this.computeBlocks();
         this.cdr.markForCheck();
         setTimeout(() => this.updateNowLine(), 0);
@@ -836,59 +878,62 @@ export class ReservationBoard implements OnInit, OnDestroy {
 
   /* ========================= BLOCK LAYOUT (lanes) ========================= */
 
-  private getShiftForTime(isoTime: string): 'FIRST' | 'SECOND' {
-    if (this.shiftSections.length === 1) return this.shiftSections[0].shift;
-    const hhmm = isoTime.substring(11, 16);
-    const firstSection = this.shiftSections.find(s => s.shift === 'FIRST');
-    if (firstSection && hhmm < firstSection.endTime) return 'FIRST';
-    return 'SECOND';
+  getEmployeeShiftInfo(emp: Employee): EmployeeShiftInfoDto | undefined {
+    if (!emp.id) return undefined;
+    return this.employeeShiftInfoMap.get(String(emp.id));
   }
 
-  getBlocksForShift(shift: 'FIRST' | 'SECOND'): Block[] {
-    return this.blocks.filter(b => b.shiftKey === shift);
+  getEmployeeShiftLabel(emp: Employee): string {
+    const info = this.getEmployeeShiftInfo(emp);
+    const range = emp.id ? this.employeeRangeMap.get(emp.id) : undefined;
+    const timeStr = range ? `${range.start}–${range.end}` : '';
+    if (!info) return timeStr;
+    if (info.customTime) {
+      return timeStr ? `Prilagođeno · ${timeStr}` : (info.shiftName || 'Prilagođeno');
+    }
+    if (info.shiftName && timeStr) {
+      return `${info.shiftName} · ${timeStr}`;
+    }
+    return info.shiftName || timeStr;
   }
 
-  isEmployeeDisabledInShift(emp: Employee, shift: 'FIRST' | 'SECOND'): boolean {
-    const st = this.employeeShiftTypeMap.get(String(emp.id));
-    if (!st || st === 'NOT_WORKING') return true;
-    if (st === 'BOTH_SHIFT') return false;
-    if (st === 'FIRST_SHIFT' && shift === 'FIRST') return false;
-    if (st === 'SECOND_SHIFT' && shift === 'SECOND') return false;
-    return true;
+  getEmployeeShiftColor(emp: Employee): string {
+    return this.getEmployeeShiftInfo(emp)?.shiftColor || '#3b82f6';
   }
 
   private computeBlocks(): Block[] {
+    if (this.slots.length === 0) return [];
+
     const empIndex = new Map<string, number>();
     this.employees.forEach((e, i) => empIndex.set(e.id!, i));
 
-    // Group by employee AND shift
-    const byEmpShift = new Map<string, ReservationDto[]>();
+    const boardStartM = this.timeToMin(this.boardStart);
+
+    // Group active reservations by employee
+    const byEmp = new Map<string, ReservationDto[]>();
     for (const r of this.reservations) {
-      const shiftKey = this.getShiftForTime(r.startTime);
-      const key = `${r.employeeId}::${shiftKey}`;
-      if (!byEmpShift.has(key)) byEmpShift.set(key, []);
-      byEmpShift.get(key)!.push(r);
+      if (r.status === 'CANCELLED') continue;
+      if (!byEmp.has(r.employeeId)) byEmp.set(r.employeeId, []);
+      byEmp.get(r.employeeId)!.push(r);
     }
 
     const result: Block[] = [];
 
-    for (const [key, list] of byEmpShift) {
-      const [empId, shiftKey] = key.split('::') as [string, 'FIRST' | 'SECOND'];
+    for (const [empId, list] of byEmp) {
       const col = empIndex.get(empId);
       if (col === undefined) continue;
-
-      const section = this.shiftSections.find(s => s.shift === shiftKey);
-      if (!section) continue;
 
       const lanes: { endIso: string }[] = [];
       list.sort((a, b) => a.startTime.localeCompare(b.startTime));
 
       for (const r of list) {
         const startHHmm = r.startTime.substring(11, 16);
-        const row = section.slots.indexOf(startHHmm);
-        if (row < 0) continue;
+        const startM = this.timeToMin(startHHmm);
+        const row = Math.floor((startM - boardStartM) / this.slotMinutes);
+        if (row < 0 || row >= this.slots.length) continue;
 
-        const span = Math.max(1, Math.round(this.diffMinutes(r.startTime, r.endTime) / this.slotMinutes));
+        const rawSpan = Math.max(1, Math.round(this.diffMinutes(r.startTime, r.endTime) / this.slotMinutes));
+        const span = Math.min(rawSpan, this.slots.length - row);
 
         let laneIndex = -1;
         for (let i = 0; i < lanes.length; i++) {
@@ -910,15 +955,13 @@ export class ReservationBoard implements OnInit, OnDestroy {
           labelTop: r.clientName ?? `Klijent #${r.clientId}`,
           labelBottom: r.serviceName ?? `Usluga #${r.serviceId}`,
           laneIndex,
-          laneCount: 1,
-          shiftKey
+          laneCount: 1
         });
       }
 
-      // Lane counts per employee+shift
-      const maxLane = Math.max(1, ...result.filter(x => x.employeeId === empId && x.shiftKey === shiftKey).map(x => x.laneIndex + 1));
+      const maxLane = Math.max(1, ...result.filter(x => x.employeeId === empId).map(x => x.laneIndex + 1));
       for (const b of result) {
-        if (b.employeeId === empId && b.shiftKey === shiftKey) b.laneCount = maxLane;
+        if (b.employeeId === empId) b.laneCount = maxLane;
       }
     }
 
@@ -944,24 +987,18 @@ export class ReservationBoard implements OnInit, OnDestroy {
   /* ========================= NOW LINE ========================= */
 
   private updateNowLine() {
-    this.nowLineShift = null;
     this.nowLineTopPx = null;
 
-    if (!this.hours?.open || this.date !== this.today()) return;
+    if (!this.hours?.open || this.date !== this.today() || this.slots.length === 0) return;
 
     const nowM = this.getNowMinutesInTZ('Europe/Belgrade');
+    const startM = this.timeToMin(this.boardStart);
+    const endM = this.timeToMin(this.boardEnd);
 
-    for (const section of this.shiftSections) {
-      const startM = this.timeToMin(section.startTime);
-      const endM = this.timeToMin(section.endTime);
-
-      if (nowM >= startM && nowM <= endM) {
-        this.nowLineShift = section.shift;
-        const minutesFromStart = nowM - startM;
-        const pxPerMinute = this.rowHeightPx / this.slotMinutes;
-        this.nowLineTopPx = minutesFromStart * pxPerMinute;
-        break;
-      }
+    if (nowM >= startM && nowM <= endM) {
+      const minutesFromStart = nowM - startM;
+      const pxPerMinute = this.rowHeightPx / this.slotMinutes;
+      this.nowLineTopPx = minutesFromStart * pxPerMinute;
     }
     this.cdr.markForCheck();
   }
@@ -1039,19 +1076,18 @@ export class ReservationBoard implements OnInit, OnDestroy {
   /* ========================= CLAMP to salon hours ========================= */
 
   private clampEndToSalon(startIso: string, endIso: string): string {
-    const st = this.salonStart();
-    const en = this.salonEnd();
+    const en = this.boardEnd || this.salonEnd();
 
-    if (!st || !en) return endIso;
+    if (!en) return endIso;
 
-    const salonEnd = `${this.date}T${en}:00`;
+    const maxEnd = `${this.date}T${en}:00`;
 
     if (new Date(endIso).getTime() <= new Date(startIso).getTime()) {
       return this.addMinutes(startIso, 15);
     }
 
-    if (new Date(endIso).getTime() > new Date(salonEnd).getTime()) {
-      return salonEnd;
+    if (new Date(endIso).getTime() > new Date(maxEnd).getTime()) {
+      return maxEnd;
     }
 
     return endIso;

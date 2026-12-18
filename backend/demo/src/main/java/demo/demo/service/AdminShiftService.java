@@ -4,6 +4,7 @@ import demo.demo.domain.*;
 import demo.demo.domain.enums.AppointmentStatus;
 import demo.demo.domain.enums.ShiftType;
 import demo.demo.dto.*;
+import demo.demo.exception.BusinessRuleException;
 import demo.demo.exception.ResourceNotFoundException;
 import demo.demo.repository.*;
 import demo.demo.security.TenantContext;
@@ -12,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.*;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -20,11 +22,13 @@ import java.util.stream.Collectors;
 public class AdminShiftService {
 
     private static final int DEFAULT_MAX = 3;
+    private static final DateTimeFormatter HH_MM = DateTimeFormatter.ofPattern("HH:mm");
 
     private final SalonWorkingHoursRepository workingHoursRepository;
     private final SalonSpecialDayRepository specialDayRepository;
     private final ShiftAssignmentRepository shiftAssignmentRepository;
     private final ShiftOverrideRepository shiftOverrideRepository;
+    private final ShiftDefinitionRepository shiftDefinitionRepository;
     private final EmployeeRepository employeeRepository;
     private final AppointmentRepository appointmentRepository;
     private final SalonRepository salonRepository;
@@ -63,16 +67,21 @@ public class AdminShiftService {
 
         Map<DayOfWeek, Integer> ideal1 = new EnumMap<>(DayOfWeek.class);
         Map<DayOfWeek, Integer> ideal2 = new EnumMap<>(DayOfWeek.class);
+        Map<DayOfWeek, Integer> idealWorking = new EnumMap<>(DayOfWeek.class);
         for (DayOfWeek dow : DayOfWeek.values()) {
-            int i1 = 0, i2 = 0;
+            int i1 = 0, i2 = 0, iw = 0;
             for (ShiftAssignment a : allAssignments) {
                 if (a.getDayOfWeek() == dow) {
+                    if (isWorking(a.getShiftType(), a.getShiftDefinition(), a.getCustomStartTime())) {
+                        iw++;
+                    }
                     if (a.getShiftType() == ShiftType.FIRST_SHIFT || a.getShiftType() == ShiftType.BOTH_SHIFT) i1++;
                     if (a.getShiftType() == ShiftType.SECOND_SHIFT || a.getShiftType() == ShiftType.BOTH_SHIFT) i2++;
                 }
             }
             ideal1.put(dow, i1);
             ideal2.put(dow, i2);
+            idealWorking.put(dow, iw);
         }
 
         CapacityConfigDto capacity = getCapacity();
@@ -88,7 +97,7 @@ public class AdminShiftService {
         List<MonthViewDayDto> result = new ArrayList<>();
         for (LocalDate d = from; !d.isAfter(to); d = d.plusDays(1)) {
             result.add(buildDayDto(d, hoursByDow, specialByDate, employees,
-                    allAssignments, rangeOverrides, ideal1, ideal2,
+                    allAssignments, rangeOverrides, ideal1, ideal2, idealWorking,
                     capacity, datesWithAppts));
         }
         return result;
@@ -103,6 +112,7 @@ public class AdminShiftService {
             List<ShiftOverride> rangeOverrides,
             Map<DayOfWeek, Integer> ideal1,
             Map<DayOfWeek, Integer> ideal2,
+            Map<DayOfWeek, Integer> idealWorking,
             CapacityConfigDto capacity,
             Set<LocalDate> datesWithAppts) {
 
@@ -126,9 +136,12 @@ public class AdminShiftService {
         }
         ShiftType activeShifts = deriveActiveShifts(salonOpen, fs, ss);
 
+        LocalTime salonOpenTime = salonOpen ? earliest(fs, ss, LocalTime.of(8, 0)) : null;
+        LocalTime salonCloseTime = salonOpen ? latest(fe, se, LocalTime.of(20, 0)) : null;
+
         boolean anyOverride = (special != null);
         List<EmployeeShiftInfoDto> empShifts = new ArrayList<>();
-        int s1Count = 0, s2Count = 0;
+        int s1Count = 0, s2Count = 0, workingCount = 0;
 
         for (Employee emp : employees) {
             Optional<ShiftOverride> override = rangeOverrides.stream()
@@ -138,30 +151,46 @@ public class AdminShiftService {
                     .filter(a -> a.getEmployee().getId().equals(emp.getId()) && a.getDayOfWeek() == dow)
                     .findFirst();
 
-            ShiftType empShift;
-            boolean isDefault;
+            EmployeeShiftInfoDto info;
             if (override.isPresent()) {
-                empShift = override.get().getShiftType();
-                isDefault = false;
+                ShiftOverride o = override.get();
                 anyOverride = true;
+                info = resolveEmployeeShift(
+                        emp, false,
+                        o.getShiftType(), o.getShiftDefinition(),
+                        o.getCustomStartTime(), o.getCustomEndTime(),
+                        fs, fe, ss, se, salonOpenTime, salonCloseTime
+                );
             } else if (assignment.isPresent()) {
-                empShift = assignment.get().getShiftType();
-                isDefault = true;
+                ShiftAssignment a = assignment.get();
+                info = resolveEmployeeShift(
+                        emp, true,
+                        a.getShiftType(), a.getShiftDefinition(),
+                        a.getCustomStartTime(), a.getCustomEndTime(),
+                        fs, fe, ss, se, salonOpenTime, salonCloseTime
+                );
             } else {
-                empShift = ShiftType.NOT_WORKING;
-                isDefault = true;
+                info = EmployeeShiftInfoDto.builder()
+                        .employeeId(emp.getId())
+                        .name(emp.getFirstName() + " " + emp.getLastName())
+                        .shiftType(ShiftType.NOT_WORKING)
+                        .defaultAssignment(true)
+                        .shiftName("Ne radi")
+                        .shiftColor("#94a3b8")
+                        .customTime(false)
+                        .build();
             }
 
-            empShifts.add(new EmployeeShiftInfoDto(
-                    emp.getId(),
-                    emp.getFirstName() + " " + emp.getLastName(),
-                    empShift,
-                    isDefault));
+            empShifts.add(info);
+
+            if (salonOpen && info.getShiftType() != ShiftType.NOT_WORKING) {
+                workingCount++;
+            }
 
             boolean salonHas1 = activeShifts == ShiftType.FIRST_SHIFT || activeShifts == ShiftType.BOTH_SHIFT;
             boolean salonHas2 = activeShifts == ShiftType.SECOND_SHIFT || activeShifts == ShiftType.BOTH_SHIFT;
-            if (salonHas1 && (empShift == ShiftType.FIRST_SHIFT || empShift == ShiftType.BOTH_SHIFT)) s1Count++;
-            if (salonHas2 && (empShift == ShiftType.SECOND_SHIFT || empShift == ShiftType.BOTH_SHIFT)) s2Count++;
+            if (salonHas1 && (info.getShiftType() == ShiftType.FIRST_SHIFT || info.getShiftType() == ShiftType.BOTH_SHIFT)) s1Count++;
+            if (salonHas2 && (info.getShiftType() == ShiftType.SECOND_SHIFT || info.getShiftType() == ShiftType.BOTH_SHIFT)) s2Count++;
         }
 
         return MonthViewDayDto.builder()
@@ -173,12 +202,113 @@ public class AdminShiftService {
                 .shift1Ideal(ideal1.getOrDefault(dow, 0))
                 .shift2Count(s2Count)
                 .shift2Ideal(ideal2.getOrDefault(dow, 0))
+                .workingCount(workingCount)
+                .workingIdeal(salonOpen ? idealWorking.getOrDefault(dow, 0) : 0)
                 .maxShift1(capacity.getMaxWorkersShift1())
                 .maxShift2(capacity.getMaxWorkersShift2())
                 .employeeShifts(empShifts)
                 .hasAppointments(datesWithAppts.contains(date))
+                .salonOpenTime(salonOpenTime)
+                .salonCloseTime(salonCloseTime)
                 .firstShiftStart(fs).firstShiftEnd(fe)
                 .secondShiftStart(ss).secondShiftEnd(se)
+                .build();
+    }
+
+    private EmployeeShiftInfoDto resolveEmployeeShift(
+            Employee emp,
+            boolean isDefault,
+            ShiftType rawType,
+            ShiftDefinition def,
+            LocalTime customStart,
+            LocalTime customEnd,
+            LocalTime fs, LocalTime fe, LocalTime ss, LocalTime se,
+            LocalTime salonOpenTime, LocalTime salonCloseTime) {
+
+        String fullName = emp.getFirstName() + " " + emp.getLastName();
+
+        // 1) Ad-hoc custom time range for this worker
+        if (customStart != null && customEnd != null) {
+            return EmployeeShiftInfoDto.builder()
+                    .employeeId(emp.getId())
+                    .name(fullName)
+                    .shiftType(ShiftType.CUSTOM)
+                    .defaultAssignment(isDefault)
+                    .shiftDefinitionId(null)
+                    .shiftName(customStart.format(HH_MM) + "–" + customEnd.format(HH_MM))
+                    .shiftColor("#f59e0b")
+                    .startTime(customStart)
+                    .endTime(customEnd)
+                    .customTime(true)
+                    .build();
+        }
+
+        // 2) Named shift definition template
+        if (def != null) {
+            ShiftType st = def.getShiftType() != null ? def.getShiftType() : ShiftType.CUSTOM;
+            return EmployeeShiftInfoDto.builder()
+                    .employeeId(emp.getId())
+                    .name(fullName)
+                    .shiftType(st)
+                    .defaultAssignment(isDefault)
+                    .shiftDefinitionId(def.getId())
+                    .shiftName(def.getName())
+                    .shiftColor(def.getColor() != null ? def.getColor() : "#3b82f6")
+                    .startTime(def.getStartTime())
+                    .endTime(def.getEndTime())
+                    .customTime(false)
+                    .build();
+        }
+
+        // 3) Legacy enum-only fallback
+        if (rawType == ShiftType.FIRST_SHIFT) {
+            return EmployeeShiftInfoDto.builder()
+                    .employeeId(emp.getId())
+                    .name(fullName)
+                    .shiftType(ShiftType.FIRST_SHIFT)
+                    .defaultAssignment(isDefault)
+                    .shiftName("Prva smena")
+                    .shiftColor("#3b82f6")
+                    .startTime(fs != null ? fs : LocalTime.of(8, 0))
+                    .endTime(fe != null ? fe : LocalTime.of(14, 0))
+                    .customTime(false)
+                    .build();
+        }
+        if (rawType == ShiftType.SECOND_SHIFT) {
+            return EmployeeShiftInfoDto.builder()
+                    .employeeId(emp.getId())
+                    .name(fullName)
+                    .shiftType(ShiftType.SECOND_SHIFT)
+                    .defaultAssignment(isDefault)
+                    .shiftName("Druga smena")
+                    .shiftColor("#10b981")
+                    .startTime(ss != null ? ss : LocalTime.of(14, 0))
+                    .endTime(se != null ? se : LocalTime.of(20, 0))
+                    .customTime(false)
+                    .build();
+        }
+        if (rawType == ShiftType.BOTH_SHIFT) {
+            return EmployeeShiftInfoDto.builder()
+                    .employeeId(emp.getId())
+                    .name(fullName)
+                    .shiftType(ShiftType.BOTH_SHIFT)
+                    .defaultAssignment(isDefault)
+                    .shiftName("Ceo dan")
+                    .shiftColor("#8b5cf6")
+                    .startTime(salonOpenTime != null ? salonOpenTime : LocalTime.of(8, 0))
+                    .endTime(salonCloseTime != null ? salonCloseTime : LocalTime.of(20, 0))
+                    .customTime(false)
+                    .build();
+        }
+
+        return EmployeeShiftInfoDto.builder()
+                .employeeId(emp.getId())
+                .name(fullName)
+                .shiftType(ShiftType.NOT_WORKING)
+                .defaultAssignment(isDefault)
+                .shiftName("Ne radi")
+                .shiftColor("#94a3b8")
+                .customTime(false)
                 .build();
     }
 
@@ -186,8 +316,8 @@ public class AdminShiftService {
     public void applyOverride(DayOverrideRequest req) {
         UUID salonId = TenantContext.requireCurrentSalonId();
         for (LocalDate date : req.getDates()) {
-            if (req.getSalonStatus() != null) {
-                applySalonStatus(salonId, date, req.getSalonStatus());
+            if (req.getSalonStatus() != null || (req.getSalonOpenTime() != null && req.getSalonCloseTime() != null)) {
+                applySalonStatus(salonId, date, req.getSalonStatus(), req.getSalonOpenTime(), req.getSalonCloseTime());
             }
             if (req.getEmployeeShifts() != null) {
                 for (DayOverrideRequest.EmployeeShiftEntry entry : req.getEmployeeShifts()) {
@@ -199,7 +329,31 @@ public class AdminShiftService {
                     override.setSalonId(salonId);
                     override.setEmployee(emp);
                     override.setDate(date);
-                    override.setShiftType(entry.getShiftType());
+
+                    if (entry.getShiftDefinitionId() != null) {
+                        ShiftDefinition def = shiftDefinitionRepository
+                                .findByIdAndSalonId(entry.getShiftDefinitionId(), salonId)
+                                .orElseThrow(() -> new ResourceNotFoundException("ShiftDefinition", entry.getShiftDefinitionId()));
+                        override.setShiftDefinition(def);
+                        override.setShiftType(def.getShiftType() != null ? def.getShiftType() : ShiftType.CUSTOM);
+                        override.setCustomStartTime(null);
+                        override.setCustomEndTime(null);
+                    } else if (entry.getCustomStartTime() != null || entry.getCustomEndTime() != null) {
+                        if (entry.getCustomStartTime() == null || entry.getCustomEndTime() == null
+                                || !entry.getCustomStartTime().isBefore(entry.getCustomEndTime())) {
+                            throw new BusinessRuleException("Prilagođeno vreme smene mora imati početak pre kraja.");
+                        }
+                        override.setShiftDefinition(null);
+                        override.setShiftType(ShiftType.CUSTOM);
+                        override.setCustomStartTime(entry.getCustomStartTime());
+                        override.setCustomEndTime(entry.getCustomEndTime());
+                    } else {
+                        override.setShiftDefinition(null);
+                        override.setShiftType(entry.getShiftType() != null ? entry.getShiftType() : ShiftType.NOT_WORKING);
+                        override.setCustomStartTime(null);
+                        override.setCustomEndTime(null);
+                    }
+
                     shiftOverrideRepository.save(override);
                 }
             }
@@ -250,7 +404,12 @@ public class AdminShiftService {
         return dto;
     }
 
-    private void applySalonStatus(UUID salonId, LocalDate date, ShiftType status) {
+    private void applySalonStatus(
+            UUID salonId,
+            LocalDate date,
+            ShiftType status,
+            LocalTime explicitOpen,
+            LocalTime explicitClose) {
         DayOfWeek dow = date.getDayOfWeek();
         SalonWorkingHours def = workingHoursRepository.findBySalonIdAndDayOfWeek(salonId, dow).orElse(null);
 
@@ -259,30 +418,54 @@ public class AdminShiftService {
         day.setSalonId(salonId);
         day.setDate(date);
 
-        switch (status) {
-            case NOT_WORKING -> {
-                day.setOpen(false);
-                day.setFirstShiftStart(null); day.setFirstShiftEnd(null);
-                day.setSecondShiftStart(null); day.setSecondShiftEnd(null);
+        if (status == ShiftType.NOT_WORKING) {
+            day.setOpen(false);
+            day.setFirstShiftStart(null); day.setFirstShiftEnd(null);
+            day.setSecondShiftStart(null); day.setSecondShiftEnd(null);
+            specialDayRepository.save(day);
+            return;
+        }
+
+        if (explicitOpen != null && explicitClose != null) {
+            if (!explicitOpen.isBefore(explicitClose)) {
+                throw new BusinessRuleException("Vreme otvaranja salona mora biti pre vremena zatvaranja.");
             }
+            day.setOpen(true);
+            day.setFirstShiftStart(explicitOpen);
+            day.setFirstShiftEnd(explicitClose);
+            day.setSecondShiftStart(null);
+            day.setSecondShiftEnd(null);
+            specialDayRepository.save(day);
+            return;
+        }
+
+        ShiftType effective = status != null ? status : ShiftType.BOTH_SHIFT;
+        switch (effective) {
             case FIRST_SHIFT -> {
                 day.setOpen(true);
-                day.setFirstShiftStart(def != null ? def.getFirstShiftStart() : LocalTime.of(8, 0));
-                day.setFirstShiftEnd(def != null ? def.getFirstShiftEnd() : LocalTime.of(14, 0));
+                day.setFirstShiftStart(def != null && def.getFirstShiftStart() != null ? def.getFirstShiftStart() : LocalTime.of(8, 0));
+                day.setFirstShiftEnd(def != null && def.getFirstShiftEnd() != null ? def.getFirstShiftEnd() : LocalTime.of(14, 0));
                 day.setSecondShiftStart(null); day.setSecondShiftEnd(null);
             }
             case SECOND_SHIFT -> {
                 day.setOpen(true);
                 day.setFirstShiftStart(null); day.setFirstShiftEnd(null);
-                day.setSecondShiftStart(def != null ? def.getSecondShiftStart() : LocalTime.of(14, 0));
-                day.setSecondShiftEnd(def != null ? def.getSecondShiftEnd() : LocalTime.of(20, 0));
+                day.setSecondShiftStart(def != null && def.getSecondShiftStart() != null ? def.getSecondShiftStart() : LocalTime.of(14, 0));
+                day.setSecondShiftEnd(def != null && def.getSecondShiftEnd() != null ? def.getSecondShiftEnd() : LocalTime.of(20, 0));
             }
-            case BOTH_SHIFT -> {
+            case BOTH_SHIFT, CUSTOM -> {
                 day.setOpen(true);
-                day.setFirstShiftStart(def != null ? def.getFirstShiftStart() : LocalTime.of(8, 0));
-                day.setFirstShiftEnd(def != null ? def.getFirstShiftEnd() : LocalTime.of(14, 0));
-                day.setSecondShiftStart(def != null ? def.getSecondShiftStart() : LocalTime.of(14, 0));
-                day.setSecondShiftEnd(def != null ? def.getSecondShiftEnd() : LocalTime.of(20, 0));
+                LocalTime openT = def != null ? earliest(def.getFirstShiftStart(), def.getSecondShiftStart(), LocalTime.of(8, 0)) : LocalTime.of(8, 0);
+                LocalTime closeT = def != null ? latest(def.getFirstShiftEnd(), def.getSecondShiftEnd(), LocalTime.of(20, 0)) : LocalTime.of(20, 0);
+                day.setFirstShiftStart(openT);
+                day.setFirstShiftEnd(def != null && def.getFirstShiftEnd() != null ? def.getFirstShiftEnd() : closeT);
+                day.setSecondShiftStart(def != null ? def.getSecondShiftStart() : null);
+                day.setSecondShiftEnd(def != null && def.getSecondShiftEnd() != null ? def.getSecondShiftEnd() : (def != null && def.getSecondShiftStart() != null ? closeT : null));
+            }
+            default -> {
+                day.setOpen(false);
+                day.setFirstShiftStart(null); day.setFirstShiftEnd(null);
+                day.setSecondShiftStart(null); day.setSecondShiftEnd(null);
             }
         }
         specialDayRepository.save(day);
@@ -295,6 +478,25 @@ public class AdminShiftService {
         if (has1 && has2) return ShiftType.BOTH_SHIFT;
         if (has1) return ShiftType.FIRST_SHIFT;
         if (has2) return ShiftType.SECOND_SHIFT;
-        return ShiftType.NOT_WORKING;
+        return ShiftType.BOTH_SHIFT;
+    }
+
+    private boolean isWorking(ShiftType shiftType, ShiftDefinition def, LocalTime customStart) {
+        if (customStart != null || def != null) return true;
+        return shiftType != null && shiftType != ShiftType.NOT_WORKING;
+    }
+
+    private LocalTime earliest(LocalTime a, LocalTime b, LocalTime fallback) {
+        if (a != null && b != null) return a.isBefore(b) ? a : b;
+        if (a != null) return a;
+        if (b != null) return b;
+        return fallback;
+    }
+
+    private LocalTime latest(LocalTime a, LocalTime b, LocalTime fallback) {
+        if (a != null && b != null) return a.isAfter(b) ? a : b;
+        if (a != null) return a;
+        if (b != null) return b;
+        return fallback;
     }
 }

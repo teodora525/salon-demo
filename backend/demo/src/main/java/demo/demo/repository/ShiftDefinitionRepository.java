@@ -14,5 +14,9 @@ public interface ShiftDefinitionRepository extends JpaRepository<ShiftDefinition
 
     List<ShiftDefinition> findBySalonId(UUID salonId);
 
+    List<ShiftDefinition> findBySalonIdAndActiveTrueOrderBySortOrderAscStartTimeAscNameAsc(UUID salonId);
+
+    Optional<ShiftDefinition> findByIdAndSalonId(UUID id, UUID salonId);
+
     Optional<ShiftDefinition> findBySalonIdAndShiftType(UUID salonId, ShiftType shiftType);
 }

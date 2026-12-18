@@ -1,14 +1,10 @@
 <div class="panel">
   <div class="topbar">
-    <h2>Radno vreme salona (nedeljni šablon)</h2>
-    <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px;">
-      <div class="max-workers-box">
-        <label>Max radnika S1:</label>
-        <input type="number" [(ngModel)]="maxWorkersShift1" min="1" max="20" class="num-input">
-        <label style="margin-left:14px">Max radnika S2:</label>
-        <input type="number" [(ngModel)]="maxWorkersShift2" min="1" max="20" class="num-input">
-      </div>
-      <small style="color: #64748b; font-size: 11px;">Ovo služi samo kao vizuelno upozorenje u rasporedu radnika po smenama.</small>
+    <div>
+      <h2>Radno vreme i smene (nedeljni šablon)</h2>
+      <p class="hint">
+        Definiši šablone smena, radno vreme salona i pojedinačne smene za svakog radnika. Posebni dani se podešavaju u <b>Mesečnom pregledu</b>.
+      </p>
     </div>
   </div>
 
@@ -16,117 +12,237 @@
   <div *ngIf="error"   class="alert alert-danger">{{ error }}</div>
   <div *ngIf="success" class="alert alert-success">{{ success }}</div>
 
-  <div class="hint" *ngIf="!loading">
-    Podrazumevano radno vreme po danima. Posebni dani se podešavaju u <b>Mesečnom pregledu</b>.
-  </div>
+  <ng-container *ngIf="!loading">
 
-  <!-- DAYS TABLE -->
-  <div class="tableWrap" *ngIf="!loading">
-    <table class="table">
-      <thead>
-      <tr>
-        <th>Dan</th>
-        <th>Prva smena</th>
-        <th>Druga smena</th>
-        <th class="right">Akcije</th>
-      </tr>
-      </thead>
+    <!-- ══════════════════ 1. SHIFT TEMPLATES (DEFINITIONS) ══════════════════ -->
+    <section class="section-block">
+      <div class="section-head">
+        <div>
+          <h3 class="section-title">Definisane smene (šabloni)</h3>
+          <p class="section-sub">Kreiraj sopstvene smene koje možeš dodeliti bilo kom radniku u nedeljnom ili mesečnom rasporedu.</p>
+        </div>
+        <button type="button" class="btn btn-primary" (click)="openNewDefModal()">
+          + Nova smena
+        </button>
+      </div>
 
-      <tbody>
-      <tr *ngFor="let r of days" [formGroup]="r.form">
-        <td class="day">{{ getDayLong(r.day) }}</td>
-
-        <!-- PRVA SMENA -->
-        <td>
-          <div class="shift-cell">
-            <button type="button"
-                    class="shift-btn"
-                    [class.active]="r.form.value.firstShiftEnabled"
-                    (click)="toggleShift(r, 'firstShiftEnabled')">
-              {{ r.form.value.firstShiftEnabled ? 'Aktivna' : 'Neaktivna' }}
-            </button>
-            <div class="timeRow" [class.disabled]="!r.form.value.firstShiftEnabled">
-              <div><label>Od</label>
-                <select formControlName="firstShiftStart">
-                  <option *ngFor="let t of timeOptions" [value]="t">{{ t }}</option>
-                </select>
-              </div>
-              <div><label>Do</label>
-                <select formControlName="firstShiftEnd">
-                  <option *ngFor="let t of timeOptions" [value]="t">{{ t }}</option>
-                </select>
-              </div>
+      <div class="def-grid">
+        <div *ngFor="let def of shiftDefinitions" class="def-card" [style.border-left-color]="def.color">
+          <div class="def-info">
+            <div class="def-name-row">
+              <span class="color-dot" [style.background]="def.color"></span>
+              <span class="def-name">{{ def.name }}</span>
             </div>
+            <div class="def-time">{{ fmtHHmm(def.startTime) }} – {{ fmtHHmm(def.endTime) }}</div>
           </div>
-        </td>
+          <div class="def-actions">
+            <button type="button" class="icon-btn" title="Izmeni smenu" (click)="openEditDefModal(def)">✎</button>
+            <button type="button" class="icon-btn danger" title="Obriši smenu" (click)="deleteDefinition(def)">✕</button>
+          </div>
+        </div>
 
-        <!-- DRUGA SMENA -->
-        <td>
-          <div class="shift-cell">
-            <button type="button"
-                    class="shift-btn"
-                    [class.active]="r.form.value.secondShiftEnabled"
-                    (click)="toggleShift(r, 'secondShiftEnabled')">
-              {{ r.form.value.secondShiftEnabled ? 'Aktivna' : 'Neaktivna' }}
-            </button>
-            <div class="timeRow" [class.disabled]="!r.form.value.secondShiftEnabled">
-              <div><label>Od</label>
-                <select formControlName="secondShiftStart">
+        <div *ngIf="shiftDefinitions.length === 0" class="empty-defs">
+          Nema definisanih smena. Klikni "+ Nova smena" da kreiraš prvu.
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════ 2. SALON WEEKLY WORKING HOURS ══════════════════ -->
+    <section class="section-block">
+      <div class="section-head">
+        <div>
+          <h3 class="section-title">Radno vreme salona po danima</h3>
+          <p class="section-sub">Određuje kojim danima je salon otvoren i osnovni vremenski opseg rada salona.</p>
+        </div>
+      </div>
+
+      <div class="tableWrap">
+        <table class="table hours-table">
+          <thead>
+          <tr>
+            <th>Dan</th>
+            <th>Status</th>
+            <th>Radno vreme salona</th>
+            <th class="right">Akcije</th>
+          </tr>
+          </thead>
+
+          <tbody>
+          <tr *ngFor="let r of days" [formGroup]="r.form">
+            <td class="day">{{ getDayLong(r.day) }}</td>
+
+            <td>
+              <button type="button"
+                      class="shift-btn"
+                      [class.active]="r.form.value.open"
+                      (click)="toggleDayOpen(r)">
+                {{ r.form.value.open ? 'Otvoren' : 'Zatvoren' }}
+              </button>
+            </td>
+
+            <td>
+              <div class="timeRowInline" [class.disabled]="!r.form.value.open">
+                <label>Od</label>
+                <select formControlName="openTime">
+                  <option *ngFor="let t of timeOptions" [value]="t">{{ t }}</option>
+                </select>
+                <span class="dash">–</span>
+                <label>Do</label>
+                <select formControlName="closeTime">
                   <option *ngFor="let t of timeOptions" [value]="t">{{ t }}</option>
                 </select>
               </div>
-              <div><label>Do</label>
-                <select formControlName="secondShiftEnd">
-                  <option *ngFor="let t of timeOptions" [value]="t">{{ t }}</option>
-                </select>
-              </div>
-            </div>
-          </div>
-        </td>
+            </td>
 
-        <td class="right">
-          <button class="btn btn-outline-secondary" type="button"
-                  (click)="applyToAll(r.day)" [disabled]="saving">
-            Primeni na sve
-          </button>
-        </td>
-      </tr>
-      </tbody>
-    </table>
-  </div>
+            <td class="right">
+              <button class="btn btn-outline-secondary btn-sm" type="button"
+                      (click)="applyDayHoursToAll(r.day)" [disabled]="saving">
+                Primeni na sve
+              </button>
+            </td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
 
-  <!-- EMPLOYEE ASSIGNMENT TABLE -->
-  <div *ngIf="!loading && employees.length > 0" class="emp-section">
-    <h4 class="emp-title">Raspored radnika (smene po danima)</h4>
-    <div class="tableWrap">
-      <table class="table emp-table">
-        <thead>
-        <tr>
-          <th class="emp-name-col">Radnik</th>
-          <th *ngFor="let d of openDaysList" class="day-col">{{ d.label }}</th>
-        </tr>
-        </thead>
-        <tbody>
-        <tr *ngFor="let emp of employees">
-          <td class="emp-name-col">{{ emp.firstName }} {{ emp.lastName }}</td>
-          <td *ngFor="let d of openDaysList" class="day-col">
-            <select class="shift-select"
-                    [class.overloaded]="isShiftOverloaded(d.day, emp.id)"
-                    [ngModel]="getAssignment(d.day, emp.id)"
-                    (ngModelChange)="setAssignment(d.day, emp.id, $event)">
-              <option *ngFor="let opt of shiftOptionsMap[d.day]" [value]="opt.value">{{ opt.label }}</option>
-            </select>
-          </td>
-        </tr>
-        </tbody>
-      </table>
+    <!-- ══════════════════ 3. PER-WORKER WEEKLY ASSIGNMENTS ══════════════════ -->
+    <section class="section-block" *ngIf="employees.length > 0">
+      <div class="section-head">
+        <div>
+          <h3 class="section-title">Raspored radnika (pojedinačno po danima)</h3>
+          <p class="section-sub">
+            Za svakog radnika i dan izaberi jednu od definisanih smena, <b>Ceo dan</b>, <b>Ne radi</b> ili <b>Prilagođeno vreme (Od–Do)</b>.
+          </p>
+        </div>
+      </div>
+
+      <div class="tableWrap">
+        <table class="table emp-table">
+          <thead>
+          <tr>
+            <th class="emp-name-col">Radnik</th>
+            <th *ngFor="let d of days" class="day-col">
+              <div>{{ d.label }}</div>
+              <small class="col-sub" *ngIf="d.form.value.open">
+                {{ d.form.value.openTime }}–{{ d.form.value.closeTime }}
+              </small>
+              <small class="col-sub closed-txt" *ngIf="!d.form.value.open">Zatvoreno</small>
+            </th>
+            <th class="right">Brzo</th>
+          </tr>
+          </thead>
+
+          <tbody>
+          <tr *ngFor="let emp of employees">
+            <td class="emp-name-col">{{ emp.firstName }} {{ emp.lastName }}</td>
+
+            <td *ngFor="let d of days" class="day-col" [class.closed-cell]="!d.form.value.open">
+              <ng-container *ngIf="d.form.value.open; else closedCell">
+                <div class="cell-editor">
+                  <select class="shift-select"
+                          [style.border-left-color]="getCellColor(d.day, emp.id!)"
+                          [ngModel]="getCellMode(d.day, emp.id!)"
+                          (ngModelChange)="onCellModeChange(d.day, emp.id!, $event)">
+                    <option value="NOT_WORKING">Ne radi</option>
+                    <option *ngFor="let def of shiftDefinitions" [value]="'DEF:' + def.id">
+                      {{ def.name }} ({{ fmtHHmm(def.startTime) }}–{{ fmtHHmm(def.endTime) }})
+                    </option>
+                    <option value="BOTH_SHIFT">Ceo dan ({{ d.form.value.openTime }}–{{ d.form.value.closeTime }})</option>
+                    <option value="CUSTOM">✎ Prilagođeno (Od–Do)…</option>
+                  </select>
+
+                  <div class="custom-time-box" *ngIf="isCustomMode(d.day, emp.id!)">
+                    <select class="time-mini"
+                            [ngModel]="getCustomStart(d.day, emp.id!)"
+                            (ngModelChange)="setCustomStart(d.day, emp.id!, $event)">
+                      <option *ngFor="let t of timeOptions" [value]="t">{{ t }}</option>
+                    </select>
+                    <span>–</span>
+                    <select class="time-mini"
+                            [ngModel]="getCustomEnd(d.day, emp.id!)"
+                            (ngModelChange)="setCustomEnd(d.day, emp.id!, $event)">
+                      <option *ngFor="let t of timeOptions" [value]="t">{{ t }}</option>
+                    </select>
+                  </div>
+                </div>
+              </ng-container>
+              <ng-template #closedCell>
+                <span class="closed-badge">Zatvoreno</span>
+              </ng-template>
+            </td>
+
+            <td class="right">
+              <button type="button" class="btn btn-outline-secondary btn-xs"
+                      title="Kopiraj smenu iz Ponedeljka na sve otvorene radne dane (Pon–Pet)"
+                      (click)="copyMondayToWeekdays(emp.id!)">
+                Pon → Pon–Pet
+              </button>
+            </td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="actions">
+      <button class="btn btn-outline-secondary" type="button" (click)="load()" [disabled]="saving">Resetuj</button>
+      <button class="btn btn-primary" type="button" (click)="save()" [disabled]="saving">
+        {{ saving ? 'Čuvam…' : 'Sačuvaj raspored' }}
+      </button>
     </div>
-  </div>
 
-  <div class="actions" *ngIf="!loading">
-    <button class="btn btn-outline-secondary" type="button" (click)="load()" [disabled]="saving">Resetuj</button>
-    <button class="btn btn-primary" type="button" (click)="save()" [disabled]="saving">
-      {{ saving ? 'Čuvam…' : 'Sačuvaj' }}
-    </button>
+  </ng-container>
+</div>
+
+<!-- ══════════════════ MODAL: CREATE / EDIT SHIFT DEFINITION ══════════════════ -->
+<div class="modal-backdrop" *ngIf="defModalOpen" (click)="closeDefModal()">
+  <div class="modal" (click)="$event.stopPropagation()">
+    <div class="modal-head">
+      <h3>{{ editingDefId ? 'Izmeni smenu' : 'Kreiraj novu smenu' }}</h3>
+      <button type="button" class="icon-btn" (click)="closeDefModal()">✕</button>
+    </div>
+
+    <div class="form-field">
+      <label>Naziv smene</label>
+      <input type="text" class="text-input" [(ngModel)]="defForm.name"
+             placeholder="npr. Međusmena, Jutarnja, Vikend smena..." maxlength="60" />
+    </div>
+
+    <div class="form-row-2">
+      <div class="form-field">
+        <label>Početak (Od)</label>
+        <select class="text-input" [(ngModel)]="defForm.startTime">
+          <option *ngFor="let t of timeOptions" [value]="t">{{ t }}</option>
+        </select>
+      </div>
+      <div class="form-field">
+        <label>Kraj (Do)</label>
+        <select class="text-input" [(ngModel)]="defForm.endTime">
+          <option *ngFor="let t of timeOptions" [value]="t">{{ t }}</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-field">
+      <label>Boja oznake</label>
+      <div class="color-swatches">
+        <button type="button"
+                *ngFor="let c of colorPalette"
+                class="swatch"
+                [style.background]="c"
+                [class.selected]="defForm.color === c"
+                (click)="defForm.color = c"></button>
+      </div>
+    </div>
+
+    <div *ngIf="defFormError" class="alert alert-danger" style="margin-top: 8px;">{{ defFormError }}</div>
+
+    <div class="modal-actions">
+      <button type="button" class="btn btn-outline-secondary" (click)="closeDefModal()" [disabled]="defSaving">Otkaži</button>
+      <button type="button" class="btn btn-primary" (click)="saveDefinition()" [disabled]="defSaving">
+        {{ defSaving ? 'Čuvam…' : (editingDefId ? 'Sačuvaj izmene' : 'Kreiraj smenu') }}
+      </button>
+    </div>
   </div>
 </div>

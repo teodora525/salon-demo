@@ -35,13 +35,31 @@ public class SchedulingService {
         Optional<ShiftOverride> override = shiftOverrideRepository
                 .findBySalonIdAndEmployeeIdAndDate(salonId, employeeId, date);
         if (override.isPresent()) {
-            return override.get().getShiftType();
+            ShiftOverride o = override.get();
+            if (o.getCustomStartTime() != null && o.getCustomEndTime() != null) {
+                return ShiftType.CUSTOM;
+            }
+            if (o.getShiftDefinition() != null) {
+                return o.getShiftDefinition().getShiftType() != null
+                        ? o.getShiftDefinition().getShiftType()
+                        : ShiftType.CUSTOM;
+            }
+            return o.getShiftType();
         }
 
         Optional<ShiftAssignment> assignment = shiftAssignmentRepository
                 .findBySalonIdAndEmployeeIdAndDayOfWeek(salonId, employeeId, date.getDayOfWeek());
         if (assignment.isPresent()) {
-            return assignment.get().getShiftType();
+            ShiftAssignment a = assignment.get();
+            if (a.getCustomStartTime() != null && a.getCustomEndTime() != null) {
+                return ShiftType.CUSTOM;
+            }
+            if (a.getShiftDefinition() != null) {
+                return a.getShiftDefinition().getShiftType() != null
+                        ? a.getShiftDefinition().getShiftType()
+                        : ShiftType.CUSTOM;
+            }
+            return a.getShiftType();
         }
 
         return ShiftType.NOT_WORKING;

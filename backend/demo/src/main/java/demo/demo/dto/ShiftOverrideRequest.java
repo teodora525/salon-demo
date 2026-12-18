@@ -5,6 +5,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.UUID;
 
 @Getter
@@ -14,4 +15,7 @@ public class ShiftOverrideRequest {
     private UUID employeeId;
     private LocalDate date;
     private ShiftType shiftType;
+    private UUID shiftDefinitionId;
+    private LocalTime customStartTime;
+    private LocalTime customEndTime;
 }

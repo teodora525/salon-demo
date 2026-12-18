@@ -160,17 +160,29 @@ h2{
 
 /* ===== Shift section label ===== */
 .shift-section-label{
-  padding: 14px 16px 8px;
+  padding: 14px 16px 10px;
   font-size: 15px;
   font-weight: 950;
   letter-spacing: .2px;
   color: rgba(15,23,42,.88);
   background: linear-gradient(180deg, rgba(255,255,255,.92), rgba(255,255,255,.60));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 .shift-section-label .muted{
-  margin-left: 8px;
   font-size: 13px;
   font-weight: 700;
+}
+.salon-hours-chip{
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 750;
+  color: rgba(15,23,42,.72);
+  background: rgba(148,163,184,.16);
+  padding: 4px 10px;
+  border-radius: 999px;
 }
 
 /* grid container */
@@ -205,6 +217,31 @@ h2{
   color: rgba(100,116,139,.88);
 }
 
+.emp-head{
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.emp-head-name{
+  line-height: 1.2;
+}
+.emp-shift-meta{
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .1px;
+  text-transform: none;
+  color: rgba(15,23,42,.68);
+}
+.shift-dot{
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
 /* body */
 .grid.body{
   position: relative;
@@ -227,6 +264,13 @@ h2{
   align-items:flex-start; /* Aligns text to the top so it matches the reservation block */
 }
 .time.major{ border-bottom: 2px solid rgba(148,163,184,.35); }
+.time.last-slot{
+  align-items: flex-end;
+  padding-bottom: 2px;
+}
+.time-end-label{
+  color: rgba(15,23,42,.72);
+}
 
 /* slots */
 .slot{

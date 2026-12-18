@@ -23,6 +23,14 @@
       <span class="leg-item"><span class="leg-dot override-dot"></span> Izmenjeno</span>
       <span class="leg-item"><span class="leg-dot under-dot"></span> Manjak radnika</span>
       <span class="leg-item"><span class="leg-dot over-dot"></span> Višak radnika</span>
+      <span class="leg-sep" *ngIf="shiftDefinitions.length > 0">|</span>
+      <span class="leg-item" *ngFor="let def of shiftDefinitions">
+        <span class="leg-dot" [style.background]="def.color"></span>
+        {{ def.name }} ({{ fmtHHmm(def.startTime) }}–{{ fmtHHmm(def.endTime) }})
+      </span>
+      <span class="leg-item">
+        <span class="leg-dot" style="background: #f59e0b"></span> Prilagođeno
+      </span>
     </div>
 
     <div *ngIf="loading" class="loading-msg">Učitavanje…</div>
@@ -41,7 +49,12 @@
              (mouseenter)="c.inMonth && onCellMouseenter(c.iso)"
              [style.user-select]="'none'">
 
-          <div class="day-num">{{ dayNumber(c.iso) }}</div>
+          <div class="day-top">
+            <span class="day-num">{{ dayNumber(c.iso) }}</span>
+            <span class="day-hours" *ngIf="c.inMonth && dayData[c.iso]?.salonOpen && dayData[c.iso]?.salonOpenTime">
+              {{ fmtHHmm(dayData[c.iso].salonOpenTime) }}–{{ fmtHHmm(dayData[c.iso].salonCloseTime) }}
+            </span>
+          </div>
 
           <ng-container *ngIf="c.inMonth && dayData[c.iso] as d">
             <!-- Closed -->
@@ -50,26 +63,24 @@
             <!-- Open -->
             <ng-container *ngIf="d.salonOpen">
               <div class="shift-counts">
-                <span *ngIf="d.activeShifts === 'FIRST_SHIFT' || d.activeShifts === 'BOTH_SHIFT'"
-                      [class.under]="d.shift1Count < d.shift1Ideal"
-                      [class.over]="d.shift1Count > d.shift1Ideal">
-                  S1:{{ d.shift1Count }}/{{ d.shift1Ideal }}
-                </span>
-                <span *ngIf="d.activeShifts === 'SECOND_SHIFT' || d.activeShifts === 'BOTH_SHIFT'"
-                      [class.under]="d.shift2Count < d.shift2Ideal"
-                      [class.over]="d.shift2Count > d.shift2Ideal">
-                  S2:{{ d.shift2Count }}/{{ d.shift2Ideal }}
+                <span [class.under]="d.workingIdeal > 0 && d.workingCount < d.workingIdeal"
+                      [class.over]="d.workingIdeal > 0 && d.workingCount > d.workingIdeal">
+                  Radnika: {{ d.workingCount }}<ng-container *ngIf="d.workingIdeal > 0">/{{ d.workingIdeal }}</ng-container>
                 </span>
               </div>
               <div class="emp-pills">
-                <span *ngFor="let e of d.employeeShifts"
-                      class="emp-pill"
-                      [class.s1]="e.shiftType === 'FIRST_SHIFT'"
-                      [class.s2]="e.shiftType === 'SECOND_SHIFT'"
-                      [class.both]="e.shiftType === 'BOTH_SHIFT'"
-                      [class.off]="e.shiftType === 'NOT_WORKING'">
-                  {{ e.name }}
-                </span>
+                <ng-container *ngFor="let e of d.employeeShifts">
+                  <span *ngIf="e.shiftType !== 'NOT_WORKING'"
+                        class="emp-pill"
+                        [style.border-left-color]="e.shiftColor || '#3b82f6'"
+                        [title]="empTooltip(e)">
+                    <span class="pill-dot" [style.background]="e.shiftColor || '#3b82f6'"></span>
+                    {{ firstName(e.name) }}
+                    <span class="pill-time" *ngIf="e.startTime && e.endTime">
+                      {{ shortRange(e.startTime, e.endTime) }}
+                    </span>
+                  </span>
+                </ng-container>
               </div>
             </ng-container>
           </ng-container>
@@ -99,74 +110,113 @@
 
     <!-- Filled state -->
     <ng-container *ngIf="selectedDates.length > 0">
-    <div class="panel-header">
-      <span class="panel-title">{{ panelTitle() }}</span>
-      <button class="btn-icon" (click)="clearSelection()" title="Zatvori">✕</button>
-    </div>
-
-    <!-- Salon status section -->
-    <div class="panel-section">
-      <div class="section-label">Status salona</div>
-      <div class="status-options">
-        <label *ngFor="let o of shiftOptions" class="status-opt"
-               [class.active]="!panelIsReset && panelSalonStatus === o.value">
-          <input type="radio" [value]="o.value" name="salonStatus"
-                 [checked]="!panelIsReset && panelSalonStatus === o.value"
-                 (change)="setSalonStatus(o.value)"/>
-          {{ o.label }}
-        </label>
-        <div *ngIf="panelSalonMixed && !panelIsReset" class="mixed-hint">
-          (Različite vrednosti — odaberi novu da primenite na sve)
-        </div>
+      <div class="panel-header">
+        <span class="panel-title">{{ panelTitle() }}</span>
+        <button class="btn-icon" (click)="clearSelection()" title="Zatvori">✕</button>
       </div>
-    </div>
 
-    <!-- Employee section — only shown when salon is not closed -->
-    <div class="panel-section" *ngIf="panelSalonStatus !== 'NOT_WORKING' || panelSalonMixed">
-      <div class="section-label">Zaposleni</div>
+      <div *ngIf="panelError" class="panel-error">{{ panelError }}</div>
 
-      <ng-container *ngFor="let e of getPanelEmployees()">
-        <div class="emp-row">
-          <span class="emp-name">{{ e.name }}</span>
-          <div class="emp-btns">
-            <button *ngFor="let opt of empShiftOptions"
-                    class="emp-btn"
-                    [class.active]="panelEmpShifts[e.employeeId] === opt.value && !isEmpShiftMixed(e.employeeId)"
-                    (click)="setEmpShift(e.employeeId, opt.value)">
-              {{ opt.label }}
-            </button>
-            <span *ngIf="isEmpShiftMixed(e.employeeId)" class="mixed-emp">—</span>
+      <!-- Salon status section -->
+      <div class="panel-section">
+        <div class="section-label">Status salona</div>
+        <div class="status-options">
+          <label class="status-opt" [class.active]="!panelIsReset && panelSalonOpen === true">
+            <input type="radio" name="salonOpenStatus"
+                   [checked]="!panelIsReset && panelSalonOpen === true"
+                   (change)="setSalonOpen(true)" />
+            Otvoren
+          </label>
+          <label class="status-opt" [class.active]="!panelIsReset && panelSalonOpen === false">
+            <input type="radio" name="salonOpenStatus"
+                   [checked]="!panelIsReset && panelSalonOpen === false"
+                   (change)="setSalonOpen(false)" />
+            Zatvoreno
+          </label>
+          <div *ngIf="panelSalonMixed && !panelIsReset" class="mixed-hint">
+            (Različiti statusi — odaberi da primeniš na sve)
           </div>
         </div>
-      </ng-container>
 
-      <!-- Capacity warnings -->
-      <ng-container *ngIf="selectedDates.length === 1 && dayData[selectedDates[0]] as d">
-        <div class="capacity-warn" *ngIf="d.salonOpen && d.shift1Count > d.shift1Ideal">
-          ⚠ S1 prekoračen ideal ({{ d.shift1Count }}/{{ d.shift1Ideal }})
+        <!-- Salon hours override when open -->
+        <div class="salon-hours-box" *ngIf="!panelIsReset && panelSalonOpen === true">
+          <label class="mini-label">Radno vreme salona:</label>
+          <div class="time-pair">
+            <select class="time-sel" [(ngModel)]="panelSalonOpenTime" (ngModelChange)="panelSalonHoursChanged = true">
+              <option *ngFor="let t of timeOptions" [value]="t">{{ t }}</option>
+            </select>
+            <span>–</span>
+            <select class="time-sel" [(ngModel)]="panelSalonCloseTime" (ngModelChange)="panelSalonHoursChanged = true">
+              <option *ngFor="let t of timeOptions" [value]="t">{{ t }}</option>
+            </select>
+          </div>
         </div>
-        <div class="capacity-warn" *ngIf="d.salonOpen && d.shift2Count > d.shift2Ideal">
-          ⚠ S2 prekoračen ideal ({{ d.shift2Count }}/{{ d.shift2Ideal }})
-        </div>
-        <div class="capacity-info" *ngIf="d.salonOpen && d.shift1Count < d.shift1Ideal">
-          ℹ S1 ispod ideala ({{ d.shift1Count }}/{{ d.shift1Ideal }})
-        </div>
-        <div class="capacity-info" *ngIf="d.salonOpen && d.shift2Count < d.shift2Ideal">
-          ℹ S2 ispod ideala ({{ d.shift2Count }}/{{ d.shift2Ideal }})
-        </div>
-      </ng-container>
-    </div>
+      </div>
 
-    <!-- Panel actions -->
-    <div class="panel-actions">
-      <button class="btn btn-primary" (click)="save()" [disabled]="saving">
-        {{ saving ? 'Čuvanje…' : 'Sačuvaj' }}
-      </button>
-      <button class="btn btn-danger-outline" (click)="setReset()"
-              [class.active]="panelIsReset" [disabled]="saving">
-        Resetuj na podrazumevano
-      </button>
-    </div>
+      <!-- Employee section -->
+      <div class="panel-section" *ngIf="panelSalonOpen !== false || panelSalonMixed">
+        <div class="section-head-row">
+          <div class="section-label" style="margin-bottom:0">Zaposleni (pojedinačno)</div>
+          <button type="button" class="btn-link-sm" (click)="openNewDefModal()">+ Nova smena</button>
+        </div>
+
+        <div class="emp-list">
+          <div class="emp-card" *ngFor="let e of getPanelEmployees()">
+            <div class="emp-card-top">
+              <span class="emp-name">{{ e.name }}</span>
+              <span *ngIf="isEmpMixed(e.employeeId)" class="mixed-badge">različito</span>
+            </div>
+
+            <select class="emp-select"
+                    [style.border-left-color]="getEmpModeColor(e.employeeId)"
+                    [ngModel]="getEmpMode(e.employeeId)"
+                    (ngModelChange)="onEmpModeChange(e.employeeId, $event)">
+              <option *ngIf="isEmpMixed(e.employeeId)" value="MIXED">— Bez izmene —</option>
+              <option value="NOT_WORKING">Ne radi</option>
+              <option *ngFor="let def of shiftDefinitions" [value]="'DEF:' + def.id">
+                {{ def.name }} ({{ fmtHHmm(def.startTime) }}–{{ fmtHHmm(def.endTime) }})
+              </option>
+              <option value="BOTH_SHIFT">Ceo dan</option>
+              <option value="CUSTOM">✎ Prilagođeno vreme (Od–Do)…</option>
+            </select>
+
+            <div class="emp-custom-row" *ngIf="getEmpMode(e.employeeId) === 'CUSTOM'">
+              <select class="time-sel"
+                      [ngModel]="getEmpCustomStart(e.employeeId)"
+                      (ngModelChange)="setEmpCustomStart(e.employeeId, $event)">
+                <option *ngFor="let t of timeOptions" [value]="t">{{ t }}</option>
+              </select>
+              <span>–</span>
+              <select class="time-sel"
+                      [ngModel]="getEmpCustomEnd(e.employeeId)"
+                      (ngModelChange)="setEmpCustomEnd(e.employeeId, $event)">
+                <option *ngFor="let t of timeOptions" [value]="t">{{ t }}</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Capacity info for single selected day -->
+        <ng-container *ngIf="selectedDates.length === 1 && dayData[selectedDates[0]] as d">
+          <div class="capacity-warn" *ngIf="d.salonOpen && d.workingIdeal > 0 && d.workingCount > d.workingIdeal">
+            ⚠ Više radnika od standardnog ({{ d.workingCount }}/{{ d.workingIdeal }})
+          </div>
+          <div class="capacity-info" *ngIf="d.salonOpen && d.workingIdeal > 0 && d.workingCount < d.workingIdeal">
+            ℹ Manje radnika od standardnog ({{ d.workingCount }}/{{ d.workingIdeal }})
+          </div>
+        </ng-container>
+      </div>
+
+      <!-- Panel actions -->
+      <div class="panel-actions">
+        <button class="btn btn-primary" (click)="save()" [disabled]="saving">
+          {{ saving ? 'Čuvanje…' : 'Sačuvaj' }}
+        </button>
+        <button class="btn btn-danger-outline" (click)="setReset()"
+                [class.active]="panelIsReset" [disabled]="saving">
+          Resetuj na podrazumevano
+        </button>
+      </div>
 
     </ng-container><!-- /filled state -->
   </div><!-- /side-panel -->
@@ -188,6 +238,55 @@
       <button class="btn btn-outline" (click)="closeConflictModal()">Odustani</button>
       <button class="btn btn-link-blue" (click)="goToReservations()">Vidi rezervaciju</button>
       <button class="btn btn-danger" (click)="proceedDespiteConflicts()">Ipak zatvori</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════ MODAL: CREATE NEW SHIFT TEMPLATE ══════════════════ -->
+<div class="modal-backdrop" *ngIf="defModalOpen" (click)="closeDefModal()">
+  <div class="modal" (click)="$event.stopPropagation()">
+    <h3>Kreiraj novu smenu</h3>
+
+    <div class="def-field">
+      <label>Naziv smene</label>
+      <input type="text" class="range-input" [(ngModel)]="defForm.name"
+             placeholder="npr. Međusmena, Skraćena..." maxlength="60" />
+    </div>
+
+    <div class="def-row-2">
+      <div class="def-field">
+        <label>Od</label>
+        <select class="range-input" [(ngModel)]="defForm.startTime">
+          <option *ngFor="let t of timeOptions" [value]="t">{{ t }}</option>
+        </select>
+      </div>
+      <div class="def-field">
+        <label>Do</label>
+        <select class="range-input" [(ngModel)]="defForm.endTime">
+          <option *ngFor="let t of timeOptions" [value]="t">{{ t }}</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="def-field">
+      <label>Boja</label>
+      <div class="color-swatches">
+        <button type="button"
+                *ngFor="let c of colorPalette"
+                class="swatch"
+                [style.background]="c"
+                [class.selected]="defForm.color === c"
+                (click)="defForm.color = c"></button>
+      </div>
+    </div>
+
+    <div *ngIf="defFormError" class="panel-error">{{ defFormError }}</div>
+
+    <div class="modal-footer">
+      <button class="btn btn-outline" (click)="closeDefModal()" [disabled]="defSaving">Otkaži</button>
+      <button class="btn btn-primary" (click)="saveNewDefinition()" [disabled]="defSaving">
+        {{ defSaving ? 'Čuvam…' : 'Kreiraj smenu' }}
+      </button>
     </div>
   </div>
 </div>

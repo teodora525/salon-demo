@@ -170,16 +170,24 @@ public class AuthService {
 
         ShiftDefinition first = new ShiftDefinition();
         first.setSalonId(salonId);
+        first.setName("Prva smena");
         first.setShiftType(ShiftType.FIRST_SHIFT);
         first.setStartTime(LocalTime.of(8, 0));
         first.setEndTime(LocalTime.of(14, 0));
+        first.setColor("#3b82f6");
+        first.setSortOrder(1);
+        first.setActive(true);
         shiftDefinitionRepository.save(first);
 
         ShiftDefinition second = new ShiftDefinition();
         second.setSalonId(salonId);
+        second.setName("Druga smena");
         second.setShiftType(ShiftType.SECOND_SHIFT);
         second.setStartTime(LocalTime.of(14, 0));
         second.setEndTime(LocalTime.of(20, 0));
+        second.setColor("#10b981");
+        second.setSortOrder(2);
+        second.setActive(true);
         shiftDefinitionRepository.save(second);
     }
 

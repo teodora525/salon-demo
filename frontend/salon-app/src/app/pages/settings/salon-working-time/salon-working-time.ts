@@ -2,18 +2,28 @@ import { Component, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { forkJoin } from 'rxjs';
 import { SalonHoursApiService } from '../../../services/salon-hours.service';
-import { SalonSettingsService } from '../../../services/salon-settings.service';
 import { EmployeeService } from '../../../services/employee.service';
 import { ShiftsApiService } from '../../../services/shifts.service';
-import { AdminShiftService } from '../../../services/admin-shift.service';
 import { DayOfWeek, SalonHoursDto, SalonHoursUpsertDto } from '../../../models/salon-hours.model';
 import { Employee } from '../../../models/employee.model';
+import {
+  ShiftAssignmentDto,
+  ShiftAssignmentUpsertRequest,
+  ShiftDefinitionDto,
+  ShiftType
+} from '../../../models/shift.model';
 
 type DayRow = {
   day: DayOfWeek;
   label: string;
   form: FormGroup;
 };
+
+interface CellAssignment {
+  mode: string; // 'NOT_WORKING' | 'BOTH_SHIFT' | 'CUSTOM' | 'DEF:<uuid>'
+  customStart: string;
+  customEnd: string;
+}
 
 @Component({
   selector: 'app-salon-working-time',
@@ -27,16 +37,37 @@ export class SalonWorkingTimeComponent implements OnInit {
   error: string | null = null;
   success: string | null = null;
 
-  maxWorkersShift1 = 3;
-  maxWorkersShift2 = 3;
-
   days: DayRow[] = [];
   timeOptions: string[] = [];
 
   employees: Employee[] = [];
-  assignments: { [day: string]: { [empId: string]: string } } = {};
+  shiftDefinitions: ShiftDefinitionDto[] = [];
+  assignments: Record<string, Record<string, CellAssignment>> = {};
 
-  private order: DayOfWeek[] = ['MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY','SUNDAY'];
+  // Shift definition create/edit modal state
+  defModalOpen = false;
+  editingDefId: string | null = null;
+  defSaving = false;
+  defFormError: string | null = null;
+  defForm = {
+    name: '',
+    startTime: '09:00',
+    endTime: '17:00',
+    color: '#6366f1'
+  };
+
+  readonly colorPalette = [
+    '#3b82f6', // blue
+    '#10b981', // emerald
+    '#8b5cf6', // violet
+    '#f59e0b', // amber
+    '#ec4899', // pink
+    '#06b6d4', // cyan
+    '#ef4444', // red
+    '#6366f1'  // indigo
+  ];
+
+  private order: DayOfWeek[] = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
   private labels: Record<DayOfWeek, string> = {
     MONDAY: 'Pon', TUESDAY: 'Uto', WEDNESDAY: 'Sre', THURSDAY: 'Čet',
     FRIDAY: 'Pet', SATURDAY: 'Sub', SUNDAY: 'Ned'
@@ -49,31 +80,24 @@ export class SalonWorkingTimeComponent implements OnInit {
   constructor(
     private fb: FormBuilder,
     private salonHoursApi: SalonHoursApiService,
-    private settingsService: SalonSettingsService,
     private empApi: EmployeeService,
-    private shiftsApi: ShiftsApiService,
-    private adminShiftService: AdminShiftService
+    private shiftsApi: ShiftsApiService
   ) {}
 
   ngOnInit(): void {
     for (let h = 0; h < 24; h++) {
       for (let m = 0; m < 60; m += 15) {
-        this.timeOptions.push(`${h.toString().padStart(2,'0')}:${m.toString().padStart(2,'0')}`);
+        this.timeOptions.push(`${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`);
       }
     }
 
     this.days = this.order.map(day => {
       const form = this.fb.group({
-        open: [true],
-        firstShiftEnabled:  [true],
-        firstShiftStart:    ['08:00', Validators.required],
-        firstShiftEnd:      ['14:00', Validators.required],
-        secondShiftEnabled: [true],
-        secondShiftStart:   ['14:00', Validators.required],
-        secondShiftEnd:     ['20:00', Validators.required],
+        open: [day !== 'SUNDAY'],
+        openTime: ['08:00', Validators.required],
+        closeTime: ['20:00', Validators.required],
         note: ['']
       });
-
       this.assignments[day] = {};
       return { day, label: this.labels[day], form };
     });
@@ -87,118 +111,194 @@ export class SalonWorkingTimeComponent implements OnInit {
     this.success = null;
 
     forkJoin({
-      hours:    this.salonHoursApi.getWeekly(),
-      emps:     this.empApi.getAll(),
-      asg:      this.shiftsApi.getAllAssignments(),
-      capacity: this.adminShiftService.getCapacity()
+      hours: this.salonHoursApi.getWeekly(),
+      emps: this.empApi.getAll(),
+      asg: this.shiftsApi.getAllAssignments(),
+      defs: this.shiftsApi.getDefinitions()
     }).subscribe({
-      next: (res: any) => {
-        this.maxWorkersShift1 = res.capacity.maxWorkersShift1;
-        this.maxWorkersShift2 = res.capacity.maxWorkersShift2;
-        this.settingsService.setCapacityCache(res.capacity);
+      next: (res) => {
+        this.shiftDefinitions = res.defs ?? [];
+        this.employees = res.emps ?? [];
 
         this.days.forEach(r => {
           const dto = res.hours[r.day] as SalonHoursDto | undefined;
           if (dto) {
-            const hasFirst  = !!(dto.firstShiftStart);
-            const hasSecond = !!(dto.secondShiftStart);
+            const openT = this.earliestTime(dto.firstShiftStart, dto.secondShiftStart) ?? '08:00';
+            const closeT = this.latestTime(dto.firstShiftEnd, dto.secondShiftEnd) ?? '20:00';
             r.form.patchValue({
-              open:               dto.open,
-              firstShiftEnabled:  hasFirst,
-              firstShiftStart:    dto.firstShiftStart  ? dto.firstShiftStart.substring(0, 5)  : '08:00',
-              firstShiftEnd:      dto.firstShiftEnd    ? dto.firstShiftEnd.substring(0, 5)    : '14:00',
-              secondShiftEnabled: hasSecond,
-              secondShiftStart:   dto.secondShiftStart ? dto.secondShiftStart.substring(0, 5) : '14:00',
-              secondShiftEnd:     dto.secondShiftEnd   ? dto.secondShiftEnd.substring(0, 5)   : '20:00',
-              note: (dto as any).note ?? ''
+              open: dto.open,
+              openTime: openT,
+              closeTime: closeT,
+              note: dto.note ?? ''
             });
           }
         });
 
-        this.employees = res.emps as any[];
-
-        this.order.forEach(d => this.assignments[d] = {});
-        this.employees.forEach(emp => {
-          this.order.forEach(d => { this.assignments[d][emp.id as any] = 'NOT_WORKING'; });
-        });
-        for (const a of res.asg) {
-          if (this.assignments[a.dayOfWeek] && (a.employee || a.employeeId)) {
-            const empId = a.employee ? a.employee.id : a.employeeId;
-            this.assignments[a.dayOfWeek][empId] = a.shiftType;
-          }
-        }
-
-        this.refreshOpenDays();
+        this.initAssignments(res.asg ?? []);
         this.loading = false;
       },
       error: () => {
-        this.error = 'Greška pri učitavanju.';
+        this.error = 'Greška pri učitavanju podešavanja smena.';
         this.loading = false;
       }
     });
   }
 
-  toggleShift(r: DayRow, ctrl: 'firstShiftEnabled' | 'secondShiftEnabled'): void {
-    const isNowEnabled = !r.form.get(ctrl)!.value;
-    r.form.get(ctrl)!.setValue(isNowEnabled);
+  private initAssignments(list: ShiftAssignmentDto[]): void {
+    this.order.forEach(d => {
+      this.assignments[d] = {};
+      this.employees.forEach(emp => {
+        if (!emp.id) return;
+        this.assignments[d][emp.id] = { mode: 'NOT_WORKING', customStart: '09:00', customEnd: '17:00' };
+      });
+    });
 
-    // Update worker assignments based on shift deactivation
-    if (!isNowEnabled && this.assignments[r.day]) {
-      const isFirst = ctrl === 'firstShiftEnabled';
-      for (const empId of Object.keys(this.assignments[r.day])) {
-        const currentShift = this.assignments[r.day][empId];
-        
-        if (isFirst) {
-          if (currentShift === 'BOTH_SHIFT') {
-            this.assignments[r.day][empId] = 'SECOND_SHIFT';
-          } else if (currentShift === 'FIRST_SHIFT') {
-            this.assignments[r.day][empId] = 'NOT_WORKING';
-          }
-        } else { // It's secondShiftEnabled deactivation
-          if (currentShift === 'BOTH_SHIFT') {
-            this.assignments[r.day][empId] = 'FIRST_SHIFT';
-          } else if (currentShift === 'SECOND_SHIFT') {
-            this.assignments[r.day][empId] = 'NOT_WORKING';
-          }
+    for (const a of list) {
+      const day = a.dayOfWeek;
+      const empId = a.employeeId;
+      if (!day || !empId || !this.assignments[day]) continue;
+
+      if (a.customStartTime && a.customEndTime) {
+        this.assignments[day][empId] = {
+          mode: 'CUSTOM',
+          customStart: this.fmtHHmm(a.customStartTime),
+          customEnd: this.fmtHHmm(a.customEndTime)
+        };
+      } else if (a.shiftDefinitionId && this.shiftDefinitions.some(d => d.id === a.shiftDefinitionId)) {
+        this.assignments[day][empId] = {
+          mode: `DEF:${a.shiftDefinitionId}`,
+          customStart: '09:00',
+          customEnd: '17:00'
+        };
+      } else {
+        const st = (a.shiftType ?? a.shift ?? 'NOT_WORKING') as ShiftType;
+        if (st === 'FIRST_SHIFT' || st === 'SECOND_SHIFT') {
+          const matchingDef = this.shiftDefinitions.find(d => d.shiftType === st);
+          this.assignments[day][empId] = {
+            mode: matchingDef ? `DEF:${matchingDef.id}` : 'NOT_WORKING',
+            customStart: '09:00',
+            customEnd: '17:00'
+          };
+        } else if (st === 'BOTH_SHIFT') {
+          this.assignments[day][empId] = { mode: 'BOTH_SHIFT', customStart: '09:00', customEnd: '17:00' };
+        } else {
+          this.assignments[day][empId] = { mode: 'NOT_WORKING', customStart: '09:00', customEnd: '17:00' };
         }
       }
     }
-
-    this.refreshOpenDays();
   }
 
-  openDaysList: DayRow[] = [];
+  // ── Shift Definition CRUD Modal ──
 
-  refreshOpenDays(): void {
-    // Keep all days visible in the worker assignment table
-    this.openDaysList = this.days; 
-    this.rebuildShiftOptionsMap();
+  openNewDefModal(): void {
+    this.editingDefId = null;
+    this.defFormError = null;
+    const nextColor = this.colorPalette[this.shiftDefinitions.length % this.colorPalette.length];
+    this.defForm = {
+      name: '',
+      startTime: '10:00',
+      endTime: '16:00',
+      color: nextColor
+    };
+    this.defModalOpen = true;
   }
 
-  shiftOptionsMap: Record<string, { value: string; label: string }[]> = {};
+  openEditDefModal(def: ShiftDefinitionDto): void {
+    this.editingDefId = def.id;
+    this.defFormError = null;
+    this.defForm = {
+      name: def.name,
+      startTime: this.fmtHHmm(def.startTime),
+      endTime: this.fmtHHmm(def.endTime),
+      color: def.color || '#3b82f6'
+    };
+    this.defModalOpen = true;
+  }
 
-  private rebuildShiftOptionsMap(): void {
-    for (const d of this.openDaysList) {
-      const hasFirst  = d.form.get('firstShiftEnabled')?.value;
-      const hasSecond = d.form.get('secondShiftEnabled')?.value;
-      const opts: { value: string; label: string }[] = [{ value: 'NOT_WORKING', label: 'Ne radi' }];
-      if (hasFirst)  opts.push({ value: 'FIRST_SHIFT',  label: 'Prva' });
-      if (hasSecond) opts.push({ value: 'SECOND_SHIFT', label: 'Druga' });
-      if (hasFirst && hasSecond) opts.push({ value: 'BOTH_SHIFT', label: 'Obe' });
-      this.shiftOptionsMap[d.day] = opts;
+  closeDefModal(): void {
+    this.defModalOpen = false;
+    this.editingDefId = null;
+    this.defFormError = null;
+  }
+
+  saveDefinition(): void {
+    this.defFormError = null;
+    const name = this.defForm.name.trim();
+    if (!name) {
+      this.defFormError = 'Unesite naziv smene.';
+      return;
+    }
+    if (this.defForm.startTime >= this.defForm.endTime) {
+      this.defFormError = 'Početak smene mora biti pre kraja smene.';
+      return;
+    }
+
+    this.defSaving = true;
+    const payload = {
+      name,
+      startTime: this.defForm.startTime,
+      endTime: this.defForm.endTime,
+      color: this.defForm.color
+    };
+
+    const req$ = this.editingDefId
+      ? this.shiftsApi.updateDefinition(this.editingDefId, payload)
+      : this.shiftsApi.createDefinition(payload);
+
+    req$.subscribe({
+      next: (saved) => {
+        if (this.editingDefId) {
+          this.shiftDefinitions = this.shiftDefinitions.map(d => d.id === saved.id ? saved : d);
+        } else {
+          this.shiftDefinitions = [...this.shiftDefinitions, saved];
+        }
+        this.defSaving = false;
+        this.closeDefModal();
+      },
+      error: (err) => {
+        this.defFormError = err?.error?.message ?? 'Greška pri čuvanju smene.';
+        this.defSaving = false;
+      }
+    });
+  }
+
+  deleteDefinition(def: ShiftDefinitionDto): void {
+    if (!confirm(`Obrisati smenu "${def.name}"? Radnici kojima je bila dodeljena zadržaće njeno vreme (${this.fmtHHmm(def.startTime)}–${this.fmtHHmm(def.endTime)}) kao prilagođeno vreme.`)) {
+      return;
+    }
+    this.shiftsApi.deleteDefinition(def.id).subscribe({
+      next: () => {
+        const start = this.fmtHHmm(def.startTime);
+        const end = this.fmtHHmm(def.endTime);
+        // Convert any local cells referencing this template to CUSTOM with same hours
+        for (const day of this.order) {
+          for (const empId of Object.keys(this.assignments[day] ?? {})) {
+            if (this.assignments[day][empId].mode === `DEF:${def.id}`) {
+              this.assignments[day][empId] = { mode: 'CUSTOM', customStart: start, customEnd: end };
+            }
+          }
+        }
+        this.shiftDefinitions = this.shiftDefinitions.filter(d => d.id !== def.id);
+      },
+      error: () => {
+        this.error = 'Greška pri brisanju smene.';
+      }
+    });
+  }
+
+  // ── Salon weekly hours helpers ──
+
+  toggleDayOpen(r: DayRow): void {
+    const nextOpen = !r.form.get('open')!.value;
+    r.form.get('open')!.setValue(nextOpen);
+    if (!nextOpen && this.assignments[r.day]) {
+      for (const empId of Object.keys(this.assignments[r.day])) {
+        this.assignments[r.day][empId].mode = 'NOT_WORKING';
+      }
     }
   }
 
-  getAssignment(day: string, empId: any): string {
-    return this.assignments[day]?.[empId] || 'NOT_WORKING';
-  }
-
-  setAssignment(day: string, empId: any, value: string): void {
-    if (!this.assignments[day]) this.assignments[day] = {};
-    this.assignments[day][empId] = value;
-  }
-
-  applyToAll(fromDay: DayOfWeek): void {
+  applyDayHoursToAll(fromDay: DayOfWeek): void {
     const src = this.days.find(d => d.day === fromDay);
     if (!src) return;
     const v = src.form.getRawValue();
@@ -206,111 +306,200 @@ export class SalonWorkingTimeComponent implements OnInit {
       d.form.patchValue({ ...v });
       this.assignments[d.day] = JSON.parse(JSON.stringify(this.assignments[fromDay]));
     });
-    this.refreshOpenDays();
   }
 
-  isShiftOverloaded(day: string, empId: any): boolean {
-    const assignment = this.getAssignment(day, empId);
-    if (assignment === 'NOT_WORKING') return false;
+  // ── Per-worker cell helpers ──
 
-    const isS1 = assignment === 'FIRST_SHIFT' || assignment === 'BOTH_SHIFT';
-    const isS2 = assignment === 'SECOND_SHIFT' || assignment === 'BOTH_SHIFT';
-
-    if (isS1) {
-      let count = 0;
-      for (const e of this.employees) {
-        const a = this.getAssignment(day, e.id);
-        if (a === 'FIRST_SHIFT' || a === 'BOTH_SHIFT') count++;
-      }
-      if (count > this.maxWorkersShift1) return true;
+  private ensureCell(day: DayOfWeek, empId: string): CellAssignment {
+    if (!this.assignments[day]) this.assignments[day] = {};
+    if (!this.assignments[day][empId]) {
+      this.assignments[day][empId] = { mode: 'NOT_WORKING', customStart: '09:00', customEnd: '17:00' };
     }
+    return this.assignments[day][empId];
+  }
 
-    if (isS2) {
-      let count = 0;
-      for (const e of this.employees) {
-        const a = this.getAssignment(day, e.id);
-        if (a === 'SECOND_SHIFT' || a === 'BOTH_SHIFT') count++;
-      }
-      if (count > this.maxWorkersShift2) return true;
+  getCellMode(day: DayOfWeek, empId: string): string {
+    return this.ensureCell(day, empId).mode;
+  }
+
+  onCellModeChange(day: DayOfWeek, empId: string, mode: string): void {
+    const cell = this.ensureCell(day, empId);
+    cell.mode = mode;
+    if (mode === 'CUSTOM' && (!cell.customStart || !cell.customEnd || cell.customStart >= cell.customEnd)) {
+      const dayRow = this.days.find(d => d.day === day);
+      cell.customStart = dayRow?.form.value.openTime ?? '09:00';
+      cell.customEnd = dayRow?.form.value.closeTime ?? '17:00';
     }
-
-    return false;
   }
 
-  getDayLong(day: DayOfWeek): string {
-    return this.labelsLong[day];
+  isCustomMode(day: DayOfWeek, empId: string): boolean {
+    return this.getCellMode(day, empId) === 'CUSTOM';
   }
+
+  getCustomStart(day: DayOfWeek, empId: string): string {
+    return this.ensureCell(day, empId).customStart;
+  }
+
+  getCustomEnd(day: DayOfWeek, empId: string): string {
+    return this.ensureCell(day, empId).customEnd;
+  }
+
+  setCustomStart(day: DayOfWeek, empId: string, val: string): void {
+    this.ensureCell(day, empId).customStart = val;
+  }
+
+  setCustomEnd(day: DayOfWeek, empId: string, val: string): void {
+    this.ensureCell(day, empId).customEnd = val;
+  }
+
+  getCellColor(day: DayOfWeek, empId: string): string {
+    const mode = this.getCellMode(day, empId);
+    if (mode === 'NOT_WORKING') return '#cbd5e1';
+    if (mode === 'BOTH_SHIFT') return '#8b5cf6';
+    if (mode === 'CUSTOM') return '#f59e0b';
+    if (mode.startsWith('DEF:')) {
+      const id = mode.substring(4);
+      const def = this.shiftDefinitions.find(d => d.id === id);
+      return def?.color ?? '#3b82f6';
+    }
+    return '#cbd5e1';
+  }
+
+  copyMondayToWeekdays(empId: string): void {
+    const mon = this.ensureCell('MONDAY', empId);
+    const weekdays: DayOfWeek[] = ['TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY'];
+    for (const d of weekdays) {
+      const dayRow = this.days.find(x => x.day === d);
+      if (dayRow?.form.value.open) {
+        this.assignments[d][empId] = { ...mon };
+      }
+    }
+  }
+
+  // ── Save all ──
 
   save(): void {
     this.error = null;
     this.success = null;
 
+    // 1. Validate salon hours
     for (const r of this.days) {
       const v = r.form.getRawValue();
-      if (!v.firstShiftEnabled && !v.secondShiftEnabled) continue;
-      if (v.firstShiftEnabled) {
-        if (!v.firstShiftStart || !v.firstShiftEnd) {
-          this.error = `Popuni vremena prve smene za: ${this.labelsLong[r.day]}`; return;
-        }
-        if (v.firstShiftStart >= v.firstShiftEnd) {
-          this.error = `${this.labelsLong[r.day]}: Prva smena – početak mora biti pre kraja.`; return;
-        }
+      if (!v.open) continue;
+      if (!v.openTime || !v.closeTime || v.openTime >= v.closeTime) {
+        this.error = `${this.labelsLong[r.day]}: Početak radnog vremena salona mora biti pre kraja.`;
+        return;
       }
-      if (v.secondShiftEnabled) {
-        if (!v.secondShiftStart || !v.secondShiftEnd) {
-          this.error = `Popuni vremena druge smene za: ${this.labelsLong[r.day]}`; return;
+    }
+
+    // 2. Validate custom worker times
+    for (const r of this.days) {
+      if (!r.form.value.open) continue;
+      for (const emp of this.employees) {
+        if (!emp.id) continue;
+        const cell = this.ensureCell(r.day, emp.id);
+        if (cell.mode === 'CUSTOM' && cell.customStart >= cell.customEnd) {
+          this.error = `${emp.firstName} ${emp.lastName} (${this.labelsLong[r.day]}): Prilagođeno vreme – početak mora biti pre kraja.`;
+          return;
         }
-        if (v.secondShiftStart >= v.secondShiftEnd) {
-          this.error = `${this.labelsLong[r.day]}: Druga smena – početak mora biti pre kraja.`; return;
-        }
-      }
-      if (v.firstShiftEnabled && v.secondShiftEnabled && v.firstShiftEnd > v.secondShiftStart) {
-        this.error = `${this.labelsLong[r.day]}: Smene 1 i 2 se preklapaju.`; return;
       }
     }
 
     this.saving = true;
     const reqs: any[] = [];
 
+    // Salon hours updates
     for (const r of this.days) {
       const v = r.form.getRawValue();
       const dto: SalonHoursUpsertDto = {
-        open: !!(v.firstShiftEnabled || v.secondShiftEnabled),
-        firstShiftStart:  v.firstShiftEnabled  ? v.firstShiftStart  : null,
-        firstShiftEnd:    v.firstShiftEnabled  ? v.firstShiftEnd    : null,
-        secondShiftStart: v.secondShiftEnabled ? v.secondShiftStart : null,
-        secondShiftEnd:   v.secondShiftEnabled ? v.secondShiftEnd   : null,
+        open: !!v.open,
+        firstShiftStart: v.open ? v.openTime : null,
+        firstShiftEnd: v.open ? v.closeTime : null,
+        secondShiftStart: null,
+        secondShiftEnd: null,
         note: v.note ?? null
       };
       reqs.push(this.salonHoursApi.updateWeekly(r.day, dto));
     }
 
-    this.order.forEach(day => {
-      this.employees.forEach(emp => {
-        const shiftType = this.assignments[day]?.[emp.id as any] || 'NOT_WORKING';
-        reqs.push(this.shiftsApi.setShift(emp.id as any, day, shiftType as any));
-      });
-    });
-
-    reqs.push(this.adminShiftService.saveCapacity({
-      maxWorkersShift1: this.maxWorkersShift1,
-      maxWorkersShift2: this.maxWorkersShift2
-    }));
+    // Per-employee assignments
+    for (const r of this.days) {
+      const isOpen = !!r.form.value.open;
+      for (const emp of this.employees) {
+        if (!emp.id) continue;
+        const cell = this.ensureCell(r.day, emp.id);
+        const payload = this.buildAssignmentPayload(emp.id, r.day, isOpen ? cell : { mode: 'NOT_WORKING', customStart: '', customEnd: '' });
+        reqs.push(this.shiftsApi.upsertAssignment(payload));
+      }
+    }
 
     forkJoin(reqs).subscribe({
       next: () => {
-        this.settingsService.setCapacityCache({
-          maxWorkersShift1: this.maxWorkersShift1,
-          maxWorkersShift2: this.maxWorkersShift2
-        });
-        this.success = 'Sve je uspešno sačuvano.';
-        setTimeout(() => this.success = null, 10000);
+        this.success = 'Radno vreme i raspored smena su uspešno sačuvani.';
+        setTimeout(() => (this.success = null), 8000);
         this.saving = false;
       },
-      error: () => {
-        this.error = 'Došlo je do greške pri čuvanju.';
+      error: (err) => {
+        this.error = err?.error?.message ?? 'Došlo je do greške pri čuvanju.';
         this.saving = false;
       }
     });
+  }
+
+  private buildAssignmentPayload(employeeId: string, dayOfWeek: DayOfWeek, cell: CellAssignment): ShiftAssignmentUpsertRequest {
+    if (cell.mode === 'NOT_WORKING') {
+      return { employeeId, dayOfWeek, shiftType: 'NOT_WORKING', shiftDefinitionId: null, customStartTime: null, customEndTime: null };
+    }
+    if (cell.mode === 'BOTH_SHIFT') {
+      return { employeeId, dayOfWeek, shiftType: 'BOTH_SHIFT', shiftDefinitionId: null, customStartTime: null, customEndTime: null };
+    }
+    if (cell.mode === 'CUSTOM') {
+      return {
+        employeeId,
+        dayOfWeek,
+        shiftType: 'CUSTOM',
+        shiftDefinitionId: null,
+        customStartTime: cell.customStart,
+        customEndTime: cell.customEnd
+      };
+    }
+    if (cell.mode.startsWith('DEF:')) {
+      const defId = cell.mode.substring(4);
+      const def = this.shiftDefinitions.find(d => d.id === defId);
+      return {
+        employeeId,
+        dayOfWeek,
+        shiftType: (def?.shiftType ?? 'CUSTOM') as ShiftType,
+        shiftDefinitionId: defId,
+        customStartTime: null,
+        customEndTime: null
+      };
+    }
+    return { employeeId, dayOfWeek, shiftType: 'NOT_WORKING', shiftDefinitionId: null, customStartTime: null, customEndTime: null };
+  }
+
+  // ── Formatting helpers ──
+
+  getDayLong(day: DayOfWeek): string {
+    return this.labelsLong[day];
+  }
+
+  fmtHHmm(t: string | null | undefined): string {
+    if (!t) return '';
+    return t.substring(0, 5);
+  }
+
+  private earliestTime(a: string | null | undefined, b: string | null | undefined): string | null {
+    const fa = a ? a.substring(0, 5) : null;
+    const fb = b ? b.substring(0, 5) : null;
+    if (fa && fb) return fa <= fb ? fa : fb;
+    return fa ?? fb;
+  }
+
+  private latestTime(a: string | null | undefined, b: string | null | undefined): string | null {
+    const fa = a ? a.substring(0, 5) : null;
+    const fb = b ? b.substring(0, 5) : null;
+    if (fa && fb) return fa >= fb ? fa : fb;
+    return fa ?? fb;
   }
 }

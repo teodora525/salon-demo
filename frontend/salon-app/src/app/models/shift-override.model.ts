@@ -1,8 +1,12 @@
-export type ShiftType = 'FIRST_SHIFT' | 'SECOND_SHIFT' | 'BOTH_SHIFT' | 'NOT_WORKING';
+export type ShiftType = 'FIRST_SHIFT' | 'SECOND_SHIFT' | 'BOTH_SHIFT' | 'NOT_WORKING' | 'CUSTOM';
 
 export interface ShiftOverrideDto {
-  id?: number;
-  employeeId: number;
+  id?: string | number;
+  employeeId: string | number;
   date: string;   // 'YYYY-MM-DD'
-  shift: ShiftType;
+  shift?: ShiftType;
+  shiftType?: ShiftType;
+  shiftDefinitionId?: string | null;
+  customStartTime?: string | null;
+  customEndTime?: string | null;
 }

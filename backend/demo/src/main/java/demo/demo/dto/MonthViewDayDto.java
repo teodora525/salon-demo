@@ -30,6 +30,10 @@ public class MonthViewDayDto {
     private int shift2Count;
     private int shift2Ideal;
 
+    /** Total working employees vs default working employees for this day-of-week. */
+    private int workingCount;
+    private int workingIdeal;
+
     /** Global hard limits from SalonConfiguration. */
     private int maxShift1;
     private int maxShift2;
@@ -38,6 +42,9 @@ public class MonthViewDayDto {
     private List<EmployeeShiftInfoDto> employeeShifts;
 
     private boolean hasAppointments;
+
+    private LocalTime salonOpenTime;
+    private LocalTime salonCloseTime;
 
     private LocalTime firstShiftStart;
     private LocalTime firstShiftEnd;

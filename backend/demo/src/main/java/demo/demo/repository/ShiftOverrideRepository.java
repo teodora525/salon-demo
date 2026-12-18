@@ -24,6 +24,8 @@ public interface ShiftOverrideRepository extends JpaRepository<ShiftOverride, UU
 
     List<ShiftOverride> findBySalonIdAndDate(UUID salonId, LocalDate date);
 
+    List<ShiftOverride> findBySalonIdAndShiftDefinitionId(UUID salonId, UUID shiftDefinitionId);
+
     @Modifying
     @Transactional
     void deleteBySalonIdAndDate(UUID salonId, LocalDate date);

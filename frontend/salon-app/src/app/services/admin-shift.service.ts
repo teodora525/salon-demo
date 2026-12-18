@@ -2,13 +2,19 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
-export type ShiftType = 'FIRST_SHIFT' | 'SECOND_SHIFT' | 'BOTH_SHIFT' | 'NOT_WORKING';
+export type ShiftType = 'FIRST_SHIFT' | 'SECOND_SHIFT' | 'BOTH_SHIFT' | 'NOT_WORKING' | 'CUSTOM';
 
 export interface EmployeeShiftInfoDto {
   employeeId: string;
   name: string;
   shiftType: ShiftType;
   defaultAssignment: boolean;
+  shiftDefinitionId: string | null;
+  shiftName: string | null;
+  shiftColor: string | null;
+  startTime: string | null; // "HH:mm:ss" or "HH:mm"
+  endTime: string | null;   // "HH:mm:ss" or "HH:mm"
+  customTime: boolean;
 }
 
 export interface MonthViewDayDto {
@@ -20,20 +26,34 @@ export interface MonthViewDayDto {
   shift1Ideal: number;
   shift2Count: number;
   shift2Ideal: number;
+  workingCount: number;
+  workingIdeal: number;
   maxShift1: number;
   maxShift2: number;
   employeeShifts: EmployeeShiftInfoDto[];
   hasAppointments: boolean;
+  salonOpenTime: string | null;
+  salonCloseTime: string | null;
   firstShiftStart: string | null;
   firstShiftEnd: string | null;
   secondShiftStart: string | null;
   secondShiftEnd: string | null;
 }
 
+export interface EmployeeShiftOverrideEntry {
+  employeeId: string;
+  shiftType: ShiftType;
+  shiftDefinitionId?: string | null;
+  customStartTime?: string | null;
+  customEndTime?: string | null;
+}
+
 export interface DayOverrideRequest {
   dates: string[];
   salonStatus?: ShiftType | null;
-  employeeShifts?: { employeeId: string; shiftType: ShiftType }[];
+  salonOpenTime?: string | null;
+  salonCloseTime?: string | null;
+  employeeShifts?: EmployeeShiftOverrideEntry[];
 }
 
 export interface CapacityConfig {
